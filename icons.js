@@ -57,6 +57,14 @@ function icon(c,name=c.dataset.icon){
             B(white,10+a*p,10+b*6,3,7);
             B(white,10+a*6,10+b*p,7,3);
         }
+    }else if(name==='zoom'||name==='unzoom'){
+        L(ink,12,12,17,17,5);
+        L(white,13,13,18,18,3);
+        oval(g,ink,9,9,9);
+        oval(g,white,9,9,8);
+        oval(g,'#354362',9,9,6);
+        B(white,5,8,9,2);
+        if(name==='zoom')B(white,8,5,2,9);
     }else if(name==='close'){
         L(white,4,4,15,15,3);L(white,15,4,4,15,3);
     }else if(name==='play'){

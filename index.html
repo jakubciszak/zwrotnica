@@ -15,6 +15,7 @@
         <header>
             <h1 aria-label="Zwrotnica"><canvas id="logo"></canvas></h1>
             <nav aria-label="Ustawienia gry">
+                <button class="key small" id="zoom" hidden title="Powiększ planszę" aria-label="Powiększ planszę" aria-pressed="false"><canvas data-icon="zoom"></canvas></button>
                 <button class="key small" id="sound" title="Wyłącz dźwięk" aria-label="Wyłącz dźwięk"><canvas data-icon="sound"></canvas></button>
                 <button class="key small" id="help" title="Jak grać?" aria-label="Jak grać?"><canvas data-icon="help"></canvas></button>
                 <button class="key small" id="expand" title="Pełny ekran" aria-label="Pełny ekran"><canvas data-icon="expand"></canvas></button>
@@ -38,9 +39,11 @@
                 <span id="queue"></span>
             </div>
         </div>
-        <div id="stage">
-            <canvas id="game" aria-label="Plansza z torami"></canvas>
-            <div id="grid" role="group" aria-label="Obracaj tory"></div>
+        <div id="view">
+            <div id="stage">
+                <canvas id="game" aria-label="Plansza z torami"></canvas>
+                <div id="grid" role="group" aria-label="Obracaj tory"></div>
+            </div>
         </div>
         <section id="controls" aria-label="Sterowanie">
             <button class="key" id="retry" title="Zacznij poziom od nowa (R)" aria-label="Zacznij poziom od nowa"><canvas data-icon="restart"></canvas></button>

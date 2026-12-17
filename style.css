@@ -45,7 +45,7 @@ canvas#total{height:calc(21 * var(--unit))}
 #bar:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(5% - 2px),#302534 0 5%)}
 #bar.urgent span{background:#ff4931;box-shadow:inset 0 var(--px) #ff9a53}
 #bar.travel span{background:#4fdbab;box-shadow:inset 0 var(--px) #a9ffbf}
-#stage{position:relative;width:var(--bw);height:var(--bh);flex:none;margin-block:calc(5 * var(--unit)) calc(7 * var(--unit))}
+#view{position:relative;width:var(--bw);height:var(--bh);flex:none;margin-block:calc(5 * var(--unit)) calc(7 * var(--unit))}
 #game{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none}
 #grid{position:absolute;display:grid;touch-action:none}
 #grid button{position:relative}
@@ -124,7 +124,27 @@ canvas{width:auto}
 #hud{min-width:0}
 .time{min-width:0}
 .time .label{font-stretch:condensed}
-#stage{pointer-events:none}
+#stage{position:relative;pointer-events:none;width:100%;height:100%}
+#view[data-zoom="on"]{overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;scrollbar-width:none;box-shadow:0 0 0 var(--px) var(--ink);background:#264858cc}
+#view::-webkit-scrollbar{display:none}
+#view[data-zoom="on"] #stage{overflow:hidden;pointer-events:auto}
+#view[data-zoom="on"] :is(#grid,#grid button){touch-action:pan-x pan-y}
+#zoom[aria-pressed="true"]{--surface:#b2691c;--sidelight:#f4a323;--hi:#ffd36c;--low:#854019}
+@media (max-aspect-ratio:1/1){
+    header:has(#zoom:not([hidden])) h1{max-width:calc(100% - 130px)}
+}
+@media (min-aspect-ratio:1/1) and (max-aspect-ratio:6/5){
+    #logo{max-width:45vw}
+}
+#pick .size{font-size:12px;line-height:1.35;letter-spacing:0;font-weight:600}
+#pick .key{gap:3px}
+#pick .key:disabled{filter:saturate(.45) brightness(.84)}
+#pick .key:disabled .size{color:white}
+@media(max-width:410px){
+    #pick{gap:8px}
+    #content .practice>div{display:grid;grid-template-columns:repeat(2,1fr)}
+}
+
 #grid{pointer-events:auto}
 #grid button{touch-action:manipulation}
 @media (min-aspect-ratio: 1/1) and (max-width:760px){
@@ -154,4 +174,18 @@ canvas{width:auto}
     .car{font-size:clamp(10px,2.7vw,15px);padding:0 2px;gap:2px;min-width:1.5em}
     .car small{font-size:.83em}
     .tip{width:98vw;min-height:2.55em}
+}
+
+@media(min-width:601px){
+    .label{font-size:max(12px,calc(15 * var(--unit)))}
+    .tip{font-size:max(14px,calc(17 * var(--unit)))}
+    #hud{width:max(480px,var(--bw),calc(730 * var(--unit)));max-width:94vw}
+}
+@media(max-height:540px) and (orientation:landscape){
+    .label{font-size:10px}
+    #hud{min-width:min(420px,87vw)}
+}
+@media(max-width:600px) and (orientation:portrait){
+    #hud{min-height:54px}
+    header:has(#zoom:not([hidden])) h1{max-width:calc(100% - 130px)}
 }

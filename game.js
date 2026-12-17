@@ -63,7 +63,10 @@ function reasonText(){
     if(issue==='collision')return 'Pociąg '+letters[culprit]+' wjechał na zajęty tor.';
     return fleet.length===1?'Tory się nie połączyły.':'Brak przejazdu dla pociągu '+letters[culprit]+'.';
 }
+let zoomed=false;
+const view=$('#view'),zoomControl=$('#zoom');
 function reset(n=level,training=practice){
+    zoomed=false;
     practice=training;
     dismiss();
     level=n;
@@ -83,7 +86,8 @@ function reset(n=level,training=practice){
     terrain=fixedBoard(l,tiles,n,portrait);
     focused=l.start*l.w;
     lettering($('#num'),pad(n+1),'#fff3d3');
-    $('#levels').setAttribute('aria-label','Poziom '+(n+1)+' z 20. Wybierz poziom');
+    $('#levels').title='Plansza '+l.w+' × '+l.h+'. Wybierz poziom';
+    $('#levels').setAttribute('aria-label','Poziom '+(n+1)+' z 20. '+$('#levels').title);
     updateNumbers();
     layout();defaultTip();action();timer();paint();
 }
@@ -121,25 +125,45 @@ function layout(){
     const w=innerWidth,h=innerHeight,small=h<=540&&w>h;
     let was=portrait;
     portrait=w/h<.91;
-    let u=Math.min(h/900,portrait?w/555:w/815,1.42);
+    // Give longer routes more of the screen while keeping controls reachable.
+    const density=Math.min(1,(l.w-7)/11);
+    let u=Math.min(h/(900+235*density),portrait?w/(555+85*density):w/815,1.42);
     if(small)u=Math.max(.405,u);
     document.documentElement.style.setProperty('--unit',u+'px');
     document.documentElement.style.setProperty('--px',Math.max(2,round(u*3.6))+'px');
+    $('header').style.height=Math.max(portrait?38:26,(small?72:95-24*density)*u)+'px';
     const spare=h-$('#controls').offsetHeight-$('#hud').offsetHeight-$('header').offsetHeight-$('.tip').offsetHeight-80*u-(portrait?7:18);
     const x=l.w*S,y=l.h*S;
-    const scale=portrait?Math.min(w*.93/(y+20),spare/(x+144)):Math.min(w/(x+159),spare/(y+26));
+    const fitScale=portrait?Math.min(w*.95/(y+26),spare/(x+148)):Math.min(w*.99/(x+159),spare/(y+26));
     const a=portrait?y:x,b=portrait?x:y;
-    const boardWidth=(a+(portrait?26:20))*scale,boardHeight=(b+(portrait?144:26))*scale;
-    document.documentElement.style.setProperty('--bw',boardWidth+'px');
-    document.documentElement.style.setProperty('--bh',boardHeight+'px');
+    const frameW=portrait?26:20,frameH=portrait?148:26;
+    const bw=(a+frameW)*fitScale,bh=(b+frameH)*fitScale;
+    const allowZoom=fitScale*S<56;
+    zoomed=zoomed&&allowZoom;
+    zoomControl.hidden=!allowZoom;
+    zoomControl.setAttribute('aria-pressed',String(zoomed));
+    zoomControl.title=zoomed?'Pokaż całą planszę':'Powiększ planszę';
+    zoomControl.setAttribute('aria-label',zoomControl.title);
+    icon($('#zoom canvas'),zoomed?'unzoom':'zoom');
+    view.dataset.zoom=zoomed?'on':'off';
+    const scale=zoomed?Math.max(fitScale*1.35,Math.min(52,Math.max(42,w/8))/S):fitScale;
+    const sw=zoomed?(a+(portrait?28:156))*scale:bw;
+    const sh=zoomed?(b+(portrait?156:28))*scale:bh;
+    document.documentElement.style.setProperty('--bw',bw+'px');
+    document.documentElement.style.setProperty('--bh',bh+'px');
+    $('#stage').style.width=sw+'px';
+    $('#stage').style.height=sh+'px';
     game.width=portrait?y+166:x+174;
     game.height=portrait?x+174:y+166;
     game.style.width=game.width*scale+'px';
     game.style.height=game.height*scale+'px';
     board.style.width=a*scale+'px';
     board.style.height=b*scale+'px';
-    board.style.left=(boardWidth-a*scale)/2+'px';
-    board.style.top=(boardHeight-b*scale)/2+'px';
+    board.style.left=(sw-a*scale)/2+'px';
+    board.style.top=(sh-b*scale)/2+'px';
+    board.style.touchAction=zoomed?'pan-x pan-y':'none';
+    view.scrollLeft=zoomed&&portrait?(sw-bw)*(1-(l.start+.5)/l.h):0;
+    view.scrollTop=zoomed&&!portrait?(sh-bh)*(l.start+.5)/l.h:0;
     board.style.gridTemplateColumns='repeat('+(portrait?l.h:l.w)+', 1fr)';
     board.style.gridTemplateRows='repeat('+(portrait?l.w:l.h)+', 1fr)';
     board.replaceChildren();
@@ -160,6 +184,32 @@ function layout(){
         defaultTip();
     }
 }
+function setZoom(value){
+    zoomed=value;
+    layout();
+    paint();
+    if(zoomed)showMessage('Przeciągnij planszę. Lupa przywraca pełny widok.',2700);
+    else defaultTip();
+}
+zoomControl.onclick=()=>setZoom(!zoomed);
+// Native touch scrolling keeps taps distinct from pans. For mouse drags,
+// capture only after crossing a small threshold so ordinary clicks still rotate.
+let drag=null;
+view.onpointerdown=e=>{
+    if(!zoomed||e.button!==0||e.pointerType!=='mouse')return;
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:view.scrollLeft,top:view.scrollTop};
+};
+view.onpointermove=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    if(!zoomed||!(e.buttons&1)){drag=null;return}
+    const x=e.clientX-drag.x,y=e.clientY-drag.y;
+    if(!drag.panning&&Math.hypot(x,y)<5)return;
+    if(!drag.panning)view.setPointerCapture(e.pointerId);
+    drag.panning=true;
+    view.scrollLeft=drag.left-x;
+    view.scrollTop=drag.top-y;
+};
+view.onpointerup=view.onpointercancel=()=>{drag=null};
 function nameCell(i){
     const c=board.querySelector('[data-i="'+i+'"]');
     if(!c)return;
@@ -232,6 +282,7 @@ function hint(){
     tone(750,.2,.04,'sine',.06,955);
 }
 function depart(){
+    if(zoomed)setZoom(false);
     remaining=0;mode='run';whistle();action();defaultTip();timer();updateQueue();
 }
 function drive(){
@@ -541,9 +592,10 @@ function picker(){
     let buttons='';
     for(let i=0;i<levels.length;i++){
         const unlocked=i<=stamps.length;
-        buttons+='<button class="key '+(level===i?'gold':(stamps[i]?'passed':''))+'" aria-label="Poziom '+(i+1)+(stamps[i]?'. Gwiazdki: '+stamps[i]:'')+'" data-level="'+i+'" '+(unlocked?'':'disabled')+'>'+(unlocked?pad(i+1)+(stamps[i]?'<span class="stars">'+'★'.repeat(stamps[i])+'</span>':''):'<canvas data-icon="lock"></canvas>')+'</button>';
+        const size='<span class="size">'+levels[i].w+'×'+levels[i].h+'</span>';
+        buttons+='<button class="key '+(level===i?'gold':(stamps[i]?'passed':''))+'" aria-label="Poziom '+(i+1)+(stamps[i]?'. Gwiazdki: '+stamps[i]:'')+'" data-level="'+i+'" '+(unlocked?'':'disabled')+'>'+(unlocked?pad(i+1)+(stamps[i]?'<span class="stars">'+'★'.repeat(stamps[i])+'</span>':''):'<canvas data-icon="lock"></canvas>')+size+'</button>';
     }
-    const extras='<div class="practice"><strong>Trening bez zapisu</strong><div><button data-try="4">Rozjazdy</button><button data-try="7">2 pociągi</button><button data-try="13">3 pociągi</button></div></div>';
+    const extras='<div class="practice"><strong>Trening bez zapisu</strong><div><button data-try="4">Rozjazdy</button><button data-try="7">2 pociągi</button><button data-try="13">3 pociągi</button><button data-try="19">Finał</button></div></div>';
     show('Wybierz poziom','<div id="pick">'+buttons+'</div><p>Ukończono '+stamps.length+' z 20 tras</p>'+extras+choice('back','Wróć do gry',false),mode!=='won'&&mode!=='lost');
     $('.practice').onclick=e=>{
         const el=e.target.closest('button');
@@ -580,6 +632,7 @@ function help(){
     const row=(n,s)=>'<div class="row"><canvas data-icon="'+n+'"></canvas><p>'+s+'</p></div>';
     show('Jak grać?',row('flag','Połącz tory od parowozu do stacji. Boczne tory mogą zostać niepołączone.')+
         row('hand','<strong>Dotknięcie lub kliknięcie</strong> obraca tor w prawo. Prawy przycisk myszy obraca go w lewo.')+
+        row('zoom','Plansza rośnie co poziom. Na małych polach dostępna jest lupa. Po powiększeniu przesuwaj planszę palcem lub myszą. Przy odjeździe znów zobaczysz całą trasę.')+
         row('clock','Pierwszy ruch włącza zegar. Po odliczaniu pociąg ruszy sam. Przycisk <strong>Odjazd</strong> uruchamia go wcześniej.')+
         row('turn','W trakcie jazdy możesz obracać tory przed pociągiem. Jeśli zabraknie połączenia, trzeba powtórzyć poziom.')+
         row('flag','<strong>Od poziomu 5</strong> przełączaj żółte rozjazdy. Dwie turkusowe kropki pokazują, którędy pojedzie pociąg.')+
@@ -664,8 +717,8 @@ function tick(now){
 $('.count').onclick=pauseGame;
 drawIcons();soundState();landscape();
 function loadGame(){
-    const sample=typeof location==='undefined'?NaN:Number(location.hash.replace('#trening-',''));
-    if([5,8,14,20].includes(sample))reset(sample-1,true);
+    const sample=typeof location==='undefined'?NaN:Number(location.hash.match(/^#trening-(\d+)$/)?.[1]);
+    if(Number.isInteger(sample)&&sample>=1&&sample<=levels.length)reset(sample-1,true);
     else reset(Math.min(stamps.length,19),false);
 }
 loadGame();
