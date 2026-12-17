@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#65bde9">
+    <meta name="description" content="Obracaj tory i obsługuj rozjazdy, zanim nadjedzie parowóz. 20 tras i do trzech pociągów w jednej grze logicznej.">
+    <title>Zwrotnica - kolejowa gra logiczna</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <canvas id="world" aria-hidden="true"></canvas>
+    <main>
+        <header>
+            <h1 aria-label="Zwrotnica"><canvas id="logo"></canvas></h1>
+            <nav aria-label="Ustawienia gry">
+                <button class="key small" id="sound" title="Wyłącz dźwięk" aria-label="Wyłącz dźwięk"><canvas data-icon="sound"></canvas></button>
+                <button class="key small" id="help" title="Jak grać?" aria-label="Jak grać?"><canvas data-icon="help"></canvas></button>
+                <button class="key small" id="expand" title="Pełny ekran" aria-label="Pełny ekran"><canvas data-icon="expand"></canvas></button>
+            </nav>
+        </header>
+        <div id="hud" class="panel">
+            <button id="levels" class="stat" title="Wybierz poziom" aria-label="Wybierz poziom">
+                <canvas data-icon="flag"></canvas>
+                <span><span class="label" id="levelLabel">Poziom</span><span class="values"><canvas id="num"></canvas><canvas id="total"></canvas></span></span>
+            </button>
+            <button class="count stat" title="Pauza (P)" aria-label="Pauza">
+                <span class="time"><canvas data-icon="clock"></canvas><span class="label" id="caption">Odjazd za</span><canvas id="time"></canvas></span>
+                <span id="bar"><span></span></span>
+            </button>
+            <div class="stat" id="moves">
+                <canvas data-icon="turn"></canvas>
+                <span><span class="label">Ruchy</span><span class="values"><canvas id="score"></canvas></span></span>
+            </div>
+            <div class="stat" id="dispatch" hidden>
+                <span class="label">Pociągi</span>
+                <span id="queue"></span>
+            </div>
+        </div>
+        <div id="stage">
+            <canvas id="game" aria-label="Plansza z torami"></canvas>
+            <div id="grid" role="group" aria-label="Obracaj tory"></div>
+        </div>
+        <section id="controls" aria-label="Sterowanie">
+            <button class="key" id="retry" title="Zacznij poziom od nowa (R)" aria-label="Zacznij poziom od nowa"><canvas data-icon="restart"></canvas></button>
+            <button class="key gold" id="go" title="Wyślij pociąg (spacja)" aria-label="Odjazd"><canvas data-icon="play"></canvas><canvas id="goText"></canvas></button>
+            <button class="key" id="hint" title="Ustaw kolejny tor (H)" aria-label="Podpowiedź"><canvas data-icon="bulb"></canvas><span id="left">3</span></button>
+        </section>
+        <div class="tip"><canvas data-icon="hand"></canvas><span id="message" aria-live="polite"></span></div>
+    </main>
+    <dialog id="modal" class="panel" aria-labelledby="modalName">
+        <button id="close" class="key small" aria-label="Zamknij"><canvas data-icon="close"></canvas></button>
+        <div id="content"></div>
+    </dialog>
+    <script src="levels.js"></script>
+    <script src="land.js"></script>
+    <script src="art.js"></script>
+    <script src="icons.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
