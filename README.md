@@ -2,7 +2,21 @@
 
 [Zagraj w przeglądarce](https://jakubciszak.github.io/zwrotnica/)
 
-Połącz tory, zanim ruszy parowóz. Pierwszy obrót uruchamia zegar. Przycisk **Odjazd** pozwala ruszyć wcześniej. Tory przed pociągiem możesz poprawiać także podczas jazdy.
+Połącz tory, zanim ruszy parowóz. Pierwszy obrót uruchamia zegar. Przycisk **Odjazd** pozwala ruszyć wcześniej. Tory możesz obracać przed pociągiem oraz za nim, gdy cały skład zjedzie z pola. Uważaj na kolejny pociąg, jeśli jedzie tą samą trasą.
+
+Gra losuje układ przy wejściu na poziom. **Strzałka** powtarza tę samą trasę, a **kostka** losuje nową na tym samym etapie. Generator wyznacza przejezdne trasy do wszystkich stacji, dodaje bocznice i obraca tory. Limit na trzy gwiazdki uwzględnia przełączanie rozjazdów między pociągami.
+
+## Poziom trudności
+
+Przycisk z nazwą trybu otwiera wybór trudności. Zmiana rozpoczyna tę samą planszę od początku. Gra pamięta wybór w przeglądarce.
+
+| Tryb | Czas na poziomie 1 | Czas na poziomie 20 | Prędkość względem normalnej | Odstęp między odjazdami |
+| --- | --- | --- | --- | --- |
+| Łatwy | 45 s | 17 s | 75% | 125% |
+| Normalny | 30 s | 11 s | 100% | 100% |
+| Trudny | 18 s | 7 s | 135% | 85% |
+
+## Kampania
 
 Każdy poziom dodaje jeden rząd albo jedną kolumnę. Pierwsza plansza ma 28 pól, ostatnia 200. W pionie gra obraca całą planszę.
 
@@ -21,7 +35,7 @@ Każdy poziom dodaje jeden rząd albo jedną kolumnę. Pierwsza plansza ma 28 p�
 - Jeśli pola są małe, wybierz lupę i przeciągaj planszę palcem lub myszą. Przy odjeździe pociągu zobaczysz ponownie całą trasę.
 - Wybierz numer poziomu, aby otworzyć listę tras i treningi.
 
-Postęp w kampanii zapisuje się lokalnie w przeglądarce. Trening nie zmienia postępu.
+Odblokowane poziomy i najlepsze wyniki są wspólne dla wszystkich trybów trudności. Zapisują się lokalnie w przeglądarce. Trening nie zmienia postępu.
 
 ## Trening
 
@@ -30,3 +44,7 @@ Postęp w kampanii zapisuje się lokalnie w przeglądarce. Trening nie zmienia p
 ## Uruchomienie lokalne
 
 Otwórz plik `index.html` w przeglądarce. Gra korzysta z Canvas 2D i Web Audio. Wszystkie pliki gry są w repozytorium i nie wymagają instalacji zależności.
+
+## Testy
+
+Polecenie `node --test tests/routes.cjs` sprawdza poprawność połączeń, stacje, rozjazdy, limity ruchów oraz zależność rozkładu jazdy od trudności. Testy korzystają z wbudowanych modułów Node.js.

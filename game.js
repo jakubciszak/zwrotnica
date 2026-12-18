@@ -4,7 +4,7 @@ const dx=[0,1,0,-1],dy=[-1,0,1,0],flip=d=>(d+2)%4;
 const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pad=n=>String(n).padStart(2,'0');
 let level=0,l,tiles,terrain,mode,moves,hints,remaining,limit,speed,elapsed,stageT=0;
-let visited,occupied,fleet,issue,culprit,finished,practice=false,tipTimeout,timerIcon='',portrait=false;
+let difficulty='normal',occupied,fleet,issue,culprit,finished,practice=false,tipTimeout,timerIcon='',portrait=false;
 let rotated=new Map(),paused=false,focused=0,last=0,stamps=[],effect=0,audio,sound=true;
 const storeKey='zwrotnica:1';
 try{
@@ -12,11 +12,12 @@ try{
     if(s&&Array.isArray(s.stars)){
         stamps=s.stars.slice(0,levels.length);
         sound=s.sound!==false;
+        if(Object.hasOwn(difficulties,s.difficulty))difficulty=s.difficulty;
         level=Math.min(stamps.length,levels.length-1);
     }
 }catch{}
 function save(){
-    try{localStorage.setItem(storeKey,JSON.stringify({stars:stamps,sound}))}catch{}
+    try{localStorage.setItem(storeKey,JSON.stringify({stars:stamps,sound,difficulty}))}catch{}
 }
 function enableAudio(){
     if(!sound)return;
@@ -47,8 +48,8 @@ function showMessage(s,delay=0){
 function defaultTip(){
     let s=portrait?'Dotknij toru, by go obrócić. Pierwszy ruch włącza zegar.':'Kliknij tor, aby go obrócić. Pierwszy ruch włącza zegar.';
     if(mode==='count')s='Połącz tory od parowozu do stacji.';
-    if(mode==='run')s='Możesz jeszcze obracać tory przed pociągiem!';
     if(l.sw)s='Żółty rozjazd ma dwa ustawienia. Turkusowe kropki wskazują czynny tor.';
+    if(mode==='run')s='Gdy pociąg zjedzie z pola, możesz znów obrócić tor.';
     if(fleet.length>1){
         s='Najpierw ustaw trasę A. Po przejeździe zmień rozjazd dla B.';
         if(fleet.length===3)s='Kolejność przejazdu to A, B i C. Dopasuj litery pociągów i stacji.';
@@ -65,17 +66,23 @@ function reasonText(){
 }
 let zoomed=false;
 const view=$('#view'),zoomControl=$('#zoom');
-function reset(n=level,training=practice){
+// Retry and difficulty changes reuse the board. The picker and die generate a new one.
+function reset(n=level,training=practice,boardData=null){
     zoomed=false;
     practice=training;
     dismiss();
     level=n;
-    l=levels[n];
+    l=boardData??generateLevel(n);
+    const settings=timetable(n,difficulty);
+    const name=difficulties[difficulty].name;
+    $('#difficulty').dataset.mode=difficulty;
+    $('#difficultyName').textContent=name;
+    $('#difficulty').setAttribute('aria-label','Poziom trudności: '+name+'. Zmień trudność');
     tiles=Array.from(l.grid,v=>v==='.'?-1:Number(v));
-    mode='ready';moves=0;hints=3;remaining=limit=30-level;
-    speed=.94+level*.071;
+    mode='ready';moves=0;hints=3;remaining=limit=settings.limit;
+    speed=settings.speed;
     elapsed=0;stageT=0;effect=0;
-    fleet=makeFleet();visited=new Set();occupied=new Map();finished=false;
+    fleet=makeFleet(settings.spacing);occupied=new Map();finished=false;
     culprit=0;issue='';
     $('#moves').hidden=fleet.length>1;
     $('#dispatch').hidden=fleet.length===1;
@@ -90,6 +97,9 @@ function reset(n=level,training=practice){
     $('#levels').setAttribute('aria-label','Poziom '+(n+1)+' z 20. '+$('#levels').title);
     updateNumbers();
     layout();defaultTip();action();timer();paint();
+}
+function retry(){
+    reset(level,practice,l);
 }
 function updateNumbers(){
     lettering($('#score'),String(moves),'#fff3d3');
@@ -132,7 +142,8 @@ function layout(){
     document.documentElement.style.setProperty('--unit',u+'px');
     document.documentElement.style.setProperty('--px',Math.max(2,round(u*3.6))+'px');
     $('header').style.height=Math.max(portrait?38:26,(small?72:95-24*density)*u)+'px';
-    const spare=h-$('#controls').offsetHeight-$('#hud').offsetHeight-$('header').offsetHeight-$('.tip').offsetHeight-80*u-(portrait?7:18);
+    const toolsSpace=w<=h?$('#settings').offsetHeight+17*u:0;
+    const spare=h-toolsSpace-$('#controls').offsetHeight-$('#hud').offsetHeight-$('header').offsetHeight-$('.tip').offsetHeight-80*u-(portrait?7:18);
     const x=l.w*S,y=l.h*S;
     const fitScale=portrait?Math.min(w*.95/(y+26),spare/(x+148)):Math.min(w*.99/(x+159),spare/(y+26));
     const a=portrait?y:x,b=portrait?x:y;
@@ -214,11 +225,11 @@ function nameCell(i){
     const c=board.querySelector('[data-i="'+i+'"]');
     if(!c)return;
     const dir=['góra','prawo','dół','lewo'],a=(tiles[i]+Number(portrait))%4,b=(a+(tiles[i]<4?1:2))%4;
-    c.disabled=visited.has(i);
+    c.disabled=occupied.has(i);
     c.setAttribute('aria-label','Rząd '+c.style.gridRowStart+', kolumna '+c.style.gridColumnStart+(l.sw?.[i]?'. Rozjazd: ':'. Tor: ')+dir[a]+', '+dir[b]);
 }
 function rotate(i,sign=1,target=null){
-    if(paused||finished||!['ready','count','run'].includes(mode)||visited.has(i)||tiles[i]<0)return;
+    if(paused||finished||!['ready','count','run'].includes(mode)||occupied.has(i)||tiles[i]<0)return;
     const t=tiles[i];
     let next=t<4?(t+sign+4)%4:9-t;
     if(l.sw?.[i])next=l.sw[i].find(v=>v!==t);
@@ -243,10 +254,8 @@ const fleetColors=[
     ['#8938cd','#512985','#ec99f5']
 ];
 const letters='ABC';
-function makeFleet(){
-    const specs=l.services||[l];
-    const spacing=5-(level-7)*.18;
-    return specs.map((s,id)=>({
+function makeFleet(spacing){
+    return l.services.map((s,id)=>({
         id,letter:letters[id],route:s,release:spacing*id,launched:id===0,
         arrived:false,exiting:false,pos:-.58,edge:0,log:[],passed:new Set(),
         next:{i:l.start*l.w,from:3},
@@ -267,14 +276,14 @@ function plan(){
     return expected;
 }
 function corrections(){
-    return [...plan()].filter(([i,goal])=>tiles[i]!==goal.need&&!visited.has(i));
+    return [...plan()].filter(([i,goal])=>tiles[i]!==goal.need&&!occupied.has(i));
 }
 function solved(){return corrections().length===0}
 function hint(){
     if(paused||finished||hints<=0)return;
     const fix=corrections()[0];
     if(!fix){
-        showMessage(fleet.length>1?'Poczekaj, aż pociąg zwolni rozjazd.':'Tory są już połączone.',1900);
+        showMessage(fleet.length>1?'Tory gotowe. Zmieniaj migające rozjazdy po przejeździe.':'Tory są już połączone.',1900);
         return;
     }
     const [i,{need}]=fix;
@@ -295,11 +304,6 @@ function incident(f,reason){
     f.pos=f.edge;
     endGame(false);
 }
-function setLock(i,locked){
-    if(locked)visited.add(i);
-    else visited.delete(i);
-    nameCell(i);
-}
 function progress(dt){
     elapsed+=dt;
     for(const f of fleet){
@@ -312,8 +316,8 @@ function progress(dt){
         for(const [i,block] of occupied){
             if(block.train!==f.id||f.pos<block.clearAt)continue;
             occupied.delete(i);
+            nameCell(i);
             if(l.sw?.[i]){
-                setLock(i,false);
                 const next=plan().get(i);
                 if(next&&tiles[i]!==next.need){
                     tone(865,.15,.046,'sine',0,1010);
@@ -330,15 +334,16 @@ function progress(dt){
             if(occupied.has(i)){
                 incident(f,'collision');return;
             }
-            if(t<0||t===undefined||(from!==a&&from!==b)||f.passed.has(i)){
+            if(t<0||t===undefined||(from!==a&&from!==b)){
                 incident(f,'gap');return;
             }
             const out=a===from?b:a;
             const length=t>=4?1:PI/4;
             f.log.push({i,from,out,start:f.edge,t,length});
             f.edge+=length;
-            f.passed.add(i);setLock(i,true);
+            f.passed.add(i);
             occupied.set(i,{train:f.id,clearAt:f.edge+.99});
+            nameCell(i);
             tone(113,.09,.028,'triangle',0,75);
             tone(93,.078,.024,'triangle',.1,60);
             const x=i%l.w+dx[out],y=floor(i/l.w)+dy[out];
@@ -498,7 +503,7 @@ function paint(){
             g.save();g.translate(x+half,y+half);
             g.rotate(-motion.sign*(1-time/.12)**2*PI/2);
             g.drawImage(track(t),-half,-half);g.restore();
-        }else g.drawImage(track(t,visited.has(i)),x,y);
+        }else g.drawImage(track(t,occupied.has(i)),x,y);
         if(time>=1.25&&motion)rotated.delete(i);
         if(time<(motion?.help?1.25:.25)){
             g.strokeStyle=motion.help?'#42be9c':'#fff6b8';g.lineWidth=2;
@@ -576,17 +581,50 @@ function show(title,html,closable=true){
     $('#close').hidden=!closable;
     $('#content').innerHTML='<h2 id="modalName">'+title+'</h2>'+html;
     modal.showModal();
+    modal.scrollTop=0;
     $('#content').querySelectorAll('canvas[data-icon]').forEach(c=>icon(c));
-    const first=$('#content button:not(:disabled)');
+    const first=$('#content button[aria-pressed="true"]')||$('#content button:not(:disabled)');
     if(first)first.focus({preventScroll:true});
 }
 function choice(id,title,gold=true){
     return '<button class="key '+(gold?'gold':'')+'" id="'+id+'">'+title+'</button>';
 }
+function chooseDifficulty(){
+    const running=mode==='count'||mode==='run';
+    const options=Object.entries(difficulties).map(([id,settings])=>{
+        const {limit}=timetable(level,id);
+        const rate=settings.speed.toLocaleString('pl-PL',{minimumFractionDigits:2});
+        const selected=id===difficulty;
+        return '<button class="key pace '+(selected?'gold':'')+'" data-pace="'+id+'" aria-pressed="'+selected+'">'+
+            '<span>'+settings.name+'</span><span>Start po '+limit+' s</span><strong>×'+rate+'</strong></button>';
+    }).join('');
+    show('Poziom trudności','<p>Odjazd i prędkość na poziomie '+(level+1)+'</p>'+options+
+        '<p>'+(running?'Zmiana trudności rozpocznie tę samą planszę od początku.':'Zegar ruszy po pierwszym obrocie toru.')+'</p>'+
+        choice('back','Wróć do gry',false));
+    for(const button of modal.querySelectorAll('[data-pace]')){
+        button.onclick=()=>{
+            if(difficulty===button.dataset.pace){dismiss();return}
+            difficulty=button.dataset.pace;
+            save();
+            retry();
+        };
+    }
+    $('#back').onclick=dismiss;
+}
+function newBoard(){
+    if(mode==='ready'||mode==='lost'||mode==='won'){
+        reset();
+        return;
+    }
+    show('Nowa trasa?', '<p>Wylosujesz nowy układ na tym samym poziomie. Bieżąca próba się zakończy.</p>'+
+        choice('roll','Losuj trasę')+choice('back','Wróć do gry',false));
+    $('#roll').onclick=()=>reset();
+    $('#back').onclick=dismiss;
+}
 function pauseGame(){
     if(paused||mode==='lost'||mode==='won')return;
-    show('Pauza','<p>Poziom '+(level+1)+' z 20</p>'+choice('continue','Wznów grę')+choice('again','Od początku',false)+choice('browse','Wybierz poziom',false));
-    $('#continue').onclick=dismiss;$('#again').onclick=()=>reset();$('#browse').onclick=picker;
+    show('Pauza','<p>Poziom '+(level+1)+' z 20 · '+difficulties[difficulty].name+'</p>'+choice('continue','Wznów grę')+choice('again','Od początku',false)+choice('browse','Wybierz poziom',false));
+    $('#continue').onclick=dismiss;$('#again').onclick=retry;$('#browse').onclick=picker;
 }
 function picker(){
     let buttons='';
@@ -619,14 +657,16 @@ function result(){
     const failure=issue==='collision'?'Tor zajęty!':issue==='station'?'Nie ta stacja!':'Koniec toru!';
     show(final?'20 tras za Tobą!':win?(fleet.length===1?'Pociąg na stacji!':'Wszystkie na miejscu!'):failure,body+
         (win&&practice?choice('campaign','Wróć do kampanii'):final?choice('browse','Wybierz poziom'):win?choice('next','Następny poziom'):choice('again','Spróbuj ponownie'))+
-        (win?choice('again','Powtórz poziom',false):choice('browse','Wybierz poziom',false)),false);
+        (win?choice('again','Powtórz trasę',false):choice('browse','Wybierz poziom',false))+
+        choice('roll','Losuj nową trasę',false),false);
+    $('#roll').onclick=newBoard;
     if(!win){
         const c=$('#engine');c.width=60;c.height=40;ctx(c).drawImage(engines[culprit][0],0,0);
     }
     if($('#campaign'))$('#campaign').onclick=()=>reset(Math.min(stamps.length,19),false);
     if($('#next'))$('#next').onclick=()=>reset(level+1);
     if($('#browse'))$('#browse').onclick=picker;
-    $('#again').onclick=()=>reset();
+    $('#again').onclick=retry;
 }
 function help(){
     const row=(n,s)=>'<div class="row"><canvas data-icon="'+n+'"></canvas><p>'+s+'</p></div>';
@@ -634,7 +674,8 @@ function help(){
         row('hand','<strong>Dotknięcie lub kliknięcie</strong> obraca tor w prawo. Prawy przycisk myszy obraca go w lewo.')+
         row('zoom','Plansza rośnie co poziom. Na małych polach dostępna jest lupa. Po powiększeniu przesuwaj planszę palcem lub myszą. Przy odjeździe znów zobaczysz całą trasę.')+
         row('clock','Pierwszy ruch włącza zegar. Po odliczaniu pociąg ruszy sam. Przycisk <strong>Odjazd</strong> uruchamia go wcześniej.')+
-        row('turn','W trakcie jazdy możesz obracać tory przed pociągiem. Jeśli zabraknie połączenia, trzeba powtórzyć poziom.')+
+        row('turn','Możesz obracać tory przed i za pociągiem. Poczekaj tylko, aż cały skład zjedzie z pola.')+
+        row('restart','Strzałka powtarza tę samą trasę. Kostka losuje nową. Przyciskiem z nazwą trudności zmienisz czas do odjazdu i prędkość.')+
         row('flag','<strong>Od poziomu 5</strong> przełączaj żółte rozjazdy. Dwie turkusowe kropki pokazują, którędy pojedzie pociąg.')+
         row('clock','<strong>Od poziomu 8</strong> jadą dwa składy, a od 14 trzy. Każdy ma własną stację z tą samą literą. Poczekaj, aż pociąg zjedzie z rozjazdu, i przestaw go dla następnego. Na zajęty tor nie wolno wjechać.')+
         row('bulb','Żarówka ustawia pierwszy błędny tor. Masz 3 podpowiedzi na próbę.')+
@@ -654,8 +695,10 @@ $('#sound').onclick=()=>{
 };
 $('#help').onclick=help;
 $('#levels').onclick=picker;
+$('#difficulty').onclick=chooseDifficulty;
+$('#shuffle').onclick=newBoard;
 $('#go').onclick=drive;
-$('#retry').onclick=()=>reset();
+$('#retry').onclick=retry;
 $('#hint').onclick=hint;
 $('#close').onclick=dismiss;
 modal.oncancel=e=>{e.preventDefault();if(!$('#close').hidden)dismiss()};
@@ -691,13 +734,13 @@ document.addEventListener('keydown',e=>{
         for(let k=0;k<Math.max(l.w,l.h);k++){
             const x=(v%l.w+dx[d]+l.w)%l.w,y=(floor(v/l.w)+dy[d]+l.h)%l.h;
             v=y*l.w+x;
-            if(tiles[v]!==-1&&!visited.has(v)){board.querySelector('[data-i="'+v+'"]').focus();break}
+            if(tiles[v]!==-1&&!occupied.has(v)){board.querySelector('[data-i="'+v+'"]').focus();break}
         }
         return;
     }
     if(e.code==='Space'&&(!e.target.matches('button:focus-visible')||e.target.id==='go')){e.preventDefault();drive()}
     if(e.code==='KeyP'||e.code==='Escape')pauseGame();
-    if(e.code==='KeyR')reset();
+    if(e.code==='KeyR')retry();
     if(e.code==='KeyH')hint();
 });
 document.addEventListener('visibilitychange',()=>{

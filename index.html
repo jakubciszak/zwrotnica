@@ -4,10 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#65bde9">
-    <meta name="description" content="Obracaj tory i obsługuj rozjazdy, zanim nadjedzie parowóz. 20 tras i do trzech pociągów w jednej grze logicznej.">
+    <meta name="description" content="Obracaj tory i obsługuj rozjazdy, zanim nadjedzie parowóz. 20 poziomów, losowe trasy i do trzech pociągów w jednej grze logicznej.">
     <title>Zwrotnica - kolejowa gra logiczna</title>
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
     <canvas id="world" aria-hidden="true"></canvas>
@@ -21,6 +21,22 @@
                 <button class="key small" id="expand" title="Pełny ekran" aria-label="Pełny ekran"><canvas data-icon="expand"></canvas></button>
             </nav>
         </header>
+        <div id="settings" role="group" aria-label="Ustawienia trasy">
+            <button class="key small" id="difficulty" title="Zmień poziom trudności" aria-haspopup="dialog">
+                <span class="meter" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span id="difficultyName">Normalny</span>
+                <span class="arrow" aria-hidden="true"></span>
+            </button>
+            <button class="key small" id="shuffle" title="Losuj nową trasę" aria-label="Losuj nową trasę">
+                <svg viewBox="0 0 22 22" aria-hidden="true" shape-rendering="crispEdges">
+                    <path fill="#191a2d" d="M3 0H19V2H21V20H19V22H3V20H1V2H3Z"/>
+                    <path fill="#bd8860" d="M3 4H19V19H3Z"/>
+                    <path fill="#fff4d8" d="M3 2H19V17H3Z"/>
+                    <path fill="#292033" d="M5 4h3v3H5zM14 4h3v3H14zM10 8h3v3h-3zM5 12h3v3H5zM14 12h3v3h-3z"/>
+                </svg>
+                <span>Losuj trasę</span>
+            </button>
+        </div>
         <div id="hud" class="panel">
             <button id="levels" class="stat" title="Wybierz poziom" aria-label="Wybierz poziom">
                 <canvas data-icon="flag"></canvas>
@@ -56,10 +72,10 @@
         <button id="close" class="key small" aria-label="Zamknij"><canvas data-icon="close"></canvas></button>
         <div id="content"></div>
     </dialog>
-    <script src="levels.js"></script>
+    <script src="levels.js?v=3"></script>
     <script src="land.js"></script>
     <script src="art.js"></script>
     <script src="icons.js"></script>
-    <script src="game.js"></script>
+    <script src="game.js?v=3"></script>
 </body>
 </html>

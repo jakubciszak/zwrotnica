@@ -1,0 +1,87 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const {test} = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(path.join(__dirname, '../levels.js'), 'utf8');
+const {generateLevel, timetable, levels} = vm.runInNewContext(source + '\n({generateLevel, timetable, levels})');
+
+function simulate({w, h, start, services, sw, grid, m}) {
+    const rails = [...grid].map(Number);
+    const used = new Map();
+    const offsets = [-w, 1, w, -1];
+    let clicks = 0;
+    assert.equal(grid.length, w * h);
+    const stations = services.map(s => s.end).sort((a, b) => a - b);
+    assert.ok(stations.every((y, j) => y >= 0 && y < h && (!j || y - stations[j - 1] >= 2)));
+    for (const {path, turns, end} of services) {
+        let i = start * w, from = 3;
+        assert.equal(path.length, turns.length);
+        assert.equal(path.length, new Set(path).size);
+        for (const [k, expected] of path.entries()) {
+            assert.equal(i, expected);
+            assert.ok(i >= 0 && i < w * h);
+            const goal = Number(turns[k]);
+            const options = sw?.[i];
+            if (options) {
+                assert.equal(new Set(options).size, 2);
+                assert.ok(options.includes(rails[i]) && options.includes(goal));
+                clicks += Number(rails[i] !== goal);
+            } else {
+                assert.ok(Number.isInteger(rails[i]));
+                assert.equal(rails[i] < 4, goal < 4);
+                if (used.has(i)) assert.equal(rails[i], goal);
+                clicks += goal < 4 ? (goal - rails[i] + 4) % 4 : Number(rails[i] !== goal);
+            }
+            if (used.has(i)) assert.equal(used.get(i), from);
+            used.set(i, from);
+            rails[i] = goal;
+            const a = goal % 4, b = (a + (goal < 4 ? 1 : 2)) % 4;
+            assert.ok(a === from || b === from);
+            const out = a === from ? b : a;
+            if (k === path.length - 1) {
+                assert.equal(i, end * w + w - 1);
+                assert.equal(out, 1);
+            } else {
+                assert.ok(!(out === 1 && i % w === w - 1));
+                assert.ok(!(out === 3 && i % w === 0));
+                from = (out + 2) % 4;
+                i += offsets[out];
+            }
+        }
+    }
+    assert.equal(clicks, m);
+}
+
+test('Each difficulty advances departure and increases train speed', () => {
+    for (let n = 0; n < levels.length; n++) {
+        const easy = timetable(n, 'easy'), normal = timetable(n, 'normal'), hard = timetable(n, 'hard');
+        assert.equal(normal.limit, 30 - n);
+        assert.ok(easy.limit > normal.limit && normal.limit > hard.limit && hard.limit > 0);
+        assert.ok(easy.speed < normal.speed && normal.speed < hard.speed);
+        assert.ok(easy.spacing > normal.spacing && normal.spacing > hard.spacing);
+        // The slowest clearance takes two tile lengths (one straight and the engine).
+        for (const t of [easy, normal, hard]) assert.ok(t.spacing - 2 / t.speed > 1);
+    }
+});
+
+test('All 20 stages produce different, solvable routes within the click target', () => {
+    let seed = 0xdecade;
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+    assert.equal(levels.length, 20);
+    for (let n = 0; n < levels.length; n++) {
+        const routes = new Set();
+        for (let j = 0; j < 500; j++) {
+            const board = generateLevel(n, random);
+            assert.equal(board.w + board.h, 11 + n);
+            assert.equal(board.services.length, n < 7 ? 1 : n < 13 ? 2 : 3);
+            assert.equal(Boolean(board.sw), n >= 4);
+            routes.add(board.services[0].path.join(','));
+            simulate(board);
+        }
+        assert.ok(routes.size > 100);
+    }
+});
