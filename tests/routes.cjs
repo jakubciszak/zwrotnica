@@ -72,10 +72,28 @@ function simulate({w, h, start, services, sw, grid, m, gate, detour, bonus}, lon
         total + new Set(long && service.alternative ? service.alternative.path : service.path).size, 0);
 }
 
+test('Each successive stage gives more planning time in all three modes', () => {
+    const modes = ['easy', 'normal', 'hard'];
+    for (const mode of modes) {
+        for (let n = 1; n < levels.length; n++) {
+            const current = timetable(n, mode).limit;
+            assert.ok(current > timetable(n - 1, mode).limit, mode + ' stage ' + (n + 1));
+        }
+    }
+    for (const [stage, limits] of [
+        [1, [45, 30, 18]],
+        [8, [72, 48, 29]],
+        [14, [96, 64, 38]],
+        [17, [111, 74, 44]],
+        [20, [120, 80, 48]]
+    ]) {
+        assert.deepEqual(modes.map(mode => timetable(stage - 1, mode).limit), limits);
+    }
+});
+
 test('Each difficulty advances departure and increases train speed', () => {
     for (let n = 0; n < levels.length; n++) {
         const easy = timetable(n, 'easy'), normal = timetable(n, 'normal'), hard = timetable(n, 'hard');
-        assert.equal(normal.limit, 30 - n);
         assert.ok(easy.limit > normal.limit && normal.limit > hard.limit && hard.limit > 0);
         assert.ok(easy.speed < normal.speed && normal.speed < hard.speed);
         assert.ok(easy.spacing > normal.spacing && normal.spacing > hard.spacing);

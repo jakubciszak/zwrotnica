@@ -19,11 +19,13 @@ Kliknij pasek punktów, aby wstrzymać grę i wyświetlić cele bieżącej trasy
 
 Przycisk z nazwą trybu otwiera wybór trudności. Zmiana rozpoczyna tę samą planszę od początku. Gra pamięta wybór w przeglądarce.
 
+Każdy kolejny etap daje więcej czasu od pierwszego ruchu do odjazdu. W trybie normalnym zyskujesz po 2 sekundy na etap i dodatkowo po 4 sekundy na poziomach 8, 14 i 17, gdy dochodzi drugi pociąg, trzeci pociąg lub pierwsza pętla. W trybie łatwym odliczanie trwa o 50% dłużej, a w trudnym o 40% krócej. Gra zaokrągla czas do pełnych sekund.
+
 | Tryb | Czas na poziomie 1 | Czas na poziomie 20 | Prędkość względem normalnej | Odstęp między odjazdami |
 | --- | --- | --- | --- | --- |
-| Łatwy | 45 s | 17 s | 75% | 125% |
-| Normalny | 30 s | 11 s | 100% | 100% |
-| Trudny | 18 s | 7 s | 135% | 85% |
+| Łatwy | 45 s | 120 s | 75% | 125% |
+| Normalny | 30 s | 80 s | 100% | 100% |
+| Trudny | 18 s | 48 s | 135% | 85% |
 
 ## Kampania
 

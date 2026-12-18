@@ -16,8 +16,11 @@ const difficulties = {
 
 function timetable(n, difficulty) {
     const settings = difficulties[difficulty];
+    // Each stage grows the board. Allow extra planning time for each new
+    // train and keep the final tier's allowance after the first loop.
+    const planningSeconds = 30 + 2 * n + 4 * (levels[n].trains - 1) + (n >= 16 ? 4 : 0);
     return {
-        limit: Math.round((30 - n) * settings.delay),
+        limit: Math.round(planningSeconds * settings.delay),
         speed: (0.94 + n * 0.071) * settings.speed,
         spacing: (5 - (n - 7) * 0.18) * settings.spacing
     };
