@@ -6,6 +6,15 @@ Połącz tory, zanim ruszy parowóz. Pierwszy obrót uruchamia zegar. Przycisk *
 
 Gra losuje układ przy wejściu na poziom. **Strzałka** powtarza tę samą trasę, a **kostka** losuje nową na tym samym etapie. Generator wyznacza przejezdne trasy do wszystkich stacji, dodaje bocznice i obraca tory. Limit na trzy gwiazdki uwzględnia przełączanie rozjazdów między pociągami.
 
+## Punkty i objazdy
+
+Kliknij pasek punktów, aby wstrzymać grę i wyświetlić cele bieżącej trasy.
+
+- Każdy pociąg zdobywa **10 pkt za nowe pole**. Dwa pociągi na tym samym polu zdobędą razem 20 pkt. Dodatkowe okrążenia tym samym pociągiem nie dają punktów za odwiedzone pola.
+- Od poziomu 5 masz wybór między skrótem a dłuższą trasą. Aby wybrać objazd, przestaw żółty rozjazd wjazdowy i wyjazdowy. Podpowiedź uwzględnia wybrany wjazd. Po przejechaniu środkowego pola objazdu limit na trzy gwiazdki rośnie o dwa ruchy.
+- Od poziomu 7 przejazd wskazanego składu przez stację ze złotą gwiazdą daje **150 pkt**. Od poziomu 14 otwarcie mostu daje **100 pkt**. Obie premie można otrzymać raz na próbę.
+- Wynik zapisuje się po dotarciu wszystkich składów do stacji. Gra przechowuje najlepszy wynik każdego poziomu niezależnie od gwiazdek.
+
 ## Poziom trudności
 
 Przycisk z nazwą trybu otwiera wybór trudności. Zmiana rozpoczyna tę samą planszę od początku. Gra pamięta wybór w przeglądarce.
@@ -23,9 +32,15 @@ Każdy poziom dodaje jeden rząd albo jedną kolumnę. Pierwsza plansza ma 28 p�
 | Poziomy | Rozmiar planszy | Co się zmienia |
 | --- | --- | --- |
 | 1-4 | 7 × 4 do 9 × 5 | Poprowadź jeden pociąg do stacji. |
-| 5-7 | 10 × 5 do 11 × 6 | Przełączaj żółte rozjazdy. Turkusowe punkty wskazują czynny tor. |
+| 5-7 | 10 × 5 do 11 × 6 | Wybierz skrót lub objazd. Na poziomie 7 pojawia się stacja premiowa. |
 | 8-13 | 12 × 6 do 15 × 8 | Pociągi A i B jadą do stacji o tych samych literach. Zmień ustawienie rozjazdu, kiedy zwolni go pierwszy skład. |
-| 14-20 | 16 × 8 do 20 × 10 | Dochodzi skład C. Odstępy między odjazdami maleją. |
+| 14-20 | 16 × 8 do 20 × 10 | Dochodzi skład C. Otwórz most, zanim dojedzie do niego pociąg. |
+
+## Mosty i pętle
+
+Na poziomach 14-16 i 18 skieruj skład A przez klucz, korzystając z dwóch turkusowych rozjazdów. Dzięki temu C będzie mógł przejechać przez most.
+
+Na poziomach 17, 19 i 20 skład B musi wrócić z kluczem na te same tory. Na pierwszym turkusowym rozjeździe jedź prosto, na drugim skręć w pętlę. Kiedy B zwolni oba pola, przestaw pierwszy rozjazd na powrót z pętli, a drugi na wprost do otwartego mostu. Na głównej linii po przejeździe B przywróć ustawienie rozjazdu dla C.
 
 ## Sterowanie
 
@@ -39,7 +54,7 @@ Odblokowane poziomy i najlepsze wyniki są wspólne dla wszystkich trybów trudn
 
 ## Trening
 
-[Przełączanie rozjazdów](https://jakubciszak.github.io/zwrotnica/#trening-5) · [Dwa pociągi](https://jakubciszak.github.io/zwrotnica/#trening-8) · [Trzy pociągi](https://jakubciszak.github.io/zwrotnica/#trening-14) · [Finał na planszy 20 × 10](https://jakubciszak.github.io/zwrotnica/#trening-20)
+[Przełączanie rozjazdów](https://jakubciszak.github.io/zwrotnica/#trening-5) · [Stacja premiowa](https://jakubciszak.github.io/zwrotnica/#trening-7) · [Dwa pociągi](https://jakubciszak.github.io/zwrotnica/#trening-8) · [Most](https://jakubciszak.github.io/zwrotnica/#trening-14) · [Pętla](https://jakubciszak.github.io/zwrotnica/#trening-17) · [Finał na planszy 20 × 10](https://jakubciszak.github.io/zwrotnica/#trening-20)
 
 ## Uruchomienie lokalne
 

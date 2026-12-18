@@ -37,10 +37,71 @@ function generateLevel(n, random = Math.random) {
     // Build the solution from left to right. At each fork the two branches
     // enter disjoint row ranges, so they cannot merge or cross again.
     const start = 1 + int(h - 2);
-    const forks = trains === 2 ? [4 + int(w - 8)] : [3 + int(3), Math.floor(w * 0.6) + int(3)];
-    const services = [];
+    const forks = trains === 2 ? [3 + int(w - 7)] : [3 + int(3), w - 7 + int(3)];
+    const services = [], clear = new Set();
+    const specialTop = int(2) === 0;
+    const loop = n >= 16 && n !== 17;
+    let bonus = null, gate = null, detour = null;
+
+    // Reserve a private section after the shared fork. A shortcut and a
+    // longer branch share two points. A return loop uses them in reverse.
+    function buildSection(path, x, y, top, bottom, type) {
+        const row = trains === 1 ? 1 + int(h - 2) : top === 0 ? 0 : h - 1;
+        const sign = row - top < bottom - row ? 1 : -1;
+        const room = sign > 0 ? bottom - row : row - top;
+        const depth = type === 'loop' ? 2 : 1 + int(Math.min(2, room));
+        const first = x + 1;
+        const last = type === 'loop' ? w - 3 : type === 'key' ? first + 2 + int(2) :
+            first + 2 + int(w - first - 2);
+        // Keep the approach clear of the return leg.
+        while (y !== row) {
+            path.push(y * w + x);
+            y += Math.sign(row - y);
+        }
+        path.push(row * w + x);
+        const left = row * w + first, right = row * w + last;
+        const line = Array.from({length: last - first + 1}, (_, j) => left + j);
+        const side = [];
+        for (let d = 1; d < depth; d++) side.push(left + sign * d * w);
+        for (const i of line) side.push(i + sign * depth * w);
+        for (let d = depth - 1; d > 0; d--) side.push(right + sign * d * w);
+        const tail = Array.from({length: w - last - 1}, (_, j) => right + 1 + j);
+        const via = [...path, left, ...side, right, ...tail];
+        const direct = [...path, ...line, ...tail];
+        const marker = side[Math.floor(side.length / 2)];
+        const service = {end: row, path: direct};
+        if (type === 'optional') {
+            service.alternative = {end: row, path: via};
+            detour = {left, right, marker};
+            if (n >= 6) bonus = marker;
+        } else {
+            gate = {key: marker, loop, left, right};
+            if (loop) {
+                service.path = [...path, ...line, ...side.reverse(), ...line, ...tail];
+            } else {
+                service.path = via;
+                service.bypass = direct;
+            }
+        }
+        for (let col = first - 1; col <= last + 1 && col < w; col++) {
+            for (let d = 0; d <= Math.min(room, depth + 1); d++) clear.add((row + d * sign) * w + col);
+        }
+        services.push(service);
+    }
     function branch(path, x, y, top, bottom, count, depth) {
-        const stop = count === 1 ? w - 1 : forks[depth];
+        let stop = count === 1 ? w - 1 : forks[depth];
+        let section = null;
+        if (n >= 4 && count === 1) {
+            if (trains === 1 || (trains === 2 && (top === 0) === specialTop)) section = 'optional';
+            if (trains === 3 && depth === 1) section = loop ? 'loop' : 'key';
+            if (trains === 3 && depth === 2 && (top === 0 || bottom === h - 1)) section = 'optional';
+            if (section === 'optional') {
+                const min = trains === 1 ? 3 : x;
+                stop = min + int(w - 3 - min);
+            }
+            if (section === 'key') stop = x + int(2);
+            if (section === 'loop') stop = w - 8 - int(2);
+        }
         const columns = Array.from({length: stop - x}, (_, i) => x + i);
         const frequency = trains === 1 ? 0.45 + n * 0.045 : 0.48 + random() * 0.23;
         const bends = new Set(shuffle(columns).slice(0, Math.ceil(columns.length * frequency)));
@@ -70,13 +131,18 @@ function generateLevel(n, random = Math.random) {
             }
             x++;
         }
+        if (section) {
+            buildSection(path, x, y, top, bottom, section);
+            return;
+        }
         path.push(y * w + x);
         if (count === 1) {
             services.push({path, end: y});
             return;
         }
-        const upper = 1 + int(count - 1);
-        const boundary = top + Math.round((bottom - top + 1) * upper / count);
+        const upper = count === 3 && !specialTop ? 2 : 1;
+        const boundary = count === 3 && loop ? (specialTop ? 4 : h - 4) :
+            top + Math.round((bottom - top + 1) * upper / count);
         const split = (low, high, size) => {
             const next = path.slice();
             const row = Math.max(low, Math.min(high, y));
@@ -90,7 +156,20 @@ function generateLevel(n, random = Math.random) {
         split(boundary, bottom, count - upper);
     }
     branch([], 0, start, 0, h - 1, trains, 0);
-    shuffle(services);
+    if (gate) {
+        // With the loop, B takes the private branch and the first switch
+        // must be restored in time for C. Otherwise A opens C's bridge.
+        const opener = services.splice(services.findIndex(s => s.path.includes(gate.key)), 1)[0];
+        if (loop) shuffle(services);
+        else services.sort((a, b) => Number(!!b.alternative) - Number(!!a.alternative));
+        services.splice(loop ? 1 : 0, 0, opener);
+        gate.from = services.indexOf(opener);
+        gate.to = loop ? gate.from : 2;
+        gate.bridge = services[gate.to].path.at(-1);
+    } else {
+        shuffle(services);
+    }
+    if (detour) detour.train = services.findIndex(s => s.alternative);
 
     // Directions are N, E, S, W. A corner is identified by its clockwise
     // first side. Vertical and horizontal straights are 4 and 5.
@@ -116,16 +195,33 @@ function generateLevel(n, random = Math.random) {
         }).join('');
     }
 
+    // Only the two endpoints differ on shared rails. Keep the optional
+    // branch connected so taking it costs exactly two additional clicks.
+    for (const service of services) {
+        const other = service.alternative?.path || service.bypass;
+        if (!other) continue;
+        const turns = other.map((i, k) => {
+            const from = k ? offsets.indexOf(other[k - 1] - i) : 3;
+            const to = k + 1 < other.length ? offsets.indexOf(other[k + 1] - i) : 1;
+            const turn = piece(from, to);
+            if (grid[i] === -1) grid[i] = turn;
+            else if (grid[i] !== turn && !switches[i]) switches[i] = [grid[i], turn];
+            return turn;
+        }).join('');
+        if (service.alternative) service.alternative.turns = turns;
+    }
+
     // Practice switches lead to sidings, with a connecting rail at the mouth.
-    let extras = n < 4 ? 0 : n < 7 ? n - 3 : n < 13 ? Math.floor((n - 7) / 2) : Math.floor((n - 12) / 2);
+    let extras = n < 6 ? 0 : n < 13 ? 1 : 2;
     for (const i of shuffle([...entry.keys()])) {
         if (!extras) break;
+        if (clear.has(i)) continue;
         if (i % w === 0 || i % w === w - 1 || switches[i]) continue;
         if (offsets.some(d => switches[i + d])) continue;
         const from = entry.get(i);
         for (const d of shuffle([0, 1, 2, 3])) {
             const j = i + offsets[d];
-            if (d === from || piece(from, d) === grid[i] || grid[j] !== -1) continue;
+            if (d === from || piece(from, d) === grid[i] || grid[j] !== -1 || clear.has(j)) continue;
             switches[i] = [grid[i], piece(from, d)];
             const incoming = (d + 2) % 4;
             grid[j] = piece(incoming, (incoming + 1 + int(3)) % 4);
@@ -134,14 +230,18 @@ function generateLevel(n, random = Math.random) {
         }
     }
 
-    // Scramble only reachable orientations. The planned solution costs exactly
-    // m clockwise clicks, including switches that must change during the run.
+    // Track the actual clockwise cost. Short approaches can use fewer
+    // clicks than the stage budget. Keep both detour switches straight.
     for (const [i, options] of Object.entries(switches)) {
-        if (n >= 7 && (n <= 8 || int(4) === 0)) continue;
+        if (Number(i) === detour?.left || Number(i) === detour?.right) continue;
+        if (Number(i) === gate?.left || Number(i) === gate?.right) {
+            if (loop && Number(i) === gate.left) continue;
+        } else if (n >= 7 && (n <= 8 || int(4) === 0)) continue;
         grid[i] = options[1];
         budget--;
     }
-    const movable = shuffle([...entry.keys()].filter(i => !switches[i]));
+    const movable = shuffle([...entry.keys()].filter(i => !switches[i] && i !== gate?.bridge && i !== gate?.key &&
+        !(detour && i > detour.left && i < detour.right)));
     for (const i of movable) {
         if (!budget) break;
         const steps = grid[i] < 4 && n >= 9 && budget > 1 && int(5) === 0 ? 2 : 1;
@@ -150,15 +250,16 @@ function generateLevel(n, random = Math.random) {
     }
 
     // Leave room for scenery and grow decoy rails near the real routes.
-    const empty = shuffle(grid.map((v, i) => i).filter(i => grid[i] < 0));
+    const empty = shuffle(grid.map((v, i) => i).filter(i => grid[i] < 0 && !clear.has(i)));
     const trees = Math.floor(w * h * (0.31 + 0.0035 * n));
-    while (empty.length > trees) {
+    const fill = Math.max(0, grid.filter(v => v < 0).length - trees);
+    for (let j = 0; j < fill && empty.length; j++) {
         const k = empty.findIndex(i => grid[i - w] >= 0 || grid[i + w] >= 0 ||
             (i % w && grid[i - 1] >= 0) || (i % w < w - 1 && grid[i + 1] >= 0));
         grid[empty.splice(k, 1)[0]] = int(6);
     }
     return {
-        w, h, start, m, services,
+        w, h, start, m: m - budget, services, detour, bonus, gate,
         sw: Object.keys(switches).length ? switches : null,
         grid: grid.map(t => t < 0 ? '.' : t).join('')
     };

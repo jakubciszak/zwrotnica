@@ -9,7 +9,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../levels.js'), 'utf8');
 const {generateLevel, timetable, levels} = vm.runInNewContext(source + '\n({generateLevel, timetable, levels})');
 
-function simulate({w, h, start, services, sw, grid, m}) {
+function simulate({w, h, start, services, sw, grid, m, gate, detour, bonus}, long = false) {
     const rails = [...grid].map(Number);
     const used = new Map();
     const offsets = [-w, 1, w, -1];
@@ -17,10 +17,24 @@ function simulate({w, h, start, services, sw, grid, m}) {
     assert.equal(grid.length, w * h);
     const stations = services.map(s => s.end).sort((a, b) => a - b);
     assert.ok(stations.every((y, j) => y >= 0 && y < h && (!j || y - stations[j - 1] >= 2)));
-    for (const {path, turns, end} of services) {
+    if (gate) {
+        assert.equal(services[gate.to].path.at(-1), gate.bridge);
+        assert.ok(services[gate.from].path.includes(gate.key));
+        assert.ok(!sw[gate.bridge]);
+        assert.equal(rails[gate.bridge], 5);
+    }
+    for (const [id, service] of services.entries()) {
+        const {path, turns, end} = long && service.alternative ? service.alternative : service;
+        if (bonus !== null) assert.equal(path.includes(bonus), long && id === detour.train);
         let i = start * w, from = 3;
         assert.equal(path.length, turns.length);
-        assert.equal(path.length, new Set(path).size);
+        if (gate?.loop && id === gate.from) {
+            assert.equal(path.indexOf(gate.left) < path.indexOf(gate.key), true);
+            assert.equal(path.indexOf(gate.key) < path.lastIndexOf(gate.left), true);
+            assert.equal(path.length - new Set(path).size, gate.right - gate.left + 1);
+        } else {
+            assert.equal(path.length, new Set(path).size);
+        }
         for (const [k, expected] of path.entries()) {
             assert.equal(i, expected);
             assert.ok(i >= 0 && i < w * h);
@@ -36,7 +50,7 @@ function simulate({w, h, start, services, sw, grid, m}) {
                 if (used.has(i)) assert.equal(rails[i], goal);
                 clicks += goal < 4 ? (goal - rails[i] + 4) % 4 : Number(rails[i] !== goal);
             }
-            if (used.has(i)) assert.equal(used.get(i), from);
+            if (used.has(i) && i !== gate?.left) assert.equal(used.get(i), from);
             used.set(i, from);
             rails[i] = goal;
             const a = goal % 4, b = (a + (goal < 4 ? 1 : 2)) % 4;
@@ -53,7 +67,9 @@ function simulate({w, h, start, services, sw, grid, m}) {
             }
         }
     }
-    assert.equal(clicks, m);
+    assert.equal(clicks, m + (long ? 2 : 0));
+    return services.reduce((total, service) =>
+        total + new Set(long && service.alternative ? service.alternative.path : service.path).size, 0);
 }
 
 test('Each difficulty advances departure and increases train speed', () => {
@@ -80,7 +96,11 @@ test('All 20 stages produce different, solvable routes within the click target',
             assert.equal(board.services.length, n < 7 ? 1 : n < 13 ? 2 : 3);
             assert.equal(Boolean(board.sw), n >= 4);
             routes.add(board.services[0].path.join(','));
-            simulate(board);
+            assert.equal(Boolean(board.detour), n >= 4);
+            assert.equal(board.bonus !== null, n >= 6);
+            assert.equal(Boolean(board.gate), n >= 13);
+            const shortLength = simulate(board);
+            if (board.detour) assert.ok(simulate(board, true) > shortLength);
         }
         assert.ok(routes.size > 100);
     }

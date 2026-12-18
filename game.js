@@ -6,18 +6,94 @@ const pad=n=>String(n).padStart(2,'0');
 let level=0,l,tiles,terrain,mode,moves,hints,remaining,limit,speed,elapsed,stageT=0;
 let difficulty='normal',occupied,fleet,issue,culprit,finished,practice=false,tipTimeout,timerIcon='',portrait=false;
 let rotated=new Map(),paused=false,focused=0,last=0,stamps=[],effect=0,audio,sound=true;
+const fieldPoints=10, stationPoints=150, bridgePoints=100;
+let records=[],stationVisited=false,bridgeOpen=false,newRecord=false;
+
+function points(){
+    const fields=fleet.reduce((total,f)=>total+f.passed.size,0);
+    const station=stationVisited?stationPoints:0;
+    const bridge=bridgeOpen?bridgePoints:0;
+    return {fields,station,bridge,total:fields*fieldPoints+station+bridge};
+}
+function starLimit(){
+    const d=l.detour;
+    return l.m+(d&&fleet[d.train].passed.has(d.marker)?2:0);
+}
+function updateMission(){
+    $('#points').textContent=points().total;
+    const parts=[],g=l.gate;
+    if(g){
+        const label=bridgeOpen?'Most otwarty':g.loop?'Pętla B':'A otwiera most C';
+        parts.push('<span class="'+(bridgeOpen?'done':'')+'">'+(bridgeOpen?'✓ ': '')+label+'</span>');
+    }
+    if(l.bonus!==null){
+        parts.push('<span class="'+(stationVisited?'done':'prize')+'">'+
+            (stationVisited?'✓':'★')+' '+(fleet.length>1?letters[l.detour.train]+' ':'')+'+'+stationPoints+'</span>');
+    }else{
+        parts.push(l.detour?'Objazd +'+extraPoints()+' pkt':'+10 pkt za pole');
+    }
+    $('#objective').innerHTML=parts.join('');
+}
+function extraPoints(){
+    const path=l.services[l.detour.train];
+    return (path.alternative.path.length-path.path.length)*fieldPoints;
+}
+function visit(f,i){
+    if(f.passed.has(i))return;
+    f.passed.add(i);
+    if(i===l.bonus&&f.id===l.detour.train&&!stationVisited){
+        stationVisited=true;
+        tone(784,.14);tone(1046,.22,.05,'triangle',.12);
+        showMessage('Stacja premiowa! +'+stationPoints+' pkt',1800);
+    }
+    if(i===l.gate?.key&&f.id===l.gate.from&&!bridgeOpen){
+        bridgeOpen=true;
+        nameCell(l.gate.bridge);
+        tone(330,.16);tone(494,.2,.04,'triangle',.14);tone(660,.25,.04,'triangle',.28);
+        showMessage('Most otwarty! +'+bridgePoints+' pkt'+(l.gate.loop?' Wyprowadź B z pętli.':''),2100);
+    }
+    updateMission();
+}
+function tally(){
+    const p=points();
+    const row=(name,value)=>'<div><span>'+name+'</span><b>'+value+' pkt</b></div>';
+    return '<div class="tally">'+row('Pola ('+p.fields+' × '+fieldPoints+')',p.fields*fieldPoints)+
+        (l.bonus!==null?row('Stacja premiowa',p.station):'')+
+        (l.gate?row('Otwarcie mostu',p.bridge):'')+row('Suma',p.total)+'</div>';
+}
+function missionDetails(){
+    const g=l.gate,d=l.detour;
+    const details=[];
+    if(g?.loop){
+        details.push('<strong>Pętla B.</strong> Na pierwszym turkusowym rozjeździe jedź prosto, na drugim skręć do klucza. Gdy B zwolni oba rozjazdy, przestaw pierwszy na powrót z pętli, a drugi na wprost do mostu.');
+    }else if(g){
+        details.push('<strong>Most dla C.</strong> Przestaw oba turkusowe rozjazdy, żeby skierować A przez klucz i z powrotem na główny tor. Przejazd przez klucz otwiera most dla C.');
+    }
+    if(g)details.push('Otwórz most przed wjazdem na czerwone pole. Za otwarcie dostaniesz <strong>100 pkt</strong>.');
+    if(d){
+        const train=fleet.length>1?' dla '+letters[d.train]:'';
+        details.push('<strong>Objazd'+train+'.</strong> Ustaw oba żółte rozjazdy na boczny tor. Dłuższy przejazd daje dodatkowe '+extraPoints()+' pkt'+
+            (l.bonus!==null?' i <strong>150 pkt</strong> za stację ze złotą gwiazdą.':'.')+' Na trzy gwiazdki masz wtedy o dwa ruchy więcej.');
+    }
+    details.push('Każdy skład zdobywa 10 pkt za każde nowe pole. Kolejne okrążenia nie powiększają wyniku. Rekord zapisuje się po ukończeniu poziomu w kampanii.');
+    show('Cele trasy',tally()+'<div class="rules">'+details.map(t=>'<p>'+t+'</p>').join('')+'</div>'+
+        (practice?'<p>Trening bez zapisu</p>':'<p>Rekord poziomu <strong>'+(records[level]||0)+' pkt</strong></p>')+
+        choice('back','Wróć do gry'));
+    $('#back').onclick=dismiss;
+}
 const storeKey='zwrotnica:1';
 try{
     const s=JSON.parse(localStorage.getItem(storeKey));
     if(s&&Array.isArray(s.stars)){
         stamps=s.stars.slice(0,levels.length);
+        if(Array.isArray(s.records))records=s.records.slice(0,levels.length).map(n=>Number.isSafeInteger(n)&&n>0?n:0);
         sound=s.sound!==false;
         if(Object.hasOwn(difficulties,s.difficulty))difficulty=s.difficulty;
         level=Math.min(stamps.length,levels.length-1);
     }
 }catch{}
 function save(){
-    try{localStorage.setItem(storeKey,JSON.stringify({stars:stamps,sound,difficulty}))}catch{}
+    try{localStorage.setItem(storeKey,JSON.stringify({stars:stamps,sound,difficulty,records}))}catch{}
 }
 function enableAudio(){
     if(!sound)return;
@@ -55,11 +131,17 @@ function defaultTip(){
         if(fleet.length===3)s='Kolejność przejazdu to A, B i C. Dopasuj litery pociągów i stacji.';
         if(mode==='run')s='Gdy rozjazd zacznie migać, przełącz go dla kolejnego składu.';
     }
+    if(l.detour&&fleet.length===1)s=l.bonus===null?'Dwa żółte rozjazdy prowadzą na dłuższy objazd.':'Wybierz skrót lub objazd przez stację ze złotą gwiazdą.';
+    if(l.bonus!==null&&fleet.length===2&&mode==='ready')s='Skład '+letters[l.detour.train]+' może zdobyć 150 pkt za stację z gwiazdą. Kliknij pasek punktów.';
+    if(l.gate&&!bridgeOpen)s=l.gate.loop?'Skieruj B w pętlę po klucz. Przestaw oba rozjazdy po przejeździe.':'Skieruj A przez turkusowy klucz, by otworzyć most dla C.';
+    if(l.gate?.loop&&bridgeOpen&&!fleet[l.gate.from].exiting)s='Wyprowadź B z pętli na wprost do mostu.';
+    if(l.gate&&!l.gate.loop&&bridgeOpen)s='Most otwarty. Doprowadź wszystkie składy do ich stacji.';
     if(mode==='won')s=fleet.length>1?'Wszystkie składy na miejscu!':'Pociąg dotarł do stacji!';
     if(mode==='lost')s=reasonText();
     showMessage(s);
 }
 function reasonText(){
+    if(issue==='bridge')return l.gate.loop?'Skład B musi najpierw przejechać przez klucz w pętli.':'Skład A musi przejechać przez klucz, zanim C dotrze do mostu.';
     if(issue==='station')return 'Pociąg '+letters[culprit]+' wjechał na tor do stacji '+letters[fleet.find(f=>f.route.end===fleet[culprit].next.wrong).id]+'.';
     if(issue==='collision')return 'Pociąg '+letters[culprit]+' wjechał na zajęty tor.';
     return fleet.length===1?'Tory się nie połączyły.':'Brak przejazdu dla pociągu '+letters[culprit]+'.';
@@ -84,6 +166,8 @@ function reset(n=level,training=practice,boardData=null){
     elapsed=0;stageT=0;effect=0;
     fleet=makeFleet(settings.spacing);occupied=new Map();finished=false;
     culprit=0;issue='';
+    bridgeOpen=false;stationVisited=false;newRecord=false;
+    updateMission();
     $('#moves').hidden=fleet.length>1;
     $('#dispatch').hidden=fleet.length===1;
     $('#queue').innerHTML=fleet.map(f=>'<span id="car'+f.id+'" class="car"></span>').join('');
@@ -225,11 +309,13 @@ function nameCell(i){
     const c=board.querySelector('[data-i="'+i+'"]');
     if(!c)return;
     const dir=['góra','prawo','dół','lewo'],a=(tiles[i]+Number(portrait))%4,b=(a+(tiles[i]<4?1:2))%4;
-    c.disabled=occupied.has(i);
-    c.setAttribute('aria-label','Rząd '+c.style.gridRowStart+', kolumna '+c.style.gridColumnStart+(l.sw?.[i]?'. Rozjazd: ':'. Tor: ')+dir[a]+', '+dir[b]);
+    c.disabled=occupied.has(i)||i===l.gate?.bridge;
+    const label=i===l.gate?.left||i===l.gate?.right?'Rozjazd przy kluczu. ':i===l.bonus?'Stacja premiowa. ':i===l.gate?.key?'Klucz do mostu. ':
+        i===l.gate?.bridge?(bridgeOpen?'Most otwarty. ':'Most zamknięty. '):'';
+    c.setAttribute('aria-label',label+'Rząd '+c.style.gridRowStart+', kolumna '+c.style.gridColumnStart+(l.sw?.[i]?'. Rozjazd: ':'. Tor: ')+dir[a]+', '+dir[b]);
 }
 function rotate(i,sign=1,target=null){
-    if(paused||finished||!['ready','count','run'].includes(mode)||occupied.has(i)||tiles[i]<0)return;
+    if(paused||finished||!['ready','count','run'].includes(mode)||occupied.has(i)||i===l.gate?.bridge||tiles[i]<0)return;
     const t=tiles[i];
     let next=t<4?(t+sign+4)%4:9-t;
     if(l.sw?.[i])next=l.sw[i].find(v=>v!==t);
@@ -257,20 +343,31 @@ const letters='ABC';
 function makeFleet(spacing){
     return l.services.map((s,id)=>({
         id,letter:letters[id],route:s,release:spacing*id,launched:id===0,
-        arrived:false,exiting:false,pos:-.58,edge:0,log:[],passed:new Set(),
+        arrived:false,exiting:false,pos:-.58,edge:0,log:[],passed:new Set(),cursor:0,chosen:null,
         next:{i:l.start*l.w,from:3},
-        total:1.85+Array.from(s.turns,t=>t<4?PI/4:1).reduce((a,b)=>a+b,0)
+        total:routeLength(s)
     }));
+}
+function routeLength(route){
+    return 1.85+Array.from(route.turns,t=>t<4?PI/4:1).reduce((a,b)=>a+b,0);
+}
+function routeFor(f){
+    if(f.chosen)return f.chosen;
+    if(f.route.alternative&&tiles[l.detour.left]!==5)return f.route.alternative;
+    return f.route;
 }
 function plan(){
     // Prioritise the first train still to use each piece of track.
     const expected=new Map();
     for(const f of fleet){
         if(f.arrived||f.exiting)continue;
-        for(let j=0;j<f.route.path.length;j++){
-            const i=f.route.path[j];
-            if(f.passed.has(i)||expected.has(i))continue;
-            expected.set(i,{need:Number(f.route.turns[j]),owner:f.id});
+        // A loop revisits its switches. Only skip completed steps, not
+        // every tile ever visited. Honour a chosen detour at both endpoints.
+        const route=routeFor(f);
+        for(let j=f.cursor;j<route.path.length;j++){
+            const i=route.path[j];
+            if(expected.has(i))continue;
+            expected.set(i,{need:Number(route.turns[j]),owner:f.id});
         }
     }
     return expected;
@@ -331,6 +428,9 @@ function progress(dt){
             if(i===-2){
                 incident(f,fleet.some(other=>other.route.end===f.next.wrong&&other.exiting)?'collision':'station');return;
             }
+            if(i===l.gate?.bridge&&!bridgeOpen){
+                incident(f,'bridge');return;
+            }
             if(occupied.has(i)){
                 incident(f,'collision');return;
             }
@@ -341,7 +441,13 @@ function progress(dt){
             const length=t>=4?1:PI/4;
             f.log.push({i,from,out,start:f.edge,t,length});
             f.edge+=length;
-            f.passed.add(i);
+            if(f.route.alternative&&i===l.detour.left&&!f.chosen){
+                f.chosen=routeFor(f);
+                f.total=routeLength(f.chosen);
+            }
+            const route=routeFor(f);
+            if(route.path[f.cursor]===i)f.cursor++;
+            visit(f,i);
             occupied.set(i,{train:f.id,clearAt:f.edge+.99});
             nameCell(i);
             tone(113,.09,.028,'triangle',0,75);
@@ -353,6 +459,10 @@ function progress(dt){
                 f.next={i:-2,from:3,wrong:y};
             }else{
                 f.next={i:x<0||y<0||x>=l.w||y>=l.h?-1:y*l.w+x,from:flip(out)};
+            }
+            if(!f.exiting&&l.gate?.loop&&f.id===l.gate.from&&i===l.gate.right&&f.next.i!==i+1){
+                // If the player keeps circling, guide them to the exit on the next lap.
+                f.cursor=route.path.indexOf(i)+1;
             }
             if(f.exiting&&fleet.every(t=>t.exiting)){
                 finished=true;$('#hint').disabled=true;
@@ -419,7 +529,12 @@ function endGame(win){
     mode=win?'won':'lost';effect=stageT;
     if(win){
         [392,494,587,784].forEach((f,i)=>tone(f,.38,.07,'triangle',i*.107));
-        if(!practice){stamps[level]=Math.max(stamps[level]||0,rating());save()}
+        if(!practice){
+            stamps[level]=Math.max(stamps[level]||0,rating());
+            newRecord=points().total>(records[level]||0);
+            if(newRecord)records[level]=points().total;
+            save();
+        }
     }else{
         tone(155,.48,.06,'sawtooth',0,49);
         tone(80,.4,.1,'triangle',.12,35);
@@ -447,10 +562,11 @@ function drawPoint(g,x,y,i,t,attention){
     const other=choices[0]===t?choices[1]:choices[0];
     const locked=occupied.has(i);
     const blink=attention&&!locked&&(!quiet&&sin(stageT*10)>0);
-    const col=locked?'#a8a6a4':blink?'#fbf8be':'#ffb318';
-    box(g,'#834020',x,y,S,S);
+    const keyRoute=i===l.gate?.left||i===l.gate?.right;
+    const col=locked?'#a8a6a4':blink?'#fbf8be':keyRoute?'#10d2d3':'#ffb318';
+    box(g,keyRoute?'#073954':'#834020',x,y,S,S);
     box(g,col,x+1,y+1,S-2,S-2);
-    box(g,locked?'#d1b582':'#ffe099',x+3,y+3,S-6,S-6);
+    box(g,locked?'#d1b582':keyRoute?'#94f4e4':'#ffe099',x+3,y+3,S-6,S-6);
     g.globalAlpha=.32;
     g.drawImage(track(other),x,y);
     g.globalAlpha=1;
@@ -483,6 +599,71 @@ function drawPoint(g,x,y,i,t,attention){
 }
 const depots=[0,1,2].map(n=>station(n));
 const engines=[0,1,2].map(n=>Array.from({length:18},(_,j)=>trainSprite(j*PI/9,n)));
+// Pixel markers sit on the platform side of the rails. Keep the signs
+// upright when the board is turned for a portrait screen.
+function landmark(g,x,y,key,done){
+    const trim=done?'#5cefab':key?'#55f9ee':'#ffce38';
+    const wall=done?'#137358':key?'#027f90':'#c2511e';
+    g.save();
+    g.translate(x+24,y+24);
+    g.strokeStyle=ink;g.lineWidth=4;g.strokeRect(-22,-22,44,44);
+    g.strokeStyle=trim;g.lineWidth=2;g.strokeRect(-22,-22,44,44);
+    // Station platform, windows and canopy.
+    box(g,ink,-16,-23,32,12);
+    box(g,wall,-14,-21,28,8);
+    for(const a of [-12,8])box(g,cream,a,-20,4,5);
+    box(g,ink,-19,-23,38,5);
+    box(g,trim,-17,-23,34,3);
+    box(g,ink,-18,14,36,6);
+    box(g,trim,-16,15,32,3);
+    g.translate(0,-12);
+    if(portrait)g.rotate(-PI/2);
+    bevel(g,-12,-12,24,24,wall,trim,ink,ink,2);
+    if(done){
+        line(g,cream,-7,-1,-2,4,3);
+        line(g,cream,-2,4,5,-5,3);
+    }else if(key){
+        oval(g,trim,-4,-3,5);
+        box(g,wall,-6,-5,4,4);
+        line(g,trim,-1,0,5,6,3);
+        box(g,trim,5,1,3,5);
+    }else{
+        poly(g,'#ffec64',0,-9,3,-3,10,-3,5,2,6,9,0,5,-6,9,-5,2,-10,-3,-3,-3);
+        box(g,cream,-2,-3,4,4);
+    }
+    g.restore();
+}
+function drawBridge(g,x,y){
+    g.save();g.translate(x,y);
+    box(g,'#115685',0,0,S,S);
+    box(g,'#269bd3',3,0,42,S);
+    for(let i=0;i<6;i++){
+        const a=6+(i*17+floor(quiet?0:stageT*5))%27;
+        box(g,'#8de6ed',a,i*8+2,9,2);
+        box(g,'#8de6ed',a+8,i*8,3,2);
+    }
+    if(bridgeOpen){
+        trestle(g,0,24,48);
+        for(const y of [6,39]){
+            box(g,ink,0,y,48,5);
+            box(g,'#78efb6',1,y,46,3);
+        }
+    }else{
+        for(const a of [0,37]){
+            box(g,ink,a,8,11,32);
+            box(g,'#975032',a+1,10,9,28);
+            for(const b of [14,31])box(g,cream,a,b,11,3);
+        }
+        g.translate(24,24);
+        if(portrait)g.rotate(-PI/2);
+        bevel(g,-14,-14,28,28,'#db3a27','#ff886b','#90212b',ink,2);
+        box(g,cream,-6,-8,12,10);
+        box(g,'#b6282e',-3,-5,6,6);
+        box(g,cream,-8,-1,16,10);
+        box(g,ink,-1,1,3,5);
+    }
+    g.restore();
+}
 function paint(){
     const g=ctx(game),w=l.w*S,h=l.h*S;
     const ay=(l.start+.5)*S;
@@ -504,6 +685,9 @@ function paint(){
             g.rotate(-motion.sign*(1-time/.12)**2*PI/2);
             g.drawImage(track(t),-half,-half);g.restore();
         }else g.drawImage(track(t,occupied.has(i)),x,y);
+        if(i===l.bonus)landmark(g,x,y,false,stationVisited);
+        if(i===l.gate?.key)landmark(g,x,y,true,bridgeOpen);
+        if(i===l.gate?.bridge)drawBridge(g,x,y);
         if(time>=1.25&&motion)rotated.delete(i);
         if(time<(motion?.help?1.25:.25)){
             g.strokeStyle=motion.help?'#42be9c':'#fff6b8';g.lineWidth=2;
@@ -623,18 +807,18 @@ function newBoard(){
 }
 function pauseGame(){
     if(paused||mode==='lost'||mode==='won')return;
-    show('Pauza','<p>Poziom '+(level+1)+' z 20 · '+difficulties[difficulty].name+'</p>'+choice('continue','Wznów grę')+choice('again','Od początku',false)+choice('browse','Wybierz poziom',false));
+    show('Pauza',tally()+'<p>Poziom '+(level+1)+' z 20 · '+difficulties[difficulty].name+'</p>'+choice('continue','Wznów grę')+choice('again','Od początku',false)+choice('browse','Wybierz poziom',false));
     $('#continue').onclick=dismiss;$('#again').onclick=retry;$('#browse').onclick=picker;
 }
 function picker(){
     let buttons='';
     for(let i=0;i<levels.length;i++){
         const unlocked=i<=stamps.length;
-        const size='<span class="size">'+levels[i].w+'×'+levels[i].h+'</span>';
+        const size='<span class="size">'+levels[i].w+'×'+levels[i].h+'</span>'+(records[i]?'<span class="record">'+records[i]+' pkt</span>':'');
         buttons+='<button class="key '+(level===i?'gold':(stamps[i]?'passed':''))+'" aria-label="Poziom '+(i+1)+(stamps[i]?'. Gwiazdki: '+stamps[i]:'')+'" data-level="'+i+'" '+(unlocked?'':'disabled')+'>'+(unlocked?pad(i+1)+(stamps[i]?'<span class="stars">'+'★'.repeat(stamps[i])+'</span>':''):'<canvas data-icon="lock"></canvas>')+size+'</button>';
     }
-    const extras='<div class="practice"><strong>Trening bez zapisu</strong><div><button data-try="4">Rozjazdy</button><button data-try="7">2 pociągi</button><button data-try="13">3 pociągi</button><button data-try="19">Finał</button></div></div>';
-    show('Wybierz poziom','<div id="pick">'+buttons+'</div><p>Ukończono '+stamps.length+' z 20 tras</p>'+extras+choice('back','Wróć do gry',false),mode!=='won'&&mode!=='lost');
+    const extras='<div class="practice"><strong>Trening bez zapisu</strong><div><button data-try="4">Objazd</button><button data-try="6">Premia</button><button data-try="7">2 pociągi</button><button data-try="13">Most</button><button data-try="16">Pętla</button><button data-try="19">Finał</button></div></div>';
+    show('Wybierz poziom','<div id="pick">'+buttons+'</div><p>Ukończono '+stamps.length+' z 20 tras · '+records.reduce((a,b)=>a+b,0)+' pkt</p>'+extras+choice('back','Wróć do gry',false),mode!=='won'&&mode!=='lost');
     $('.practice').onclick=e=>{
         const el=e.target.closest('button');
         if(el)reset(Number(el.dataset.try),true);
@@ -645,22 +829,24 @@ function picker(){
     };
     $('#back').onclick=()=>{if(mode==='won'||mode==='lost')result();else dismiss()};
 }
-function rating(){return 1+Number(hints===3)+Number(hints===3&&moves<=l.m)}
+function rating(){return 1+Number(hints===3)+Number(hints===3&&moves<=starLimit())}
 function result(){
     const win=mode==='won',final=win&&level===19&&!practice,ratingNow=rating();
     const stars=[1,2,3].map(n=>'<canvas data-icon="star" class="'+(n>ratingNow?'off':'')+'"></canvas>').join('');
-    const stats='<p>Ruchy <strong>'+moves+'</strong> &nbsp; Podpowiedzi <strong>'+(3-hints)+'</strong></p>';
+    const stats=tally()+(newRecord?'<b class="doneText">Nowy rekord poziomu!</b>':'')+'<p>Ruchy <strong>'+moves+'</strong> &nbsp; Podpowiedzi <strong>'+(3-hints)+'</strong></p>';
     let body=win?'<div class="starbox" aria-label="Gwiazdki: '+ratingNow+' z 3">'+stars+'</div>'+stats:'<canvas class="art" id="engine"></canvas><p>'+reasonText()+' '+(issue==='gap'?'Sprawdź połączenie przy wykrzykniku.':'Przestaw rozjazd, gdy zwolni go poprzedni skład.')+'</p>';
+    if(issue==='bridge')body='<p>'+reasonText()+'</p><p>Kliknij pasek punktów, aby sprawdzić, jak otworzyć most.</p>';
+    if(win&&l.bonus!==null&&!stationVisited)body+='<p>Przez stację z gwiazdą możesz zdobyć dodatkowe <strong>'+stationPoints+' pkt</strong>.</p>';
     if(final)body+='<p>Za Tobą wszystkie trasy!<br>Zdobyte gwiazdki <strong>'+stamps.reduce((s,n)=>s+n,0)+' / 60</strong></p>';
-    if(win&&ratingNow<3)body+='<p>Zdobądź 3 gwiazdki w maksymalnie '+l.m+' ruchach bez podpowiedzi.</p>';
+    if(win&&ratingNow<3)body+='<p>Zdobądź 3 gwiazdki w maksymalnie '+starLimit()+' ruchach bez podpowiedzi.</p>';
     if(practice)body+='<p>Trening nie zmienia wyniku kampanii.</p>';
-    const failure=issue==='collision'?'Tor zajęty!':issue==='station'?'Nie ta stacja!':'Koniec toru!';
+    const failure=issue==='bridge'?'Most zamknięty!':issue==='collision'?'Tor zajęty!':issue==='station'?'Nie ta stacja!':'Koniec toru!';
     show(final?'20 tras za Tobą!':win?(fleet.length===1?'Pociąg na stacji!':'Wszystkie na miejscu!'):failure,body+
         (win&&practice?choice('campaign','Wróć do kampanii'):final?choice('browse','Wybierz poziom'):win?choice('next','Następny poziom'):choice('again','Spróbuj ponownie'))+
         (win?choice('again','Powtórz trasę',false):choice('browse','Wybierz poziom',false))+
         choice('roll','Losuj nową trasę',false),false);
     $('#roll').onclick=newBoard;
-    if(!win){
+    if(!win&&issue!=='bridge'){
         const c=$('#engine');c.width=60;c.height=40;ctx(c).drawImage(engines[culprit][0],0,0);
     }
     if($('#campaign'))$('#campaign').onclick=()=>reset(Math.min(stamps.length,19),false);
@@ -678,8 +864,10 @@ function help(){
         row('restart','Strzałka powtarza tę samą trasę. Kostka losuje nową. Przyciskiem z nazwą trudności zmienisz czas do odjazdu i prędkość.')+
         row('flag','<strong>Od poziomu 5</strong> przełączaj żółte rozjazdy. Dwie turkusowe kropki pokazują, którędy pojedzie pociąg.')+
         row('clock','<strong>Od poziomu 8</strong> jadą dwa składy, a od 14 trzy. Każdy ma własną stację z tą samą literą. Poczekaj, aż pociąg zjedzie z rozjazdu, i przestaw go dla następnego. Na zajęty tor nie wolno wjechać.')+
+        row('star','Każde nowe pole daje 10 pkt za skład. Od poziomu 5 są dwie trasy, od 7 objazd przez stację z gwiazdą daje 150 pkt premii. Za dodatkowe dwa przełączenia dostajesz dwa ruchy więcej na trzy gwiazdki.')+
+        row('flag','Od poziomu 14 turkusowy klucz otwiera most. Na poziomach 17, 19 i 20 przejedź pętlę składem B i przestaw oba rozjazdy przed jego powrotem. Kliknij pasek punktów, aby zobaczyć cele trasy.')+
         row('bulb','Żarówka ustawia pierwszy błędny tor. Masz 3 podpowiedzi na próbę.')+
-        row('star','Jedną gwiazdkę daje ukończenie trasy, dwie jazda bez podpowiedzi, a trzy dodatkowo zmieszczenie się w limicie ruchów. Teraz masz na to <strong>'+l.m+'</strong>.')+
+        row('star','Jedną gwiazdkę daje ukończenie trasy, dwie jazda bez podpowiedzi, a trzy dodatkowo zmieszczenie się w limicie ruchów. Teraz masz na to <strong>'+starLimit()+'</strong>.')+
         (portrait?'':'<p>Spacja - odjazd lub pauza<br>P - pauza &nbsp; R - od nowa &nbsp; H - podpowiedź</p>')+
         choice('understood','Gram!'));
     $('#understood').onclick=dismiss;
@@ -694,6 +882,7 @@ $('#sound').onclick=()=>{
     sound=!sound;enableAudio();soundState();save();tone(655,.14);
 };
 $('#help').onclick=help;
+$('#mission').onclick=missionDetails;
 $('#levels').onclick=picker;
 $('#difficulty').onclick=chooseDifficulty;
 $('#shuffle').onclick=newBoard;
@@ -734,7 +923,7 @@ document.addEventListener('keydown',e=>{
         for(let k=0;k<Math.max(l.w,l.h);k++){
             const x=(v%l.w+dx[d]+l.w)%l.w,y=(floor(v/l.w)+dy[d]+l.h)%l.h;
             v=y*l.w+x;
-            if(tiles[v]!==-1&&!occupied.has(v)){board.querySelector('[data-i="'+v+'"]').focus();break}
+            if(tiles[v]!==-1&&!occupied.has(v)&&v!==l.gate?.bridge){board.querySelector('[data-i="'+v+'"]').focus();break}
         }
         return;
     }

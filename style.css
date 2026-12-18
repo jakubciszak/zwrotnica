@@ -229,3 +229,50 @@ canvas{width:auto}
     #content .pace{padding-inline:8px;gap:4px}
     #settings button{gap:.38em}
 }
+
+#hud{
+    --strip:clamp(29px,calc(39 * var(--unit)),52px);
+    height:calc(max(53px,92 * var(--unit)) + var(--strip));
+    grid-template-rows:minmax(0,1fr) var(--strip);
+    padding-block:0;
+}
+#mission{
+    display:flex;align-items:center;gap:.8em;grid-column:1/-1;
+    background:#182139;border-top:2px solid #52617a;
+    margin:0 var(--px) var(--px);padding:0 3%;white-space:nowrap;
+    font-size:clamp(12px,calc(17 * var(--unit)),22px);
+    font-weight:800;font-variant-numeric:tabular-nums;
+}
+#mission:hover{background:#21304e}
+#mission .points,#objective{display:flex;align-items:center;gap:.35em}
+#mission .points{color:#ffda61}
+#mission .coin{
+    background:#ffbe28;width:.76em;height:.87em;margin-right:.22em;
+    box-shadow:inset .2em .16em #fff097,inset -.18em -.17em #da7324,0 0 0 2px #ad5316;
+    border-radius:24%;
+}
+#objective{flex:1;justify-content:flex-end;color:#d9e8ff;gap:1em}
+#objective .prize{color:#ffda61}
+#mission .more{border:1px solid #95abcf;color:#bbd1f4;border-radius:50%;font:bold 1em/1.1 Georgia;width:1.26em}
+#objective .done,.doneText{color:#65f4c7}
+#content .tally{background:#1b223b;padding:12px 16px;margin:12px 0;border-bottom:2px solid #465475}
+#content .tally div{display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:1.8}
+#content .tally div:last-child{border-top:1px solid #47597c;font-size:18px;font-weight:bold;color:#ffdc65;margin-top:6px;padding-top:5px}
+#content .rules{text-align:left}
+#content .rules p{font-size:15px;line-height:1.4;margin:12px 0}
+#content .practice>div{display:grid;grid-template-columns:repeat(3,1fr)}
+#pick .record{font-size:11px;line-height:1.1;color:#aff2de}
+#pick .gold .record{color:#512611}
+@media (max-width:600px){
+    #mission{gap:.56em;padding:0 2.6%;font-size:clamp(11px,3.2vw,14px)}
+    #objective{gap:.66em}
+    #hud:before,#hud:after{display:none}
+}
+@media(max-height:540px) and (orientation:landscape){
+    #hud{--strip:23px;height:67px}
+    #mission{font-size:11px}
+}
+@media(max-width:350px){
+    #mission{font-size:10px}
+    #content .practice>div{grid-template-columns:repeat(2,1fr)}
+}
