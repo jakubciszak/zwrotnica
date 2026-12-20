@@ -7,7 +7,7 @@
     <meta name="description" content="Obracaj tory i obsługuj rozjazdy, zanim nadjedzie parowóz. 20 poziomów, stacje premiowe, mosty i do trzech pociągów w jednej grze logicznej.">
     <title>Zwrotnica - kolejowa gra logiczna</title>
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
     <canvas id="world" aria-hidden="true"></canvas>
@@ -20,6 +20,8 @@
                 <button class="key small" id="help" title="Jak grać?" aria-label="Jak grać?"><canvas data-icon="help"></canvas></button>
                 <button class="key small" id="expand" title="Pełny ekran" aria-label="Pełny ekran"><canvas data-icon="expand"></canvas></button>
             </nav>
+            <button type="button" class="key small" id="mobileMenu" aria-expanded="false" aria-controls="mobileOptions" aria-label="Menu gry"><span aria-hidden="true">⋯</span></button>
+            <div id="mobileOptions" class="panel" hidden></div>
         </header>
         <div id="settings" role="group" aria-label="Ustawienia trasy">
             <button class="key small" id="difficulty" title="Zmień poziom trudności" aria-haspopup="dialog">
@@ -81,6 +83,6 @@
     <script src="land.js"></script>
     <script src="art.js"></script>
     <script src="icons.js"></script>
-    <script src="game.js?v=4"></script>
+    <script src="game.js?v=5"></script>
 </body>
 </html>

@@ -215,6 +215,39 @@ function timer(){
     const ratio=moving?fleet.reduce((sum,f)=>sum+(f.arrived?1:Math.max(0,Math.min(1,(f.pos+.58)/f.total))),0)/fleet.length:remaining/limit;
     $('#bar span').style.width=100*ratio+'%';
 }
+const phoneLayout=matchMedia('(max-width:600px) and (orientation:portrait)');
+const mobileMenu=$('#mobileMenu'),mobileOptions=$('#mobileOptions');
+const header=$('header'),app=$('main'),nav=header.querySelector('nav'),settings=$('#settings'),hud=$('#hud');
+function showMobileMenu(open){
+    mobileOptions.hidden=!open;
+    mobileMenu.setAttribute('aria-expanded',String(open));
+}
+function placeMobileControls(compact){
+    if(compact&&nav.parentElement!==mobileOptions)mobileOptions.append(nav,settings);
+    if(!compact&&nav.parentElement===mobileOptions){
+        showMobileMenu(false);
+        header.prepend(nav);
+        app.insertBefore(settings,hud);
+    }
+}
+mobileMenu.onclick=()=>showMobileMenu(mobileOptions.hidden);
+mobileOptions.addEventListener('click',e=>{
+    if(e.target.closest('button')){
+        showMobileMenu(false);
+        if(!document.querySelector('dialog[open]'))mobileMenu.focus();
+    }
+});
+document.addEventListener('pointerdown',e=>{
+    if(!mobileOptions.hidden&&!mobileOptions.contains(e.target)&&!mobileMenu.contains(e.target))showMobileMenu(false);
+});
+document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!mobileOptions.hidden){
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        showMobileMenu(false);
+        mobileMenu.focus();
+    }
+},true);
 function layout(){
     const w=innerWidth,h=innerHeight,small=h<=540&&w>h;
     let was=portrait;
@@ -225,9 +258,13 @@ function layout(){
     if(small)u=Math.max(.405,u);
     document.documentElement.style.setProperty('--unit',u+'px');
     document.documentElement.style.setProperty('--px',Math.max(2,round(u*3.6))+'px');
-    $('header').style.height=Math.max(portrait?38:26,(small?72:95-24*density)*u)+'px';
-    const toolsSpace=w<=h?$('#settings').offsetHeight+17*u:0;
-    const spare=h-toolsSpace-$('#controls').offsetHeight-$('#hud').offsetHeight-$('header').offsetHeight-$('.tip').offsetHeight-80*u-(portrait?7:18);
+    const compact=phoneLayout.matches;
+    placeMobileControls(compact);
+    header.style.height=(compact?44:Math.max(portrait?38:26,(small?72:95-24*density)*u))+'px';
+    const style=compact?getComputedStyle(app):null;
+    const chrome=compact?4*parseFloat(style.rowGap)+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom):80*u+(portrait?7:18);
+    const toolsSpace=!compact&&w<=h?settings.offsetHeight+17*u:0;
+    const spare=Math.max(1,h-toolsSpace-$('#controls').offsetHeight-hud.offsetHeight-header.offsetHeight-$('.tip').offsetHeight-chrome);
     const x=l.w*S,y=l.h*S;
     const fitScale=portrait?Math.min(w*.95/(y+26),spare/(x+148)):Math.min(w*.99/(x+159),spare/(y+26));
     const a=portrait?y:x,b=portrait?x:y;

@@ -276,3 +276,25 @@ canvas{width:auto}
     #mission{font-size:10px}
     #content .practice>div{grid-template-columns:repeat(2,1fr)}
 }
+
+/* On phones the board gets the space previously used by the settings row. */
+#mobileMenu{display:none}
+@media (max-width:600px) and (orientation:portrait){
+    main{gap:7px;padding-block:max(5px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-bottom))}
+    header{justify-content:space-between}
+    header h1,header:has(#zoom:not([hidden])) h1{max-width:min(160px,calc(100% - 60px))}
+    #mobileMenu{display:flex;width:44px;height:44px;font-size:30px;font-weight:900;line-height:1}
+    #mobileOptions{position:absolute;top:calc(100% + 6px);right:0;z-index:5;width:min(310px,94vw);padding:10px;display:grid;gap:8px}
+    #mobileOptions nav,#mobileOptions #settings{position:static;transform:none;width:auto;gap:8px}
+    #mobileOptions button{min-width:44px;min-height:44px}
+    #mobileOptions #settings button{font-size:clamp(12px,3.8vw,15px)}
+    #hud{--strip:25px;height:68px;min-height:0}
+    #hud .values{margin-top:2px}
+    #hud #bar{height:6px}
+    #hud .count{gap:5px}
+    #view{margin-block:0}
+    #controls{gap:12px}
+    #controls .key{height:44px;min-height:44px;min-width:44px}
+    #controls #go{width:clamp(120px,45vw,230px)}
+    .tip{height:2.5em;min-height:0;overflow:auto;align-items:safe center}
+}
