@@ -101,5 +101,6 @@ for p in PL['places']:
     if p['city']=='Chabówka': p.update(pinX=198,pinY=285)
     if p['city']=='Kraków': p.update(pinX=231,pinY=252)
     if p['city']=='Katowice': p.update(pinX=167,pinY=246)
+PL['labels'][0]['y']=14 # keep the Baltic label within the viewport
 data={'pl':PL,'gb':GB,'us':US}
 print(json.dumps(data,ensure_ascii=False,separators=(',',':')))

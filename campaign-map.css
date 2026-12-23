@@ -50,3 +50,8 @@
 .region-info strong{font-size:14px}.region-info small,.region-count{font-size:11px;line-height:1.2}
 .region-fact{background:#20384a;border-left:3px solid #e6c46f;color:#e1e5d7;padding:12px;text-align:left;margin:0 0 14px}
 .region-fact p{margin:8px 0 0;font-size:14px;line-height:1.45}
+
+/* Thin regional corridor lines preserve the narrow Hel peninsula. */
+.country-pl .map-track-base{stroke-width:2.5}
+.country-pl .map-track{stroke-width:1.15;stroke-dasharray:1.7 2.5}
+.country-pl .map-track-open{stroke-width:1.65}

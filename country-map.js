@@ -130,7 +130,7 @@ const internationalCountryMaps=Object.freeze({
       {
         "text": "Morze Bałtyckie",
         "x": 101.0,
-        "y": 3.75,
+        "y": 14,
         "kind": "water"
       }
     ],
