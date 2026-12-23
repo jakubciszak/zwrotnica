@@ -132,3 +132,16 @@ test('All 72 campaign seeds satisfy every route and the exact click budget',()=>
         if(board.detour)assert.ok(simulate(board,true)>direct);
     }
 });
+
+test('All 24 mountain missions provide a distinct mandatory detour',()=>{
+    const mountainBoards=allCampaignBoards.filter((_,i)=>i%24>=8&&i%24<16);
+    assert.equal(mountainBoards.length,24);
+    for(const board of mountainBoards){
+        assert.ok(board.detour);
+        const {train,marker}=board.detour,service=board.services[train];
+        assert.equal(service.path.includes(marker),false);
+        assert.equal(service.alternative.path.includes(marker),true);
+        if(board.bonus!==null)assert.equal(board.bonus,marker);
+        assert.ok(simulate(board,true)>simulate(board,false));
+    }
+});
