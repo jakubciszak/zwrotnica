@@ -305,3 +305,40 @@ canvas{width:auto}
     nav{gap:6px;right:9px;top:9px}
     nav .small{--size:34px}
 }
+
+/* Campaign map is a modal, keeping the mobile board full size during play. */
+#levelLabel{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.campaign-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 16px}
+.campaign-summary>span{display:flex;flex-direction:column;gap:3px;padding:8px 4px;background:#1a253c;color:#b8c5d6;font-size:12px;border:1px solid #53677d}
+.campaign-summary strong{font-size:clamp(15px,4.2vw,20px);color:#ffdc76;font-variant-numeric:tabular-nums}
+.campaign-list,.skin-list{display:grid;gap:10px}
+.campaign-card{display:flex;align-items:center;text-align:left;gap:12px;padding:12px;width:100%;min-height:84px;border:2px solid #758490;background:#31465a;color:#fff4d8;box-shadow:0 3px #15192b;position:relative;line-height:1.28}
+.campaign-card:not(:disabled):hover{filter:brightness(1.11)}
+.campaign-city{background:linear-gradient(115deg,#314a66,#5b5f70);border-color:#91a7bc}
+.campaign-mountain{background:linear-gradient(115deg,#254b45,#395e50);border-color:#8fbda3}
+.campaign-port{background:linear-gradient(115deg,#1d4c68,#25627b);border-color:#7bbbc6}
+.campaign-online{background:linear-gradient(115deg,#5b3b68,#3f4576);border-color:#b7a3d8;margin-bottom:12px}
+.campaign-mark{display:grid;place-items:center;min-width:42px;width:42px;height:42px;color:#ffe47c;background:#15273c99;border:1px solid #ecda9288;font-size:28px;font-weight:900}
+.campaign-info{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.campaign-info>strong{font-size:18px}
+.campaign-info>span,.campaign-info>small{font-size:12px;line-height:1.32;color:#e3edf8}
+.campaign-info>small{font-weight:800;color:#ffdc76}
+.campaign-info .campaign-progress{display:block;width:100%;height:6px;border:1px solid #aeb8cc66;background:#192739}
+.campaign-progress span{display:block;height:100%;background:#ffcf61}
+.campaign-hero{display:flex;align-items:center;margin-bottom:16px;padding:12px;gap:12px;text-align:left;border:2px solid #82929f}
+.campaign-hero>span{font-size:36px;color:#ffdb73;min-width:42px}
+.campaign-hero>p{margin:0;font-size:14px}
+#pick.campaign-pick{grid-template-columns:repeat(4,1fr)}
+#pick.campaign-pick .key{min-height:64px}
+.skin-card{min-height:62px;background:#304258;border-color:#637b90}
+.skin-card[aria-pressed=true]{border-color:#ffce48;background:#49563e}
+.skin-card:disabled{opacity:.63;cursor:default}
+.skin-card .skin-art{width:63px;height:42px;object-fit:contain;flex:none}
+.badge-list{display:grid;gap:8px;text-align:left}
+.achievement{display:flex;align-items:center;gap:12px;padding:9px 10px;background:#1b263b;color:#b2bfd1;border:1px solid #45566d}
+.achievement-icon{font-size:28px;line-height:1;min-width:25px;color:#718096}
+.achievement.earned{color:#fff4d8;border-color:#b58d45}
+.earned .achievement-icon{color:#ffcf64}
+.achievement strong,.achievement small{display:block}
+.achievement small{font-size:12px;margin-top:3px}
+.reward{padding:10px;background:#325b45;color:#ffe28c;border:1px solid #8cc4a3;font-weight:800;margin:10px 0}

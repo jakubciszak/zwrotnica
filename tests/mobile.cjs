@@ -7,8 +7,8 @@ const path=require('node:path');
 const {chromium}=require('playwright');
 
 test('offline game UI, native-size layouts, controls, translations and persisted preference',async()=>{
-    const assets=new Map([['index.html','text/html'],['style.css','text/css'],
-        ...['i18n.js','levels.js','art.js','land.js','icons.js','game.js'].map(x=>[x,'application/javascript'])]);
+    const assets=new Map([['index.html','text/html'],['style.css','text/css'],['online.css','text/css'],
+        ...['i18n.js','levels.js','campaigns.js','art.js','land.js','icons.js','online.js','game.js'].map(x=>[x,'application/javascript'])]);
     const server=http.createServer(async(req,res)=>{
         const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
         if(!assets.has(name)){res.writeHead(404);res.end();return}
@@ -18,9 +18,10 @@ test('offline game UI, native-size layouts, controls, translations and persisted
     });
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const url='http://127.0.0.1:'+server.address().port+'/index.html';
-    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+    let browser;
     const errors=[];
     try {
+        browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
         for(const [language,locale,title] of [['pl','pl-PL','Zwrotnica'],['en','en-US','Switchyard']]){
             const context=await browser.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2.75});
             const page=await context.newPage();
@@ -35,8 +36,45 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             await page.locator('#grid button').first().waitFor();
             assert.equal(await page.locator('html').getAttribute('lang'),language);
             assert.equal(await page.locator('h1').getAttribute('aria-label'),title);
-            assert.equal(await page.locator('#levelLabel').textContent(),language==='pl'?'Poziom':'Level');
+            assert.equal(await page.locator('#levelLabel').textContent(),language==='pl'?'Miasto':'City');
             assert.ok(await page.locator('#grid button').count()>0);
+            const initial=await page.evaluate(()=>l.grid);
+            await page.locator('#levels').tap();
+            assert.equal(await page.locator('#modalName').innerText(),language==='pl'?'Kampanie i trening':'Campaigns and practice');
+            assert.equal(await page.locator('[data-campaign]').count(),3);
+            await page.locator('[data-campaign="city"]').tap();
+            assert.equal(await page.locator('[data-stage]').count(),8);
+            assert.equal(await page.locator('[data-stage]:enabled').count(),1);
+            await page.locator('[data-stage="0"]').tap();
+            assert.equal(await page.evaluate(()=>l.grid),initial);
+            // Complete the train route through real track and depart controls.
+            // Accelerate the simulation in this test after dispatch, not the result.
+            for(let attempts=0;attempts<30&&await page.evaluate(()=>corrections().length);attempts++){
+                const tile=await page.evaluate(()=>corrections()[0][0]);
+                await page.locator('[data-i="'+tile+'"]').tap();
+            }
+            assert.equal(await page.evaluate(()=>corrections().length),0);
+            await page.locator('#go').tap();
+            await page.evaluate(()=>{for(let i=0;i<2000&&mode==='run';i++)advance(.025);advance(1.05)});
+            await page.locator('#next').waitFor();
+            assert.ok(await page.evaluate(()=>campaignProgress.routes.city[0].stars>=2));
+            await page.locator('#next').tap();
+            assert.equal(await page.evaluate(()=>campaignStage),1);
+            await page.reload();
+            assert.equal(await page.evaluate(()=>campaignStage),1);
+            await page.locator('#levels').tap();
+            await page.locator('[data-campaign="city"]').tap();
+            assert.equal(await page.locator('[data-stage]:enabled').count(),2);
+            await page.locator('#go-map').tap();
+            await page.locator('[data-campaign="port"]').tap();
+            await page.locator('[data-stage="0"]').tap();
+            assert.equal(await page.evaluate(()=>campaignId),'port');
+            assert.equal(await page.locator('body').getAttribute('data-theme'),'port');
+            await page.locator('#levels').tap();
+            await page.locator('[data-campaign="city"]').tap();
+            await page.locator('[data-stage="0"]').tap();
+            assert.equal(await page.evaluate(()=>l.grid),initial);
+
             let go=await page.locator('#go').boundingBox();
             assert.ok(go.y+go.height<=873 && go.height>=44);
             await page.locator('#grid button:enabled').first().tap();
@@ -69,9 +107,14 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             await page.setViewportSize({width:393,height:873});
             await page.locator('#mobileMenu').tap();
             await page.locator('#language').tap();
-            await page.locator(language==='pl'?'#lang-en':'#lang-pl').tap();
-            await page.waitForLoadState('load');
             const switched=language==='pl'?'en':'pl';
+            const switchedURL=new URL(page.url());
+            switchedURL.searchParams.set('lang',switched);
+            await Promise.all([
+                page.waitForURL(switchedURL.href,{waitUntil:'load'}),
+                page.locator(language==='pl'?'#lang-en':'#lang-pl').tap()
+            ]);
+            await page.locator('html[lang="'+switched+'"]').waitFor();
             assert.equal(await page.locator('html').getAttribute('lang'),switched);
             await page.goto(url);
             assert.equal(await page.locator('html').getAttribute('lang'),switched);
@@ -79,5 +122,5 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             await context.close();
         }
         assert.deepEqual(errors,[]);
-    } finally {await browser.close();await new Promise(resolve=>server.close(resolve))}
+    } finally {if(browser)await browser.close();await new Promise(resolve=>server.close(resolve))}
 });

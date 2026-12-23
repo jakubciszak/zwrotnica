@@ -22,9 +22,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-/** An offline Android container for the same, bundled game as the website. */
+/** Bundled offline game; explicit online mode can contact only the Switchyard API. */
 public final class GameActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
+    private static final String API_HOST = "switchyard.srv1201847.hstgr.cloud";
     private static final String URL = "https://" + HOST + "/assets/index.html";
     private WebView game;
 
@@ -53,21 +54,23 @@ public final class GameActivity extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if (isApi(uri) && !request.isForMainFrame()) return null;
                 if (!isLocal(uri) || !"GET".equals(request.getMethod())) return missing();
                 final String path = uri.getPath();
                 final String mime;
                 if ("/assets/index.html".equals(path)) mime = "text/html";
-                else if ("/assets/style.css".equals(path)) mime = "text/css";
+                else if ("/assets/style.css".equals(path) || "/assets/online.css".equals(path)) mime = "text/css";
                 else if ("/assets/i18n.js".equals(path) || "/assets/levels.js".equals(path)
                     || "/assets/land.js".equals(path) || "/assets/art.js".equals(path)
-                    || "/assets/icons.js".equals(path) || "/assets/game.js".equals(path)) mime = "application/javascript";
+                    || "/assets/icons.js".equals(path) || "/assets/game.js".equals(path)
+                    || "/assets/campaigns.js".equals(path) || "/assets/online.js".equals(path)) mime = "application/javascript";
                 else return missing();
                 try {
                     InputStream data = getAssets().open(path.substring("/assets/".length()));
                     Map<String,String> headers = new HashMap<>();
                     headers.put("Cache-Control", "no-store");
                     headers.put("X-Content-Type-Options", "nosniff");
-                    headers.put("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'");
+                    headers.put("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://switchyard.srv1201847.hstgr.cloud; base-uri 'none'; form-action 'none'");
                     return new WebResourceResponse(mime, "UTF-8", 200, "OK", headers, data);
                 } catch (IOException ignored) { return missing(); }
             }
@@ -90,6 +93,11 @@ public final class GameActivity extends Activity {
     private static boolean isLocal(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) &&
             uri.getPort() == -1 && uri.getUserInfo() == null;
+    }
+    private static boolean isApi(Uri uri) {
+        return "https".equals(uri.getScheme()) && API_HOST.equals(uri.getHost()) &&
+            uri.getPort() == -1 && uri.getUserInfo() == null && uri.getPath() != null &&
+            uri.getPath().startsWith("/api/");
     }
     private static WebResourceResponse missing() {
         return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
@@ -135,6 +143,7 @@ public final class GameActivity extends Activity {
     private void handleBack() {
         if (game == null) { finish(); return; }
         game.evaluateJavascript("(function(){if(typeof pauseGame!=='function')return false;"
+            + "if(window.SwitchyardOnline && typeof SwitchyardOnline.closeIfOpen==='function' && SwitchyardOnline.closeIfOpen())return true;"
             + "if(!mobileOptions.hidden){showMobileMenu(false);return true;}"
             + "if(modal.open){if(!document.getElementById('close').hidden){dismiss();return true;}return false;}"
             + "if(['count','run'].includes(mode)&&!paused){pauseGame();return true;}return false;})()",

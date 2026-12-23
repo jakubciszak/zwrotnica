@@ -1,0 +1,174 @@
+'use strict';
+const http=require('node:http');
+const {DatabaseSync}=require('node:sqlite');
+const {createHash,randomBytes,randomInt}=require('node:crypto');
+const {replay}=require('./replay.cjs');
+const hash=s=>createHash('sha256').update(s).digest('hex');
+const day=(date=new Date())=>date.toISOString().slice(0,10);
+const DAY=86400000;
+const difficulties=['easy','normal','hard'];
+const dailyConfig=date=>{
+    const seed=parseInt(hash('switchyard-v1:'+date).slice(0,8),16)>>>0;
+    return {id:'d:'+date,kind:'daily',level:seed%20,seed,difficulty:'normal'};
+};
+function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.github.io','https://appassets.androidplatform.net'],trustProxy=false,clock=()=>new Date()}={}){
+    const db=new DatabaseSync(dbPath);
+    db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
+        CREATE TABLE IF NOT EXISTS players(id INTEGER PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL, alias TEXT UNIQUE NOT NULL, created TEXT NOT NULL, last_seen TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS duels(code TEXT PRIMARY KEY, host INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+            guest INTEGER REFERENCES players(id) ON DELETE SET NULL, level INTEGER NOT NULL, seed INTEGER NOT NULL, difficulty TEXT NOT NULL, created TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS results(challenge TEXT NOT NULL, player INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE, points INTEGER NOT NULL, moves INTEGER NOT NULL, stars INTEGER NOT NULL, submitted TEXT NOT NULL,
+            PRIMARY KEY(challenge,player));
+        CREATE INDEX IF NOT EXISTS result_challenge ON results(challenge,points DESC,moves ASC);`);
+    const st=sql=>db.prepare(sql);
+    const showResult=r=>({alias:r.alias,points:r.points,moves:r.moves,stars:r.stars});
+    const getDuel=code=>st('SELECT * FROM duels WHERE code=?').get(code);
+    const duelConfig=d=>({id:'f:'+d.code,kind:'duel',code:d.code,level:d.level,seed:d.seed,difficulty:d.difficulty});
+    const duelView=d=>({config:duelConfig(d),players:[d.host,d.guest].filter(x=>x!==null).map(id=>{
+        const p=st('SELECT alias FROM players WHERE id=?').get(id),r=st('SELECT points,moves,stars FROM results WHERE challenge=? AND player=?').get('f:'+d.code,id);
+        return {alias:p.alias,result:r||null};
+    })});
+    const expires=now=>new Date(now.getTime()-30*DAY).toISOString();
+    const buckets=new Map();
+    let lastPrune=0;
+    function prune(now){
+        const t=now.getTime();if(t-lastPrune<3600000)return;lastPrune=t;
+        const oldDate=day(new Date(t-120*DAY));
+        db.exec('BEGIN');
+        try{
+            st("DELETE FROM results WHERE challenge LIKE 'd:%' AND challenge < ?").run('d:'+oldDate);
+            st("DELETE FROM results WHERE challenge LIKE 'f:%' AND challenge IN (SELECT 'f:'||code FROM duels WHERE created < ?)").run(expires(now));
+            st('DELETE FROM duels WHERE created < ?').run(expires(now));
+            st('DELETE FROM players WHERE last_seen < ? AND id NOT IN (SELECT player FROM results)').run(new Date(t-120*DAY).toISOString());
+            db.exec('COMMIT');
+        }catch(e){db.exec('ROLLBACK');throw e;}
+    }
+    function limited(key,max,now,windowMs=60000){
+        const t=now.getTime();
+        for(const [k,b] of buckets){if(b.until<=t)buckets.delete(k);}
+        if(!buckets.has(key)&&buckets.size>=20000)return true;
+        const b=buckets.get(key)||{count:0,until:t+windowMs};
+        b.count++;buckets.set(key,b);return b.count>max;
+    }
+    function error(status,code){return Object.assign(new Error(code),{status,code});}
+    async function body(req){
+        if(!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json'))throw error(415,'json_required');
+        let size=0,chunks=[];
+        for await(const chunk of req){size+=chunk.length;if(size>100000){throw error(413,'body_too_large');}chunks.push(chunk);}
+        try{const b=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw error(400,'invalid_json');}
+    }
+    function auth(req,now){
+        const token=String(req.headers.authorization||'').match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+        const p=token&&st('SELECT id,alias FROM players WHERE token_hash=?').get(hash(token));
+        if(!p)throw error(401,'unauthorized');
+        st('UPDATE players SET last_seen=? WHERE id=?').run(now.toISOString(),p.id);return p;
+    }
+    function getConfig(id,p,now){
+        if(typeof id!=='string')throw error(400,'invalid_challenge');
+        if(id===`d:${day(now)}`)return dailyConfig(day(now));
+        // A round started before midnight can finish on the next day (UTC).
+        if(id===`d:${day(new Date(now.getTime()-DAY))}`&&now.getUTCHours()===0)return dailyConfig(id.slice(2));
+        const code=id.match(/^f:([0-9a-f]{16})$/)?.[1];
+        const d=code&&getDuel(code);
+        if(d&&(p.id===d.host||p.id===d.guest)&&d.created>=expires(now))return duelConfig(d);
+        throw error(404,'challenge_unavailable');
+    }
+    const server=http.createServer(async(req,res)=>{
+        res.setHeader('content-type','application/json; charset=utf-8');res.setHeader('cache-control','no-store');res.setHeader('x-content-type-options','nosniff');res.setHeader('referrer-policy','no-referrer');res.setHeader('vary','Origin');
+        const origin=req.headers.origin;
+        const send=(status,value)=>{res.statusCode=status;res.end(JSON.stringify(value));};
+        if(origin){if(!allowedOrigins.includes(origin))return send(403,{error:'origin_not_allowed'});res.setHeader('access-control-allow-origin',origin);}
+        if(req.method==='OPTIONS'){
+            res.setHeader('access-control-allow-methods','GET,POST,DELETE,OPTIONS');res.setHeader('access-control-allow-headers','Authorization,Content-Type');res.setHeader('access-control-max-age','600');res.statusCode=204;return res.end();
+        }
+        const now=clock(),ip=trustProxy?String(req.headers['x-forwarded-for']||req.socket.remoteAddress).split(',').at(-1).trim().slice(0,80):req.socket.remoteAddress;
+        try{
+            const urlPath=new URL(req.url,'http://localhost').pathname;
+            if(!urlPath.startsWith('/api/'))throw error(404,'not_found');
+            const path=urlPath.slice(4);
+            if(path==='/health'&&req.method==='GET')return send(200,{ok:true,rules:1});
+            if(limited('ip:'+ip,120,now))throw error(429,'rate_limited');
+            prune(now);
+            if(path==='/v1/players'&&req.method==='POST'){
+                if(limited('new:'+ip,8,now,3600000))throw error(429,'rate_limited');
+                await body(req);
+                const token=randomBytes(32).toString('hex'),alias='Rail-'+randomBytes(6).toString('hex').toUpperCase();
+                st('INSERT INTO players(token_hash,alias,created,last_seen) VALUES (?,?,?,?)').run(hash(token),alias,now.toISOString(),now.toISOString());
+                return send(201,{token,alias});
+            }
+            const p=auth(req,now);
+            if(limited('player:'+p.id,60,now))throw error(429,'rate_limited');
+            if(path==='/v1/me'&&req.method==='GET')return send(200,{alias:p.alias});
+            if(path==='/v1/me'&&req.method==='DELETE'){
+                // Remove the deleted player's private matches, including their opponent's round.
+                db.exec('BEGIN');
+                try{
+                    st("DELETE FROM results WHERE challenge IN (SELECT 'f:'||code FROM duels WHERE host=? OR guest=?)").run(p.id,p.id);
+                    st('DELETE FROM duels WHERE host=? OR guest=?').run(p.id,p.id);
+                    st('DELETE FROM players WHERE id=?').run(p.id);db.exec('COMMIT');
+                }catch(e){db.exec('ROLLBACK');throw e;}
+                return send(200,{deleted:true});
+            }
+            if(path==='/v1/daily'&&req.method==='GET'){
+                const config=dailyConfig(day(now));
+                const rows=st('SELECT p.alias,r.points,r.moves,r.stars FROM results r JOIN players p ON p.id=r.player WHERE challenge=? ORDER BY points DESC,moves ASC,r.submitted ASC LIMIT 50').all(config.id).map(showResult);
+                const own=st('SELECT points,moves,stars FROM results WHERE challenge=? AND player=?').get(config.id,p.id)||null;
+                const prefix='d:'+day(now).slice(0,7)+'-%';
+                const standings=st('SELECT p.alias,SUM(r.points) AS points,SUM(r.moves) AS moves,COUNT(*) AS rounds FROM results r JOIN players p ON p.id=r.player WHERE challenge LIKE ? GROUP BY r.player ORDER BY points DESC,moves ASC,p.alias ASC LIMIT 50').all(prefix);
+                return send(200,{config,date:day(now),season:day(now).slice(0,7),rows,own,standings});
+            }
+            if(path==='/v1/duels'&&req.method==='POST'){
+                const b=await body(req);
+                if(!Number.isSafeInteger(b.level)||b.level<0||b.level>19||!difficulties.includes(b.difficulty))throw error(400,'invalid_level');
+                if(limited('duel:'+p.id,15,now,3600000))throw error(429,'rate_limited');
+                const code=randomBytes(8).toString('hex');
+                st('INSERT INTO duels(code,host,level,seed,difficulty,created) VALUES (?,?,?,?,?,?)').run(code,p.id,b.level,randomInt(0,2**32),b.difficulty,now.toISOString());
+                return send(201,duelView(getDuel(code)));
+            }
+            if(path==='/v1/duels'&&req.method==='GET'){
+                const list=st('SELECT * FROM duels WHERE (host=? OR guest=?) AND created >= ? ORDER BY created DESC LIMIT 20').all(p.id,p.id,expires(now));
+                return send(200,{duels:list.map(duelView)});
+            }
+            const match=path.match(/^\/v1\/duels\/([0-9a-f]{16})(\/join)?$/);
+            if(match){
+                const d=getDuel(match[1]);
+                if(!d||d.created<expires(now))throw error(404,'duel_unavailable');
+                if(req.method==='POST'&&match[2]){
+                    await body(req);
+                    if(p.id!==d.host&&p.id!==d.guest){
+                        const changed=st('UPDATE duels SET guest=? WHERE code=? AND guest IS NULL').run(p.id,d.code).changes;
+                        if(changed!==1)throw error(409,'duel_full');
+                    }
+                    return send(200,duelView(getDuel(d.code)));
+                }
+                if(req.method==='GET'&&!match[2]&&(p.id===d.host||p.id===d.guest))return send(200,duelView(d));
+                throw error(404,'duel_unavailable');
+            }
+            if(path==='/v1/results'&&req.method==='POST'){
+                if(limited('result:'+p.id,8,now))throw error(429,'rate_limited');
+                const b=await body(req),config=getConfig(b.id,p,now);
+                let result;try{result=replay(config,b.proof);}catch{throw error(422,'invalid_replay');}
+                const existing=st('SELECT points,moves,stars FROM results WHERE challenge=? AND player=?').get(config.id,p.id);
+                // Duels use the same best-of-attempts rule for both participants;
+                // repeated submissions cannot accumulate points.
+                const improved=!existing||result.points>existing.points||(result.points===existing.points&&result.moves<existing.moves);
+                if(improved)st('INSERT INTO results(challenge,player,points,moves,stars,submitted) VALUES (?,?,?,?,?,?) ON CONFLICT(challenge,player) DO UPDATE SET points=excluded.points,moves=excluded.moves,stars=excluded.stars,submitted=excluded.submitted').run(config.id,p.id,result.points,result.moves,result.stars,now.toISOString());
+                return send(200,{result,improved,best:improved?{points:result.points,moves:result.moves,stars:result.stars}:existing});
+            }
+            throw error(404,'not_found');
+        }catch(e){
+            if(!res.headersSent)send(e.status||500,{error:e.status?e.code:'server_error'});else res.end();
+            if(!e.status)console.error('Online service error:',e.name);
+        }
+    });
+    server.requestTimeout=15000;server.headersTimeout=10000;
+    const pruning=setInterval(()=>{try{prune(clock());}catch(e){console.error('Online prune error:',e.name);}},3600000);pruning.unref();
+    server.on('close',()=>{clearInterval(pruning);db.close();});
+    return server;
+}
+if(require.main===module){
+    const allowedOrigins=(process.env.ALLOWED_ORIGINS||'https://jakubciszak.github.io,https://appassets.androidplatform.net').split(',').filter(Boolean);
+    const server=createServer({dbPath:process.env.DB_PATH||'/data/switchyard.db',allowedOrigins,trustProxy:process.env.TRUST_PROXY==='1'});
+    server.listen(Number(process.env.PORT||8080),process.env.HOST||'0.0.0.0',()=>console.log('Switchyard service ready'));
+}
+module.exports={createServer,dailyConfig};
