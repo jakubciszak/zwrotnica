@@ -69,6 +69,89 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
             });
             assert.deepEqual(isolation.challenge,{bonus:0,rank:0,time:isolation.challenge.expected,expected:isolation.challenge.expected,active:false});
             assert.equal(isolation.gold,isolation.after);assert.equal(isolation.practiceRank,0);
+            if(language==='pl'){
+                // Extend the verified progression fixture, then choose a new loadout through the mobile shop.
+                await page.evaluate(()=>{for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,'mountain',stage,3,200);saveCampaignProgress(campaignProgress);showHome()});
+                await page.locator('#homeWorkshop').tap();
+                for(const id of ['precision','switchman','brake'])await page.locator('[data-equip-upgrade="'+id+'"]').tap();
+                for(const id of ['undo','undo','shield','shield','perfect'])await page.locator('[data-buy-upgrade="'+id+'"]').tap();
+                assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'classic')),['undo','shield','perfect']);
+                // Undo counts a move and cannot restore a tile after a train has entered it.
+                const undo=await page.evaluate(()=>{
+                    const setup=()=>{startClassic(0);reset(0,false,generateLevel(0,seededRandom(23)))};
+                    setup();
+                    const i=l.services[0].path[0],before=tiles[i];
+                    document.querySelector('[data-i="'+i+'"]').click();
+                    const changed=tiles[i],m=moves;
+                    document.querySelector('#workshopToggle').click();
+                    document.querySelector('[data-workshop-action="undo"]').click();
+                    const restored=tiles[i],left=workshopRemaining('undo'),counted=moves===m+1;
+                    function align(){for(let j=0;j<200&&corrections().length;j++)document.querySelector('[data-i="'+corrections()[0][0]+'"]').click()}
+                    align();
+                    // Rotate the entrance manually back to its correct orientation so that it is the last action.
+                    const target=tiles[i];do{document.querySelector('[data-i="'+i+'"]').click()}while(tiles[i]!==target);
+                    const beforeEntry=workshopUndoable();
+                    document.querySelector('#go').click();
+                    for(let j=0;j<300&&mode==='run'&&(!fleet[0].passed.has(i)||occupied.has(i));j++)advance(.025);
+                    return {before,changed,restored,left,counted,beforeEntry,entered:fleet[0].passed.has(i),occupied:occupied.has(i),afterEntry:workshopUndoable()};
+                });
+                assert.notEqual(undo.before,undo.changed);assert.equal(undo.restored,undo.before);assert.equal(undo.left,1);assert.ok(undo.counted&&undo.beforeEntry&&undo.entered&&!undo.occupied&&!undo.afterEntry,JSON.stringify(undo));
+                // Shield holds the consist before exactly the faulty tile and retains its prior blocks.
+                const safety=await page.evaluate(()=>{
+                    reset(0,false,generateLevel(0,seededRandom(23)));
+                    function align(){for(let j=0;j<200&&corrections().length;j++)document.querySelector('[data-i="'+corrections()[0][0]+'"]').click()}
+                    align();const route=fleet[0].route,idx=2,i=route.path[idx],previous=route.path[idx-1],need=Number(route.turns[idx]);
+                    const from=[-l.w,1,l.w,-1].indexOf(previous-i);
+                    for(let j=0;j<4&&trackConnects(i,from);j++)document.querySelector('[data-i="'+i+'"]').click();
+                    if(trackConnects(i,from))throw Error('fixture cannot make a gap');
+                    document.querySelector('#go').click();
+                    for(let j=0;j<1000&&mode==='run'&&!fleet[0].shieldStopped;j++)advance(.025);
+                    const f=fleet[0],stopped=f.shieldStopped,before=f.pos,left=workshopRemaining('shield'),locked=occupied.get(previous)?.train===0;
+                    advance(.5);
+                    const stationary=f.pos===before,oneCharge=workshopRemaining('shield')===left;
+                    for(let j=0;j<4&&tiles[i]!==need;j++)document.querySelector('[data-i="'+i+'"]').click();
+                    for(let j=0;j<2000&&mode==='run';j++)advance(.025);
+                    return {stopped,left,locked,stationary,oneCharge,mode,issue,bonus:points().perfect};
+                });
+                assert.deepEqual(safety,{stopped:true,left:1,locked:true,stationary:true,oneCharge:true,mode:'won',issue:'',bonus:0});
+                // A genuine clean three-star route pays the perfect bonus exactly once.
+                const perfect=await page.evaluate(()=>{
+                    reset(0,false,generateLevel(0,seededRandom(23)));
+                    for(let j=0;j<200&&corrections().length;j++){
+                        const [i,{need}]=corrections()[0],cell=document.querySelector('[data-i="'+i+'"]');
+                        if(!l.sw?.[i]&&tiles[i]<4&&(need-tiles[i]+4)%4===3)cell.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+                        else cell.click();
+                    }
+                    document.querySelector('#go').click();for(let j=0;j<2000&&mode==='run';j++)advance(.025);
+                    const p=points(),base=p.fields*fieldPoints+p.station+p.bridge;
+                    return {mode,stars:rating(),bonus:p.perfect,want:Math.floor(base/10)};
+                });
+                assert.equal(perfect.mode,'won');assert.equal(perfect.stars,3);assert.equal(perfect.bonus,perfect.want);assert.ok(perfect.bonus>0);
+                // Freight must be purchased for a real freight locomotive. Cargo enters
+                // the port manifest, and only actual arrivals award the cargo bonus.
+                await page.evaluate(()=>showHome());await page.locator('#homeWorkshop').tap();
+                assert.equal(await page.locator('[data-buy-upgrade="freight"]').count(),0);
+                await page.locator('#workshopModel').selectOption('et22');
+                await page.locator('[data-buy-upgrade="freight"]').tap();await page.locator('[data-buy-upgrade="freight"]').tap();
+                await page.locator('#workshop-equip').tap();
+                const cargo=await page.evaluate(()=>{
+                    startCampaign('port',0);
+                    const manifest=fleet.every(f=>f.cargo),before=points().cargo;
+                    const fix=()=>{for(let n=0;n<300&&corrections().length;n++)document.querySelector('[data-i="'+corrections()[0][0]+'"]').click()};
+                    fix();document.querySelector('#go').click();let partial=false;
+                    for(let j=0;j<12000&&mode==='run';j++){
+                        fix();const next=nextPortDispatch();
+                        if(next&&fleet[next.id-1].arrived&&portDispatchStatus(next).ready)document.querySelector('#portDispatch').click();
+                        advance(.025);
+                        if(fleet.some(f=>f.arrived)&&!fleet.every(f=>f.arrived))partial=partial||points().cargo===fleet.reduce((sum,f)=>sum+(f.arrived?f.passed.size*2:0),0);
+                    }
+                    const result={manifest,before,partial,mode,issue,bonus:points().cargo,want:fleet.reduce((sum,f)=>sum+2*f.passed.size,0)};
+                    startClassic(0);
+                    result.classic=fleet.some(f=>f.cargo)||points().cargo!==0;
+                    return result;
+                });
+                assert.ok(cargo.manifest&&cargo.partial);assert.equal(cargo.before,0);assert.equal(cargo.mode,'won',JSON.stringify(cargo));assert.equal(cargo.bonus,cargo.want);assert.equal(cargo.classic,false);
+            }
             await context.close();
         }
         assert.deepEqual(errors,[]);

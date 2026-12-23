@@ -1,5 +1,22 @@
 'use strict';
 const english = Object.freeze({
+    "Cofnięcie obrotu": "Undo switch turn",
+    "Cofnij ostatni ręczny obrót toru, jeśli żaden skład jeszcze na niego nie wjechał. 1 / 2 / 3 użycia; cofnięcie liczy się jako ruch.": "Undo the last manual track rotation if no train has entered that tile since. 1 / 2 / 3 uses; undo counts as a move.",
+    "Tarcza bezpieczeństwa": "Safety shield",
+    "Zatrzymaj automatycznie skład przed naprawialnym niepołączonym torem. Ruszy po poprawce. 1 / 2 / 3 użycia. Nie chroni przed kolizją ani zamkniętym mostem.": "Automatically stop before a fixable disconnected tile. Resume after repair. 1 / 2 / 3 uses. Does not prevent collisions or closed-bridge incidents.",
+    "Premia towarowa": "Freight bonus",
+    "W porcie dostarcz ładunki lokomotywą towarową. +10 / 20 / 30% punktów za pola każdego dostarczonego składu.": "Deliver cargo with a freight locomotive in the port campaign. +10 / 20 / 30% of each delivered train's tile points.",
+    "Mistrz przejazdu": "Perfect run",
+    "Za ukończoną trasę z trzema gwiazdkami bez użycia zdolności aktywnych lub tarczy: +10 / 20 / 30% podstawowych punktów trasy.": "Finish with three stars without using active abilities or the shield: +10 / 20 / 30% of base route points.",
+    "Cofnięto ostatni obrót toru.": "Last track turn undone.",
+    "Tarcza zatrzymała pociąg ": "Shield stopped train ",
+    ". Popraw oznaczony tor.": ". Repair the highlighted track.",
+    "Ładunki: ": "Cargo: ",
+    "Dostarczono ładunek pociągu ": "Cargo delivered by train ",
+    " z ładunkiem": " with cargo",
+    "Każdy skład przewozi ładunek. Bonus otrzymasz za dotarcie do przypisanej stacji.": "Each train carries cargo. Earn the bonus by reaching its assigned station.",
+    "Pozostałe użycia tarczy: ": "Shield uses remaining: ",
+
     "Premia za pierwszy poprawny przejazd każdego składu przez rozjazd: +10 / 20 / 30%.": "Bonus on each train's first correct traversal of a switch: +10 / 20 / 30%.",
     "Ustaw najbliższy dostępny błędny rozjazd dla wybranego składu. 1 / 2 / 3 użycia na trasę.": "Correct the nearest available misaligned switch for the selected train. 1 / 2 / 3 uses per route.",
     "Zatrzymaj wybrany skład na 3 sekundy jazdy. Pozostałe jadą dalej. 1 / 2 / 3 użycia na trasę.": "Stop the selected train for 3 seconds of travel time. Others keep moving. 1 / 2 / 3 uses per route.",

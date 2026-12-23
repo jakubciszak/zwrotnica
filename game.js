@@ -16,14 +16,19 @@ let driverProfile=loadDriver();
 let onlineAccumulator=0;
 let playbackRate=1;
 const playbackRates=[1,2,4];
-let runWorkshop={owned:{},used:{},bonus:0,selected:0,warning:null,goldGain:0,skin:'classic'};
-const workshopManual=['switchman','brake','warning'];
+let runWorkshop={owned:{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,skin:'classic'};
+const workshopManual=['switchman','brake','warning','undo'];
 const workshopActive=()=>!onlineActive()&&!practice;
 const workshopRank=id=>workshopActive()?(runWorkshop.owned[id]||0):0;
 const hasWorkshop=id=>workshopRank(id)>0;
 const workshopCharges=id=>id==='warning'?1:workshopRank(id);
 const workshopRemaining=id=>Math.max(0,workshopCharges(id)-(runWorkshop.used[id]||0));
 const workshopBonus=()=>hasWorkshop('precision')?runWorkshop.bonus:0;
+const workshopCargoActive=()=>hasWorkshop('freight')&&campaignId==='port'&&workshopSupports(runWorkshop.skin,'freight');
+const workshopCargoBonus=()=>workshopCargoActive()?fleet.reduce((sum,f)=>sum+(f.cargo&&f.arrived?f.passed.size*workshopRank('freight'):0),0):0;
+function workshopPerfectBonus(base){
+    return hasWorkshop('perfect')&&mode==='won'&&fleet.every(f=>f.arrived)&&rating()===3&&!Object.values(runWorkshop.used).some(n=>n>0)?Math.floor(base*workshopRank('perfect')/10):0;
+}
 
 // Touch controls rotate once per gesture: tap clockwise, hold counterclockwise.
 // A moved/cancelled finger never rotates, so zoomed board panning stays distinct.
@@ -288,7 +293,8 @@ function points(){
     const fields=fleet.reduce((total,f)=>total+f.passed.size,0);
     const station=stationVisited?stationPoints:0;
     const bridge=bridgeOpen?bridgePoints:0;
-    return {fields,station,bridge,workshop:workshopBonus(),total:fields*fieldPoints+station+bridge+workshopBonus()};
+    const base=fields*fieldPoints+station+bridge,precision=workshopBonus(),cargo=workshopCargoBonus(),perfect=workshopPerfectBonus(base);
+    return {fields,station,bridge,workshop:precision+cargo+perfect,precision,cargo,perfect,total:base+precision+cargo+perfect};
 }
 function starLimit(){
     const d=l.detour;
@@ -313,6 +319,10 @@ function updateMission(){
             (stationVisited?'✓':'★')+' '+(fleet.length>1?letters[l.detour.train]+' ':'')+'+'+stationPoints+'</span>');
     }else{
         parts.push(l.detour?tr('Objazd +')+extraPoints()+tr(' pkt'):tr('+10 pkt za pole'));
+    }
+    if(workshopCargoActive()){
+        const delivered=fleet.filter(f=>f.cargo&&f.arrived).length;
+        parts.push('<span class="'+(delivered===fleet.length?'done':'prize')+'" title="'+tr('Ładunki: ')+delivered+'/'+fleet.length+'">▣ '+delivered+'/'+fleet.length+'</span>');
     }
     $('#objective').innerHTML=parts.join('');
 }
@@ -342,7 +352,7 @@ function tally(){
     const row=(name,value)=>'<div><span>'+name+'</span><b>'+value+tr(' pkt</b></div>');
     return '<div class="tally">'+row(tr('Pola (')+p.fields+' × '+fieldPoints+')',p.fields*fieldPoints)+
         (l.bonus!==null?row(tr('Stacja premiowa'),p.station):'')+
-        (l.gate?row(tr('Otwarcie mostu'),p.bridge):'')+(p.workshop?row(tr('Precyzyjny rozjazd'),p.workshop):'')+row(tr('Suma'),p.total)+'</div>';
+        (l.gate?row(tr('Otwarcie mostu'),p.bridge):'')+(p.precision?row(tr('Precyzyjny rozjazd'),p.precision):'')+(p.cargo?row(tr('Premia towarowa'),p.cargo):'')+(p.perfect?row(tr('Mistrz przejazdu'),p.perfect):'')+row(tr('Suma'),p.total)+'</div>';
 }
 function missionDetails(){
     const g=l.gate,d=l.detour;
@@ -353,6 +363,8 @@ function missionDetails(){
         details.push(tr('<strong>Most dla C.</strong> Przestaw oba turkusowe rozjazdy, żeby skierować A przez klucz i z powrotem na główny tor. Przejazd przez klucz otwiera most dla C.'));
     }
     if(portDispatchMode())details.push(tr('<strong>Dyspozytura portu.</strong> A rusza normalnie. Ustaw tory dla B i C, a następnie wypuszczaj je ręcznie przyciskiem odjazdu kolejnego składu. Przycisk odblokuje się po zwolnieniu toru wjazdowego i upływie odstępu od poprzedniego odjazdu.'))
+    if(workshopCargoActive())details.push(tr('Każdy skład przewozi ładunek. Bonus otrzymasz za dotarcie do przypisanej stacji.'));
+    if(hasWorkshop('shield'))details.push(tr('Pozostałe użycia tarczy: ')+workshopRemaining('shield')+'/'+workshopRank('shield'));
     if(g)details.push(tr('Otwórz most przed wjazdem na czerwone pole. Za otwarcie dostaniesz <strong>100 pkt</strong>.'));
     if(d){
         if(mountainMission())details.push('<strong>'+tr('Misja górska')+'</strong>: '+tr('Pociąg ')+letters[d.train]+tr(' musi przejechać przez oznaczony objazd; skrót kończy próbę niepowodzeniem.')+(l.bonus!==null?' '+tr('Odwiedź stację ze złotą gwiazdą.'):''));
@@ -462,7 +474,7 @@ function reset(n=level,training=practice,boardData=null){
     $('#difficultyName').textContent=name;
     $('#difficulty').setAttribute('aria-label',tr('Poziom trudności: ')+name+tr('. Zmień trudność'));
     tiles=Array.from(l.grid,v=>v==='.'?-1:Number(v));
-    runWorkshop={owned:workshopActive()?Object.fromEntries(workshopEquipment(campaignProgress,campaignProgress.skin).map(id=>[id,workshopRanks(campaignProgress,campaignProgress.skin)[id]])):{},used:{},bonus:0,selected:0,warning:null,goldGain:0,skin:campaignProgress.skin};
+    runWorkshop={owned:workshopActive()?Object.fromEntries(workshopEquipment(campaignProgress,campaignProgress.skin).map(id=>[id,workshopRanks(campaignProgress,campaignProgress.skin)[id]])):{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,skin:campaignProgress.skin};
     $('#workshopPanel').hidden=true;
     mode='ready';moves=0;hints=3;remaining=limit=settings.limit+([0,3,6,10][workshopRank('departure')]);
     speed=settings.speed;
@@ -678,6 +690,9 @@ function rotate(i,sign=1,target=null,workshop=false){
     if(target!==null)next=target;
     if(workshop&&!workshopActive())return;
     if(onlineActive()&&target===null)window.SwitchyardOnline?.rotate(i,sign);
+    if(workshopActive()){
+        runWorkshop.lastTurn=target===null?{i,before:t,after:next,entries:runWorkshop.tileEntries.get(i)||0}:null;
+    }
     tiles[i]=next;
     rotated.set(i,{time:stageT,sign,help:target!==null});
     if(target!==null&&!workshop)hints--;
@@ -740,7 +755,7 @@ function manualDispatch(){
 function makeFleet(spacing){
     return l.services.map((s,id)=>({
         id,letter:letters[id],route:s,release:spacing*id,launched:id===0,
-        arrived:false,exiting:false,brakeUntil:0,pos:-.58,edge:0,log:[],passed:new Set(),cursor:0,chosen:null,
+        arrived:false,exiting:false,brakeUntil:0,shieldStopped:false,cargo:workshopCargoActive(),pos:-.58,edge:0,log:[],passed:new Set(),cursor:0,chosen:null,
         next:{i:l.start*l.w,from:3},
         total:routeLength(s)
     }));
@@ -792,16 +807,28 @@ function workshopTarget(f,onlySwitch,scan=0){
     }
     return scan?(found.length?found:null):null;
 }
+function workshopUndoable(){
+    const turn=runWorkshop.lastTurn;
+    // A previous orientation cannot be restored once any train has physically
+    // entered the tile since that rotation, even after it vacates the tile.
+    return !!turn&&tiles[turn.i]===turn.after&&!occupied.has(turn.i)&&(runWorkshop.tileEntries.get(turn.i)||0)===turn.entries;
+}
 function workshopCanUse(id,f){
-    if(!workshopManual.includes(id)||!hasWorkshop(id)||workshopRemaining(id)===0||paused||finished||!f||f.arrived||f.exiting)return false;
-    if(id==='brake')return mode==='run'&&f.launched&&elapsed>=f.release&&f.pos>=0&&elapsed>=f.brakeUntil;
+    if(!workshopManual.includes(id)||!hasWorkshop(id)||workshopRemaining(id)===0||paused||finished)return false;
+    if(id==='undo')return ['ready','count','run'].includes(mode)&&workshopUndoable();
+    if(!f||f.arrived||f.exiting)return false;
+    if(id==='brake')return mode==='run'&&f.launched&&!f.shieldStopped&&elapsed>=f.release&&f.pos>=0&&elapsed>=f.brakeUntil;
     return ['ready','count','run'].includes(mode)&&!!workshopTarget(f,id==='switchman',id==='warning'?2*workshopRank(id):0);
 }
 function activateWorkshop(id,train){
     const f=fleet[train];
     if(!workshopCanUse(id,f))return false;
     // Do not debit a charge until its effect is actually applicable.
-    if(id==='switchman'){
+    if(id==='undo'){
+        const {i,before}=runWorkshop.lastTurn;
+        rotate(i,1,before,true);
+        showMessage(tr('Cofnięto ostatni obrót toru.'),1800);
+    }else if(id==='switchman'){
         const {i,need}=workshopTarget(f,true);
         rotate(i,1,need,true);
         showMessage(tr('Nastawniczy ustawił rozjazd dla pociągu ')+f.letter,1800);
@@ -850,7 +877,7 @@ function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=''){
     show(tr('Warsztat'),'<div class="workshop-balance">🟡 <strong>'+balance+'</strong> '+tr('złota')+'</div><p>'+tr('20 złota za pierwsze ukończenie trasy kampanii i 5 za każdą nową gwiazdkę. Saldo zapisuje się osobno dla każdego kraju.')+'</p>'+
         '<label for="workshopModel">'+tr('Lokomotywa do ulepszenia')+'</label><select id="workshopModel">'+options+'</select><div class="workshop-model"><canvas data-train="'+skin+'"></canvas></div>'+
         (notice?'<p role="status">'+tr(notice)+'</p>':'')+
-        '<p>'+tr('Wyposażenie: ')+equipped.length+'/3</p><div class="workshop-list">'+workshopUpgrades.map(u=>{
+        '<p>'+tr('Wyposażenie: ')+equipped.length+'/3</p><div class="workshop-list">'+workshopUpgrades.filter(u=>workshopSupports(skin,u.id)).map(u=>{
             const rank=ranks[u.id]||0,active=equipped.includes(u.id),cost=u.costs[rank];
             return '<article><strong>'+tr(u.name)+' · '+rank+'/3</strong><p>'+tr(u.description)+'</p><button class="key '+(rank<3&&balance>=cost?'gold':'')+'" data-buy-upgrade="'+u.id+'" '+(rank===3||balance<cost?'disabled':'')+'>'+ (rank===3?'✓ '+tr('Maksymalny poziom'):cost+' '+tr('złota')+' · '+tr('Ulepsz'))+'</button>'+
             (rank?'<button class="key" data-equip-upgrade="'+u.id+'" aria-pressed="'+active+'" '+(!active&&equipped.length===3?'disabled':'')+'>'+tr(active?'Zdejmij wyposażenie':'Wyposaż')+'</button>':'')+'</article>';
@@ -902,6 +929,25 @@ function incident(f,reason){
     f.pos=f.edge;
     endGame(false);
 }
+function trackConnects(i,from){
+    const t=tiles[i];
+    if(!Number.isInteger(i)||i<0||t===undefined||t<0)return false;
+    const a=t%4,b=(a+(t>=4?2:1))%4;
+    return from===a||from===b;
+}
+function protectWithShield(f,i,from){
+    // Only a real, rotatable, currently unoccupied tile can be corrected
+    // while stopped. Never teleport back from a board edge or station.
+    if(!hasWorkshop('shield')||!workshopRemaining('shield')||i<0||tiles[i]<0||tiles[i]===undefined||i===l.gate?.bridge||occupied.has(i)||trackConnects(i,from))return false;
+    const connects=t=>from===t%4||from===(t%4+(t>=4?2:1))%4;
+    if(l.sw?.[i]&&!l.sw[i].some(connects))return false;
+    runWorkshop.used.shield=(runWorkshop.used.shield||0)+1;
+    f.pos=f.edge-.001;
+    f.shieldStopped=true;
+    showMessage(tr('Tarcza zatrzymała pociąg ')+f.letter+tr('. Popraw oznaczony tor.'),3000);
+    tone(360,.2,.05,'triangle',0,200);
+    return true;
+}
 function progress(dt){
     elapsed+=dt;
     for(const f of fleet){
@@ -912,6 +958,12 @@ function progress(dt){
             tone(620,.29,.04,'triangle',0,710);
         }
         if(hasWorkshop('brake')&&elapsed<f.brakeUntil)continue;
+        if(f.shieldStopped){
+            // The previous blocks are still held by the stopped train. It
+            // resumes only when the exact upcoming tile is safe to enter.
+            if(!trackConnects(f.next.i,f.next.from)||occupied.has(f.next.i))continue;
+            f.shieldStopped=false;
+        }
         f.pos+=dt*speed*(.58+Math.min(elapsed-f.release,.84)*.5);
         for(const [i,block] of occupied){
             if(block.train!==f.id||f.pos<block.clearAt)continue;
@@ -938,11 +990,13 @@ function progress(dt){
                 incident(f,'collision');return;
             }
             if(t<0||t===undefined||(from!==a&&from!==b)){
+                if(protectWithShield(f,i,from))break;
                 incident(f,'gap');return;
             }
             const out=a===from?b:a;
             const length=t>=4?1:PI/4;
             f.log.push({i,from,out,start:f.edge,t,length});
+            if(workshopActive())runWorkshop.tileEntries.set(i,(runWorkshop.tileEntries.get(i)||0)+1);
             f.edge+=length;
             if(f.route.alternative&&i===l.detour.left&&!f.chosen){
                 f.chosen=routeFor(f);
@@ -978,6 +1032,7 @@ function progress(dt){
         if(f.exiting&&f.pos>=f.edge+1.27){
             f.arrived=true;
             f.pos=f.edge+1.27;
+            if(f.cargo){updateMission();showMessage(tr('Dostarczono ładunek pociągu ')+f.letter,1800);}
             tone(770+f.id*80,.22,.034);
             if(fleet.every(t=>t.arrived)){endGame(true);return}
         }
@@ -989,15 +1044,15 @@ function updateQueue(){
     if(fleet.length<2)return;
     for(const f of fleet){
         const e=$('#car'+f.id);
-        const braking=hasWorkshop('brake')&&elapsed<f.brakeUntil;
+        const braking=f.shieldStopped||hasWorkshop('brake')&&elapsed<f.brakeUntil;
         const status=f.arrived?'done':!f.launched?'waiting':braking?'braking':'active';
         const manual=portDispatchMode()&&!f.launched,dispatch=manual?portDispatchStatus(f):null;
         const label=f.arrived?'✓':braking?'Ⅱ':manual?(dispatch.ready?'▶':dispatch.state==='spacing'?dispatch.wait+'s':'·'):!f.launched?Math.ceil(f.release-elapsed)+'s':'';
         if(e.dataset.state===status+label)continue;
         e.className='car '+status;
         e.dataset.state=status+label;
-        e.innerHTML=f.letter+(label?'<small>'+label+'</small>':'');
-        e.setAttribute('aria-label',tr('Pociąg ')+f.letter+(f.arrived?tr(' na stacji'):braking?tr(' zatrzymany'):f.launched?tr(' w trasie'):manual?(dispatch.ready?tr(' gotowy do ręcznego odjazdu'):tr(' czeka na ręczny odjazd')):tr(' odjazd po ')+label));
+        e.innerHTML=f.letter+(f.cargo?' ▣':'')+(label?'<small>'+label+'</small>':'');
+        e.setAttribute('aria-label',tr('Pociąg ')+f.letter+(f.cargo?tr(' z ładunkiem'):'')+(f.arrived?tr(' na stacji'):braking?tr(' zatrzymany'):f.launched?tr(' w trasie'):manual?(dispatch.ready?tr(' gotowy do ręcznego odjazdu'):tr(' czeka na ręczny odjazd')):tr(' odjazd po ')+label));
     }
 }
 function advance(dt){
@@ -1062,7 +1117,7 @@ function endGame(win){
         tone(155,.48,.06,'sawtooth',0,49);
         tone(80,.4,.1,'triangle',.12,35);
     }
-    updateQueue();defaultTip();action();timer();
+    updateMission();updateQueue();defaultTip();action();timer();
     $('#hint').disabled=true;
     if(onlineActive())window.dispatchEvent(new CustomEvent('switchyard:result',{detail:{...challengeConfig,won:win,points:points().total,stars:win?rating():0,moves,hints:3-hints,elapsed}}));
 }
@@ -1219,7 +1274,7 @@ function paint(){
         else if(i===l.bonus)landmark(g,x,y,false,stationVisited);
         if(i===l.gate?.key)landmark(g,x,y,true,bridgeOpen);
         if(i===l.gate?.bridge)drawBridge(g,x,y);
-        if(hasWorkshop('warning')&&runWorkshop.warning?.cells.includes(i)&&stageT<runWorkshop.warning.until){
+        if(fleet.some(f=>f.shieldStopped&&f.next.i===i)||hasWorkshop('warning')&&runWorkshop.warning?.cells.includes(i)&&stageT<runWorkshop.warning.until){
             g.strokeStyle='#ff594e';g.lineWidth=4;g.strokeRect(x+3,y+3,S-6,S-6);
         }
         if(time>=1.25&&motion)rotated.delete(i);
@@ -1257,7 +1312,7 @@ function drawTrain(g,f){
     g.rotate(train.angle+(lost?-.27*Math.min(1,elapsedFx*5):0));
     if(lost&&!quiet)g.translate(0,-sin(Math.min(1,elapsedFx*3)*PI)*6);
     oval(g,'#301d3266',0,6,24,7);
-    const moving=mode==='run'&&!quiet&&!f.arrived&&!(hasWorkshop('brake')&&elapsed<f.brakeUntil);
+    const moving=mode==='run'&&!quiet&&!f.arrived&&!f.shieldStopped&&!(hasWorkshop('brake')&&elapsed<f.brakeUntil);
     const frame=moving?(round(position*16)+18)%18:0;
     g.drawImage(engineArt(f.id,frame),-25,-23+(moving?sin(s*23)>.65?1:0:0),51,34);
     g.restore();

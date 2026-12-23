@@ -57,3 +57,18 @@ test('purchases persist atomically, unlock prerequisites, three ranks and equipm
     assert.equal(api.workshopBalance(api.loadCampaignProgress()),api.workshopBalance(p));
     assert.deepEqual(Array.from(api.workshopEquipment(api.loadCampaignProgress(),'pt47')),['precision','departure','brake']);
 });
+test('freight bonus can only be purchased on freight-capable locomotives, with sequential ranks',()=>{
+    const api=context();let p=api.createCampaignProgress(null);
+    for(const id of ['city','mountain'])for(let j=0;j<8;j++)api.awardCampaign(p,id,j,3,200);
+    assert.equal(api.workshopPurchase(p,'classic','freight'),null);
+    assert.equal(api.workshopPurchase(p,'pt47','freight'),null);
+    for(let i=1;i<=3;i++){
+        p=api.workshopPurchase(p,'et22','freight');assert.ok(p);
+        assert.equal(api.workshopRanks(p,'et22').freight,i);
+    }
+    assert.equal(api.workshopPurchase(p,'et22','freight'),null);
+    assert.deepEqual(Array.from(api.workshopEquipment(p,'et22')),['freight']);
+    const forged=api.createCampaignProgress({...p,upgrades:[...p.upgrades,{skin:'pt47',id:'freight',rank:1,cost:25}]});
+    assert.equal(api.workshopRanks(forged,'pt47').freight,undefined);
+    assert.equal(api.workshopBalance(forged),api.workshopBalance(p));
+});
