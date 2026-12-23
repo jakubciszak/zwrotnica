@@ -1,0 +1,25 @@
+/* Geographically grounded campaign map. The original, simplified Polish
+   coastline and border are rendered locally; interactive nodes are buttons. */
+.campaign-map{position:relative;isolation:isolate;width:100%;aspect-ratio:360/330;margin:0 auto 10px;background:#1f3547;border:2px solid #6c8490;box-shadow:0 3px #101e2b,inset 0 0 0 2px #202f3e;overflow:hidden}
+.map-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.map-water-label{fill:#b5cdd1;font-size:10px;font-weight:700;letter-spacing:1.05px;text-anchor:middle}
+.map-country-label{fill:#d7d9a8;font-size:22px;font-weight:900;letter-spacing:3px;opacity:.5}
+.map-compass text{font-size:11px;font-weight:700}
+.map-track-base{fill:none;stroke:#142635;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+.map-track{fill:none;stroke:#bac3b4;stroke-width:2.1;stroke-dasharray:3 5;stroke-linecap:round;opacity:.52}
+.map-track-open{stroke:#ffe089;stroke-width:3;opacity:1;filter:drop-shadow(0 0 3px #ffd26b)}
+.map-node{position:absolute;left:var(--map-x);top:var(--map-y);transform:translate(-50%,-50%);z-index:2;display:grid;place-items:center;min-width:44px;min-height:44px;color:#fce6a8;text-align:center;border-radius:50%;touch-action:manipulation}
+.map-node-pin{width:37px;height:37px;border:3px solid #aeb9bb;border-radius:50%;display:grid;place-items:center;background:#394951;color:#d4d7d0;font-size:17px;font-weight:900;box-shadow:0 2px 0 #15252f,0 0 0 5px #19283088}
+.map-available .map-node-pin{background:#ffcf61;border-color:#fff1b1;color:#293545;box-shadow:0 0 0 4px #f4cb5770,0 0 16px 3px #ffbd51,0 3px #472f26}
+.map-complete .map-node-pin{background:#61d19c;border-color:#c3ffe0;color:#194638;box-shadow:0 0 0 4px #61d19c55,0 0 12px 3px #61d19c}
+.map-node:disabled{cursor:default}
+.map-node:not(:disabled):hover .map-node-pin,.map-node:focus-visible .map-node-pin{transform:scale(1.09)}
+.map-node-label{position:absolute;left:50%;top:100%;transform:translate(-50%,1px);min-width:91px;max-width:118px;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid #77919a;border-radius:4px;padding:4px 6px;background:#192a3bea;box-shadow:0 2px #17242c;font-size:clamp(10px,2.9vw,13px);line-height:1.07;font-weight:600;color:#c5d3d4}
+.map-node-label strong{font-size:1.13em;color:#d4d9d3}
+.map-node:not(:disabled) .map-node-label{border-color:#e6c46f;color:#f5dc9a}
+.map-node:not(:disabled) .map-node-label strong{color:#ffefb9}
+.map-node.map-complete .map-node-label{border-color:#8ad6b3;color:#b0ecce}
+.map-node.map-mountain .map-node-label{left:100%;top:50%;transform:translate(1px,-50%)}
+#content .map-note{font-size:13px;line-height:1.65;color:#dce7e6;margin:4px auto 16px}
+.map-key{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:baseline;border:1px solid #dfe4cd;background:#6c7d82;margin-right:3px}
+.map-key-open{background:#ffcf61;box-shadow:0 0 6px #ffce61}

@@ -59,7 +59,7 @@ public final class GameActivity extends Activity {
                 final String path = uri.getPath();
                 final String mime;
                 if ("/assets/index.html".equals(path)) mime = "text/html";
-                else if ("/assets/style.css".equals(path) || "/assets/online.css".equals(path)) mime = "text/css";
+                else if ("/assets/style.css".equals(path) || "/assets/campaign-map.css".equals(path) || "/assets/online.css".equals(path)) mime = "text/css";
                 else if ("/assets/i18n.js".equals(path) || "/assets/levels.js".equals(path)
                     || "/assets/land.js".equals(path) || "/assets/art.js".equals(path)
                     || "/assets/icons.js".equals(path) || "/assets/game.js".equals(path)

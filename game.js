@@ -13,7 +13,7 @@ let records=[],stationVisited=false,bridgeOpen=false,newRecord=false;
 let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null,newUnlocks=[];
 let campaignProgress=loadCampaignProgress();
 let onlineAccumulator=0;
-// Touch controls rotate once per gesture: tap counterclockwise, hold clockwise.
+// Touch controls rotate once per gesture: tap clockwise, hold counterclockwise.
 // A moved/cancelled finger never rotates, so zoomed board panning stays distinct.
 function bindTurnGesture(cell,turn){
     let contact=null,lastTouch=-Infinity;
@@ -26,7 +26,7 @@ function bindTurnGesture(cell,turn){
         cell.classList.add('touch-hold');
         c.timer=setTimeout(()=>{
             if(contact!==c||c.cancelled||!cell.isConnected||cell.disabled)return;
-            c.held=true;cell.classList.remove('touch-hold');turn(1);
+            c.held=true;cell.classList.remove('touch-hold');turn(-1);
         },holdDelay);
     });
     cell.addEventListener('pointermove',e=>{
@@ -36,7 +36,7 @@ function bindTurnGesture(cell,turn){
     cell.addEventListener('pointerup',e=>{
         if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;
         lastTouch=performance.now();
-        if(contact&&contact.id===e.pointerId&&!contact.held&&!contact.cancelled&&!cell.disabled)turn(-1);
+        if(contact&&contact.id===e.pointerId&&!contact.held&&!contact.cancelled&&!cell.disabled)turn(1);
         clear();
     });
     cell.addEventListener('pointercancel',e=>{if(contact?.id===e.pointerId){lastTouch=performance.now();clear();}});
@@ -80,7 +80,7 @@ function showHome(){
     $('#homeCollection').textContent=collectionCount(campaignProgress)+'/'+locomotiveCollection.length;
     $('#homePlayLabel').textContent=tr(hasProgress()?'Kontynuuj':'Zagraj');
     const last=campaignProgress.last;
-    $('#homePlayHint').textContent=onlineActive()?tr('Wróć do wyzwania'):hasProgress()&&last?.id&&last.id!=='classic'&&campaignById(last.id)?tr(campaignById(last.id).name)+' '+(last.stage+1)+' / 8':tr(hasProgress()?'Wróć na swoją trasę':'Twój pierwszy odjazd');
+    $('#homePlayHint').textContent=onlineActive()?tr('Wróć do wyzwania'):hasProgress()&&last?.id&&last.id!=='classic'&&campaignById(last.id)?tr(campaignById(last.id).name)+' '+(Math.max(0,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)))+1)+' / 8':tr(hasProgress()?'Wróć na swoją trasę':'Twój pierwszy odjazd');
     homeScreen.scrollTop=0;
     paintHomeTrain();if(homeVisits===1)animateHomeTrain();
     $('#homePlay').focus({preventScroll:true});
@@ -91,8 +91,8 @@ function resumeCurrent(){
     if(mode==='won'&&!onlineActive()&&!practice){
         const last=campaignProgress.last;
         if(last?.id==='classic')startClassic(Math.min(last.stage,levels.length-1));
-        else if(last&&campaignById(last.id))startCampaign(last.id,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)));
-        else retry();
+        else if(last&&campaignAvailable(campaignProgress,last.id))startCampaign(last.id,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)));
+        else {const next=campaignResume(campaignProgress);startCampaign(next.id,next.stage);}
     }else if(mode==='lost')retry();
     else if(mode==='won')result();
     else {dismiss();resize();}
@@ -100,7 +100,7 @@ function resumeCurrent(){
 function openTutorial(){
     show(tr('Pierwszy odjazd'),'<div class="tutorial-steps">1 / 2</div><p id="tutorialHint" aria-live="polite">'+tr('Doprowadź pociąg do stacji. Dotknij środkowego toru, aby go obrócić.')+'</p>'+
         '<div class="tutorial-demo" id="tutorialDemo"><div class="tutorial-tile"><span class="tutorial-track"></span></div><button id="tutorialRotate" class="tutorial-tile tutorial-button tutorial-wrong" aria-label="'+tr('Obróć tor')+'"><span class="tutorial-track"></span></button><div class="tutorial-tile"><span class="tutorial-track"></span></div><div class="tutorial-station" aria-hidden="true">★</div><div class="tutorial-loco" aria-hidden="true"><canvas id="tutorialTrain"></canvas></div></div>'+
-        '<p>'+tr(touchControls?'Dotknij krótko, aby obrócić w lewo. Przytrzymaj tor, aby obrócić w prawo.':'Kliknij lewym przyciskiem, aby obrócić w prawo, prawym w lewo.')+'</p><p>'+tr('Uwaga, w normalnej grze pierwszy obrót uruchamia zegar.')+'</p><button id="tutorialDepart" class="key gold" disabled>'+tr('Odjazd')+'</button><button id="tutorialStart" class="key gold" hidden>'+tr('Ruszajmy!')+'</button>'+choice('tutorialSkip',tr('Pomiń samouczek'),false)+choice('tutorialRules',tr('Szczegółowe zasady'),false));
+        '<p>'+tr(touchControls?'Dotknij krótko, aby obrócić w prawo. Przytrzymaj tor, aby obrócić w lewo.':'Kliknij lewym przyciskiem, aby obrócić w prawo, prawym w lewo.')+'</p><p>'+tr('Uwaga, w normalnej grze pierwszy obrót uruchamia zegar.')+'</p><button id="tutorialDepart" class="key gold" disabled>'+tr('Odjazd')+'</button><button id="tutorialStart" class="key gold" hidden>'+tr('Ruszajmy!')+'</button>'+choice('tutorialSkip',tr('Pomiń samouczek'),false)+choice('tutorialRules',tr('Szczegółowe zasady'),false));
     const art=$('#tutorialTrain');art.width=60;art.height=40;ctx(art).drawImage(trainSprite(0,0,campaignProgress.skin),0,0);
     let aligned=false;
     bindTurnGesture($('#tutorialRotate'),()=>{
@@ -164,7 +164,7 @@ function startTraining(n){
 }
 function startCampaign(id,stage){
     const c=campaignById(id);
-    if(!c||!Number.isInteger(stage)||stage<0||stage>campaignUnlocked(campaignProgress,id))return;
+    if(!c||!campaignAvailable(campaignProgress,id)||!Number.isInteger(stage)||stage<0||stage>campaignUnlocked(campaignProgress,id))return;
     clearPracticeLink();
     leaveChallenge();
     campaignId=id;campaignStage=stage;
@@ -195,8 +195,8 @@ window.SwitchyardGame={
         if(!onlineActive())return;const wasHome=homeVisible();
         const last=campaignProgress.last;
         if(last?.id==='classic')startClassic(Math.min(last.stage,stamps.length,19));
-        else if(last&&campaignById(last.id))startCampaign(last.id,last.stage);
-        else startCampaign('city',0);
+        else if(last&&campaignAvailable(campaignProgress,last.id))startCampaign(last.id,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)));
+        else {const next=campaignResume(campaignProgress);startCampaign(next.id,next.stage);}
         if(wasHome)showHome();else paused=true;
     },
     pause:()=>{paused=true},
@@ -317,7 +317,7 @@ function showMessage(s,delay=0){
     if(delay)tipTimeout=setTimeout(defaultTip,delay);
 }
 function defaultTip(){
-    let s=touchControls?tr('Dotknij: obrót w lewo. Przytrzymaj: obrót w prawo. Pierwszy ruch włącza zegar.'):tr('Kliknij tor, aby go obrócić. Pierwszy ruch włącza zegar.');
+    let s=touchControls?tr('Dotknij: obrót w prawo. Przytrzymaj: obrót w lewo. Pierwszy ruch włącza zegar.'):tr('Kliknij tor, aby go obrócić. Pierwszy ruch włącza zegar.');
     if(mode==='count')s=tr('Połącz tory od parowozu do stacji.');
     if(l.sw)s=tr('Żółty rozjazd ma dwa ustawienia. Turkusowe kropki wskazują czynny tor.');
     if(mode==='run')s=tr('Gdy pociąg zjedzie z pola, możesz znów obrócić tor.');
@@ -1072,12 +1072,54 @@ function pauseGame(){
     $('#continue').onclick=dismiss;$('#again').onclick=retry;$('#browse').onclick=picker;$('#pause-home').onclick=showHome;
 }
 function exitPicker(){if(homeVisible())dismiss();else if(mode==='won'||mode==='lost')result();else dismiss()}
-function campaignCard(c){
-    const routes=campaignRoutes(campaignProgress,c.id);
-    const stars=routes.reduce((n,r)=>n+r.stars,0),total=c.tiers.length;
-    return '<button class="campaign-card campaign-'+c.id+'" data-campaign="'+c.id+'"><span class="campaign-mark" aria-hidden="true">'+c.icon+'</span>'+
-        '<span class="campaign-info"><strong>'+tr(c.name)+'</strong><span>'+tr(c.description)+'</span><span class="campaign-progress"><span style="width:'+(100*routes.length/total)+'%"></span></span>'+
-        '<small>'+routes.length+'/'+total+' '+tr('tras')+' · ★ '+stars+'/'+(total*3)+'</small></span><span aria-hidden="true">❯</span></button>';
+// Original stylised outline of Poland. Nodes use approximate real-world
+// positions on the Baltic coast, Mazovian plain and Carpathian foothills.
+const campaignPlaces={
+    city:{city:'Warszawa',x:244,y:157,number:1},
+    mountain:{city:'Chabówka',x:208,y:281,number:2},
+    port:{city:'Gdynia',x:165,y:48,number:3}
+};
+const campaignOutline='M39 98 L36 86 43 75 54 68 64 66 78 57 90 49 109 40 127 36 144 32 156 39 166 48 170 57 179 56 184 45 191 42 204 47 211 52 230 51 254 52 278 51 294 55 304 66 305 88 311 101 306 113 316 126 316 139 327 152 329 164 319 177 323 189 315 199 325 215 332 231 328 243 316 251 313 263 290 273 278 282 263 294 248 285 232 289 216 284 205 292 191 282 176 284 167 274 154 281 143 270 133 267 124 257 111 247 103 236 91 239 82 247 68 243 60 233 55 220 50 209 38 204 32 191 28 178 31 164 28 151 25 139 29 128 35 115 31 105 Z';
+function mapTrack(d,unlocked){
+    return '<path class="map-track-base" d="'+d+'"/><path class="map-track '+(unlocked?'map-track-open':'')+'" d="'+d+'"/>';
+}
+function campaignMapNode(c){
+    const routes=campaignRoutes(campaignProgress,c.id),place=campaignPlaces[c.id];
+    const available=campaignAvailable(campaignProgress,c.id),complete=routes.length===c.tiers.length;
+    const state=complete?'complete':available?'available':'locked';
+    const prerequisite=campaignList.slice(0,campaignList.indexOf(c)).find(previous=>campaignRoutes(campaignProgress,previous.id).length!==previous.tiers.length);
+    const aria=tr(place.city)+' · '+tr(c.name)+' · '+routes.length+'/'+c.tiers.length+' '+tr('tras')+
+        (!available&&prerequisite?'. '+tr('Najpierw ukończ: ')+tr(prerequisite.name):available&&!campaignPrerequisites(campaignProgress,c.id)?'. '+tr('Dostępne ukończone trasy'):'. '+tr(complete?'Ukończona':'Odblokowana'));
+    return '<button class="map-node map-'+c.id+' map-'+state+'" data-campaign="'+c.id+'" data-map-state="'+state+'" style="--map-x:'+place.x/3.6+'%;--map-y:'+place.y/3.3+'%" aria-label="'+aria+'" '+(available?'':'disabled')+'>'+
+        '<span class="map-node-pin" aria-hidden="true">'+(complete?'✓':available?place.number:'<svg viewBox="0 0 20 20" width="17" height="17"><path d="M5 8V5a5 5 0 0 1 10 0v3M4 8h12v10H4z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="10" cy="12" r="1.5" fill="currentColor"/></svg>')+'</span>'+
+        '<span class="map-node-label"><strong>'+tr(place.city)+'</strong><span>'+tr(c.name)+' · '+routes.length+'/'+c.tiers.length+'</span></span></button>';
+}
+function campaignMap(){
+    const city=campaignPrerequisites(campaignProgress,'mountain');
+    const port=campaignPrerequisites(campaignProgress,'port');
+    const mountains='M244 157 Q234 180 201 201 Q171 222 193 250 L208 281';
+    const coast='M208 281 Q142 251 125 205 Q103 164 125 122 Q142 89 165 48';
+    return '<div class="campaign-map" role="group" aria-label="'+tr('Mapa kolejowa Polski')+'"><svg viewBox="0 0 360 330" preserveAspectRatio="xMidYMid meet" class="map-art" aria-hidden="true">'+
+        '<defs><linearGradient id="map-land" x1="0" x2="0.8" y1="0" y2="1"><stop stop-color="#557c61"/><stop offset="1" stop-color="#314f45"/></linearGradient>'+
+        '<linearGradient id="map-sea" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#26475e"/><stop offset="1" stop-color="#182c3f"/></linearGradient>'+
+        '<clipPath id="map-border-clip"><path d="'+campaignOutline+'"/></clipPath></defs>'+
+        '<rect width="360" height="330" fill="url(#map-sea)"/><g stroke="#75949f" opacity=".19" fill="none">'+
+        '<path d="M6 17 Q55 8 109 20 T210 18 M8 29 Q59 20 97 30 T193 28 M14 41 Q51 34 85 43 T152 40 M4 55 Q42 47 60 56 M11 310h338 M11 320h338"/>'+
+        '</g><path d="'+campaignOutline+'" fill="#0b1c2a" transform="translate(0 5)" opacity=".8"/>'+
+        '<path d="'+campaignOutline+'" fill="url(#map-land)" stroke="#d1c990" stroke-width="1.5" stroke-linejoin="round"/>'+
+        '<g clip-path="url(#map-border-clip)" fill="none" stroke="#a2c39a" stroke-width="1" opacity=".19">'+
+        '<path d="M25 92 Q64 80 110 110 T203 119 T302 100 M17 116 Q73 105 93 125 T199 143 T332 130 M10 180 Q65 144 120 178 T238 187 T347 163 M18 215 Q60 190 135 205 T235 222 T335 203 M37 257 Q90 239 130 260 T223 277 T339 250 M120 60 Q142 100 118 140 T164 214 M284 60 Q255 120 280 166 T267 250"/>'+
+        '</g><g stroke="#88bdcc" stroke-width="2.5" stroke-linecap="round" fill="none" opacity=".65">'+
+        '<path d="M165 48 Q170 78 157 96 T201 127 Q238 136 244 157 T220 206 Q194 238 208 281"/>'+
+        '<path d="M29 123 Q47 138 42 172 T82 224 Q102 235 116 248"/></g>'+
+        '<g fill="#203f35" opacity=".9"><path d="M165 256l10-17 10 17h-6v8h-8v-8z M228 263l10-17 10 17h-6v8h-8v-8z M248 279l10-18 10 18h-6v8h-8v-8z M81 132l7-12 7 12h-4v7h-5v-7z M103 142l7-12 7 12h-4v7h-5v-7z M287 110l7-12 7 12h-4v7h-5v-7z"/></g>'+
+        '<text x="81" y="23" class="map-water-label">'+tr('Morze Bałtyckie')+'</text>'+
+        '<text x="66" y="189" class="map-country-label">'+tr('POLSKA')+'</text>'+
+        mapTrack(mountains,city)+mapTrack(coast,port)+
+        '<g class="map-compass" transform="translate(327 29)"><circle r="17" fill="#192c3c" stroke="#839da3"/><path d="M0 -12L5 5 0 2 -5 5z" fill="#e1dcaf"/><text x="0" y="-20" text-anchor="middle" fill="#c6d9db">N</text></g></svg>'+
+        campaignList.map(campaignMapNode).join('')+'</div>'+
+        '<p class="map-note"><strong>'+tr('Miasto')+' → '+tr('Góry')+' → '+tr('Port')+'</strong><br>'+tr('Ukończ 8 tras, aby odblokować kolejny region.')+'<br>'+
+        '<span class="map-key map-key-open"></span> '+tr('Odblokowana')+' &nbsp; <span class="map-key map-key-locked"></span> '+tr('Zablokowana')+'</p>';
 }
 const practiceHtml=()=>tr('<div class="practice"><strong>Trening bez zapisu</strong><div><button data-try="4">Objazd</button><button data-try="6">Premia</button><button data-try="7">2 pociągi</button><button data-try="13">Most</button><button data-try="16">Pętla</button><button data-try="19">Finał</button></div></div>');
 function bindPractice(){
@@ -1092,12 +1134,12 @@ function picker(){
         '<div class="campaign-summary"><span><strong>'+total.completed+'/'+total.total+'</strong>'+tr('Trasy')+'</span>'+
         '<span><strong>★ '+total.stars+'/'+(total.total*3)+'</strong>'+tr('Gwiazdki')+'</span>'+
         '<span><strong>'+total.points+'</strong>'+tr('Punkty')+'</span></div>'+
+        campaignMap()+
         (window.SwitchyardOnline?.open?'<button class="campaign-card campaign-online" id="online"><span class="campaign-mark" aria-hidden="true">◎</span><span class="campaign-info"><strong>'+tr('Graj online')+'</strong><span>'+tr('Wyzwanie dnia, ranking i pojedynki ze znajomymi')+'</span></span><span aria-hidden="true">❯</span></button>':'')+
-        '<div class="campaign-list">'+campaignList.map(campaignCard).join('')+'</div>'+
-        choice('profile',tr('Lokomotywy i odznaki'),false)+choice('classic',tr('Klasyczne 20 poziomów'),false)+
+        choice('profile',tr('Kolekcja lokomotyw'),false)+choice('classic',tr('Klasyczne 20 poziomów'),false)+
         practiceHtml()+choice('back',tr(homeVisible()?'Wróć do menu':'Wróć do gry'),false),
         homeVisible()||mode!=='won'&&mode!=='lost');
-    modal.querySelectorAll('[data-campaign]').forEach(button=>button.onclick=()=>campaignPicker(button.dataset.campaign));
+    modal.querySelectorAll('[data-campaign]:enabled').forEach(button=>button.onclick=()=>campaignPicker(button.dataset.campaign));
     if($('#online'))$('#online').onclick=challengePanel;
     $('#classic').onclick=classicPicker;
     $('#profile').onclick=profilePicker;
@@ -1105,6 +1147,7 @@ function picker(){
     bindPractice();
 }
 function campaignPicker(id){
+    if(!campaignAvailable(campaignProgress,id))return;
     const c=campaignById(id);
     const routes=campaignRoutes(campaignProgress,id);
     const unlocked=campaignUnlocked(campaignProgress,id);
@@ -1115,10 +1158,10 @@ function campaignPicker(id){
             (enabled?pad(stage+1)+(result?'<span class="stars">'+'★'.repeat(result.stars)+'</span>':''):'<canvas data-icon="lock"></canvas>')+
             '<span class="size">'+levels[tier].w+'×'+levels[tier].h+'</span>'+(result?'<span class="record">'+result.points+tr(' pkt</span>'):'')+'</button>';
     }).join('');
-    show(tr(c.name),'<div class="campaign-hero campaign-'+id+'"><span aria-hidden="true">'+c.icon+'</span><p>'+tr(c.description)+'</p></div>'+
+    show(tr(campaignPlaces[id].city)+' · '+tr(c.name),'<div class="campaign-hero campaign-'+id+'"><span aria-hidden="true">'+c.icon+'</span><p>'+tr(c.description)+'</p></div>'+
         '<div id="pick" class="campaign-pick">'+buttons+'</div><p>'+tr('Ukończone trasy: ') +routes.length+'/'+c.tiers.length+'</p>'+
-        '<p>'+tr('Każda plansza odblokowuje następną. Powtórz ją, żeby zdobyć więcej gwiazdek lub punktów.')+'</p>'+
-        choice('resume-stage',routes.length===c.tiers.length?tr('Powtórz ostatnią trasę'):tr('Graj dalej'))+
+        '<p>'+tr(campaignPrerequisites(campaignProgress,id)?'Każda plansza odblokowuje następną. Powtórz ją, żeby zdobyć więcej gwiazdek lub punktów.':'Dostępne ukończone trasy. Wróć po ukończeniu poprzednich kampanii, aby odblokować kolejne.')+'</p>'+
+        choice('resume-stage',routes.length===c.tiers.length||!campaignPrerequisites(campaignProgress,id)?tr('Powtórz ostatnią trasę'):tr('Graj dalej'))+
         choice('go-map',tr('Mapa kampanii'),false),mode!=='won'&&mode!=='lost');
     modal.querySelectorAll('[data-stage]').forEach(button=>button.onclick=()=>startCampaign(id,Number(button.dataset.stage)));
     $('#resume-stage').onclick=()=>startCampaign(id,unlocked);
@@ -1207,6 +1250,9 @@ function classicPicker(){
 function rating(){return 1+Number(hints===3)+Number(hints===3&&moves<=starLimit())}
 function result(){
     const win=mode==='won',final=win&&!practice&&!onlineActive()&&stageIndex()===stageCount()-1,ratingNow=rating();
+    const nextAllowed=!campaignId||campaignStage+1<=campaignUnlocked(campaignProgress,campaignId);
+    const nextRegion=final&&campaignId?campaignList[campaignList.findIndex(c=>c.id===campaignId)+1]:null;
+    const nextRegionAvailable=nextRegion&&campaignPrerequisites(campaignProgress,nextRegion.id);
     const stars=[1,2,3].map(n=>'<canvas data-icon="star" class="'+(n>ratingNow?'off':'')+'"></canvas>').join('');
     const stats=tally()+(newRecord?tr('<b class="doneText">Nowy rekord poziomu!</b>'):'')+tr('<p>Ruchy <strong>')+moves+tr('</strong> &nbsp; Podpowiedzi <strong>')+(3-hints)+'</strong></p>';
     let body=win?tr('<div class="starbox" aria-label="Gwiazdki: ')+ratingNow+tr(' z 3">')+stars+'</div>'+stats:'<canvas class="art" id="engine"></canvas><p>'+reasonText()+' '+(issue==='gap'?tr('Sprawdź połączenie przy wykrzykniku.'):tr('Przestaw rozjazd, gdy zwolni go poprzedni skład.'))+'</p>';
@@ -1226,9 +1272,9 @@ function result(){
     if(practice)body+=tr('<p>Trening nie zmienia wyniku kampanii.</p>');
     const failure=issue==='bridge'?tr('Most zamknięty!'):issue==='collision'?tr('Tor zajęty!'):issue==='station'?tr('Nie ta stacja!'):tr('Koniec toru!');
     show(final?tr('Kampania ukończona!'):win?(fleet.length===1?tr('Pociąg na stacji!'):tr('Wszystkie na miejscu!')):failure,body+
-        (onlineActive()?choice('online-done',tr('Ranking i pojedynki')):win&&practice?choice('browse',tr('Wróć do kampanii')):final?choice('browse',tr('Kampanie i trening')):win?choice('next',tr('Następny poziom')):choice('again',tr('Spróbuj ponownie')))+
+        (onlineActive()?choice('online-done',tr('Ranking i pojedynki')):win&&practice?choice('browse',tr('Wróć do kampanii')):nextRegionAvailable?choice('next-campaign',tr('Następna kampania: ')+tr(nextRegion.name)):final||win&&!nextAllowed?choice('browse',tr('Kampanie i trening')):win?choice('next',tr('Następny poziom')):choice('again',tr('Spróbuj ponownie')))+
         (win||onlineActive()?choice('again',tr('Powtórz trasę'),false):choice('browse',tr('Kampanie i trening'),false))+
-        (onlineActive()?choice('browse',tr('Kampanie i trening'),false):campaignId?(win&&!final?choice('hub-end',tr('Mapa kampanii'),false):''):choice('roll',tr('Losuj nową trasę'),false)),false);
+        (onlineActive()?choice('browse',tr('Kampanie i trening'),false):campaignId?(win&&(!final&&nextAllowed||nextRegionAvailable)?choice('hub-end',tr('Mapa kampanii'),false):''):choice('roll',tr('Losuj nową trasę'),false)),false);
     if($('#reward-collection')){drawCollectionArt();$('#reward-collection').onclick=profilePicker;}
     if($('#roll'))$('#roll').onclick=newBoard;
     if($('#online-done'))$('#online-done').onclick=challengePanel;
@@ -1236,6 +1282,7 @@ function result(){
     if(!win&&issue!=='bridge'){
         const c=$('#engine');c.width=60;c.height=40;ctx(c).drawImage(engineArt(culprit,0),0,0);
     }
+    if($('#next-campaign'))$('#next-campaign').onclick=()=>startCampaign(nextRegion.id,campaignUnlocked(campaignProgress,nextRegion.id));
     if($('#next'))$('#next').onclick=()=>campaignId?startCampaign(campaignId,campaignStage+1):startClassic(level+1);
     if($('#browse'))$('#browse').onclick=picker;
     if($('#again'))$('#again').onclick=retry;
@@ -1245,7 +1292,7 @@ function result(){
 function help(){
     const row=(n,s)=>'<div class="row"><canvas data-icon="'+n+'"></canvas><p>'+s+'</p></div>';
     show(tr('Jak grać?'),row('flag',tr('Połącz tory od parowozu do stacji. Boczne tory mogą zostać niepołączone.'))+
-        row('hand',tr(touchControls?'<strong>Krótkie dotknięcie</strong> obraca tor w lewo. <strong>Przytrzymanie</strong> obraca go w prawo.':'<strong>Lewy przycisk myszy</strong> obraca tor w prawo. <strong>Prawy przycisk myszy</strong> obraca go w lewo.'))+
+        row('hand',tr(touchControls?'<strong>Krótkie dotknięcie</strong> obraca tor w prawo. <strong>Przytrzymanie</strong> obraca go w lewo.':'<strong>Lewy przycisk myszy</strong> obraca tor w prawo. <strong>Prawy przycisk myszy</strong> obraca go w lewo.'))+
         row('zoom',tr('Plansza rośnie co poziom. Na małych polach dostępna jest lupa. Po powiększeniu przesuwaj planszę palcem lub myszą. Przy odjeździe znów zobaczysz całą trasę.'))+
         row('clock',tr('Pierwszy ruch włącza zegar. Po odliczaniu pociąg ruszy sam. Przycisk <strong>Odjazd</strong> uruchamia go wcześniej.'))+
         row('turn',tr('Możesz obracać tory przed i za pociągiem. Poczekaj tylko, aż cały skład zjedzie z pola.'))+
@@ -1378,8 +1425,8 @@ function loadGame(){
     else {
         const last=campaignProgress.last;
         if(last?.id==='classic'||(!last&&stamps.length))startClassic(last?.stage??Math.min(stamps.length,19));
-        else if(last&&campaignById(last.id))startCampaign(last.id,last.stage);
-        else startCampaign('city',0);
+        else if(last&&campaignAvailable(campaignProgress,last.id))startCampaign(last.id,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)));
+        else {const next=campaignResume(campaignProgress);startCampaign(next.id,next.stage);}
         showHome();
         if(/^[a-f0-9]{16}$/.test(new URL(location.href).searchParams.get('duel')??''))challengePanel();
     }

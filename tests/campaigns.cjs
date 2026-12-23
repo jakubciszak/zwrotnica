@@ -6,8 +6,8 @@ const path=require('node:path');
 const vm=require('node:vm');
 const source=['levels.js','locomotives.js','campaigns.js'].map(x=>fs.readFileSync(path.join(__dirname,'..',x),'utf8')).join('\n');
 const {
-    campaignList,campaignBoard,campaignUnlocked,campaignTotals,awardCampaign,createCampaignProgress,campaignRoutes,campaignSkins
-}=vm.runInNewContext(source+'\n({campaignList,campaignBoard,campaignUnlocked,campaignTotals,awardCampaign,createCampaignProgress,campaignRoutes,campaignSkins})');
+    campaignList,campaignBoard,campaignAvailable,campaignPrerequisites,campaignResume,campaignUnlocked,campaignTotals,awardCampaign,createCampaignProgress,campaignRoutes,campaignSkins
+}=vm.runInNewContext(source+'\n({campaignList,campaignBoard,campaignAvailable,campaignPrerequisites,campaignResume,campaignUnlocked,campaignTotals,awardCampaign,createCampaignProgress,campaignRoutes,campaignSkins})');
 test('24 ordered deterministic campaign boards are unique and have valid routes',()=>{
     const boards=new Set(),seeds=new Set();
     for(const campaign of campaignList){
@@ -29,7 +29,7 @@ test('24 ordered deterministic campaign boards are unique and have valid routes'
     }
     assert.equal(boards.size,24);
 });
-test('campaign unlocks are independent, sequential, and preserve best stars and points',()=>{
+test('campaign unlocks are sequential and preserve best stars and points',()=>{
     const data=createCampaignProgress(null);
     assert.equal(awardCampaign(data,'city',1,3,200),null);
     assert.equal(awardCampaign(data,'port',7,3,200),null);
@@ -40,7 +40,7 @@ test('campaign unlocks are independent, sequential, and preserve best stars and 
     assert.equal(campaignRoutes(data,'city')[0].stars,3);
     assert.equal(campaignRoutes(data,'city')[0].points,120);
     assert.equal(campaignUnlocked(data,'city'),1);
-    assert.equal(campaignUnlocked(data,'mountain'),0);
+    assert.equal(campaignUnlocked(data,'mountain'),-1);
     assert.equal(campaignTotals(data).completed,1);
     assert.equal(campaignTotals(data).stars,3);
     for(let i=1;i<4;i++)awardCampaign(data,'city',i,3,100);
@@ -49,14 +49,54 @@ test('campaign unlocks are independent, sequential, and preserve best stars and 
     for(let i=4;i<8;i++)awardCampaign(data,'city',i,1,100);
     assert.equal(campaignSkins[2].unlocked(data),true);
     assert.equal(campaignUnlocked(data,'city'),7);
+    assert.equal(campaignUnlocked(data,'mountain'),0);
+    assert.equal(campaignUnlocked(data,'port'),-1);
+    assert.equal(campaignAvailable(data,'mountain'),true);
+    for(let i=0;i<8;i++)awardCampaign(data,'mountain',i,1,100);
+    assert.equal(campaignUnlocked(data,'port'),0);
     data.skin='midnight';
     const restored=createCampaignProgress(JSON.parse(JSON.stringify(data)));
     assert.equal(restored.skin,'midnight');
-    assert.equal(campaignTotals(restored).completed,8);
+    assert.equal(campaignTotals(restored).completed,16);
 });
 test('malformed progression cannot unlock a locked stage or skin',()=>{
     const data=createCampaignProgress({version:1,routes:{city:[{stars:1,points:5},null,{stars:3,points:999}]},last:{id:'city',stage:99},skin:'midnight'});
     assert.equal(campaignRoutes(data,'city').length,1);
     assert.equal(data.last.stage,1);
     assert.equal(data.skin,'classic');
+});
+
+test('new players cannot bypass either regional gate, and a locked last selection resets',()=>{
+    const data=createCampaignProgress({version:1,routes:{},last:{id:'port',stage:0}});
+    assert.equal(data.last.id,'city');
+    assert.equal(data.last.stage,0);
+    assert.equal(campaignAvailable(data,'city'),true);
+    assert.equal(campaignAvailable(data,'mountain'),false);
+    assert.equal(campaignAvailable(data,'port'),false);
+    assert.equal(awardCampaign(data,'mountain',0,3,200),null);
+    assert.equal(awardCampaign(data,'port',0,3,200),null);
+    for(let stage=0;stage<7;stage++)awardCampaign(data,'city',stage,1,100);
+    assert.equal(campaignAvailable(data,'mountain'),false);
+    awardCampaign(data,'city',7,1,100);
+    assert.equal(campaignPrerequisites(data,'mountain'),true);
+    assert.equal(campaignResume(data).id,'mountain');
+    assert.equal(campaignAvailable(data,'port'),false);
+    for(let stage=0;stage<8;stage++)awardCampaign(data,'mountain',stage,1,100);
+    assert.equal(campaignPrerequisites(data,'port'),true);
+    assert.equal(campaignResume(data).id,'port');
+});
+test('legacy later-campaign achievements are retained and replayable, without granting new routes',()=>{
+    const data=createCampaignProgress({version:1,routes:{port:[{stars:3,points:100},{stars:1,points:90}]},last:{id:'port',stage:7}});
+    assert.equal(campaignAvailable(data,'port'),true);
+    assert.equal(campaignPrerequisites(data,'port'),false);
+    assert.equal(campaignUnlocked(data,'port'),1);
+    assert.equal(data.last.stage,1);
+    assert.equal(campaignRoutes(data,'port')[0].stars,3);
+    assert.equal(awardCampaign(data,'port',2,3,100),null);
+    assert.ok(awardCampaign(data,'port',1,3,120));
+    assert.equal(campaignRoutes(data,'port')[1].points,120);
+    for(let stage=0;stage<8;stage++)awardCampaign(data,'city',stage,1,100);
+    for(let stage=0;stage<8;stage++)awardCampaign(data,'mountain',stage,1,100);
+    assert.equal(campaignUnlocked(data,'port'),2);
+    assert.ok(awardCampaign(data,'port',2,2,130));
 });
