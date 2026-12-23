@@ -55,3 +55,34 @@ jobs:
           if grep -F 'uses-permission:' permissions.txt; then exit 1; fi
           unzip -t android/build/Switchyard-0.1.0.apk
       # CI validates a disposable build only, not a distributable release.
+  release-android:
+    # Publish only the already verified, independently signed APK after main CI.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [game, android-build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish Switchyard 0.1.0 once
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=android-v0.1.0
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release already exists; leave it unchanged."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/switchyard-release"
+          apk="$RUNNER_TEMP/switchyard-release/Switchyard-0.1.0.apk"
+          curl -fsSL --retry 2 -o "$apk" 'https://raw.githubusercontent.com/jakubciszak/zwrotnica/50ff26620056a0175b0ff7063fd920876c90a2e6/artifacts/Switchyard-0.1.0.apk'
+          echo "010ae45069d9cf136a687e19dc97a89db5897860c3c9b0bb103287668ff00a96  $apk" | sha256sum -c
+          for file in index.html style.css i18n.js levels.js land.js art.js icons.js game.js; do
+            unzip -p "$apk" "assets/$file" | cmp - "$file"
+          done
+          (cd "$(dirname "$apk")" && sha256sum "$(basename "$apk")" > Switchyard-0.1.0.apk.sha256)
+          gh release create "$tag" "$apk" "$apk.sha256" --target "$GITHUB_SHA" \
+            --title "Switchyard / Zwrotnica 0.1.0 (Android)" --prerelease \
+            --notes "Initial offline Android test release. Polski / English, 20 procedurally generated levels, persistent local progress. Android 8+. Controls tested in mobile-sized Chromium; native device installation still to be verified."
