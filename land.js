@@ -156,7 +156,8 @@ function landscape(){
     c.width=width;c.height=height;
     const g=ctx(c),w=width,r=rng(307);
     const theme=document.body.dataset.theme;
-    if(theme==='city'||theme==='port'){urbanLandscape(g,w,height,theme);return}
+    if(theme==='city'||theme==='port'||theme==='industry'){urbanLandscape(g,w,height,theme==='industry'?'city':theme);return}
+    if(['lake','forest','fields','hills'].includes(theme)){regionalLandscape(g,w,height,theme);return}
     function gradient(y,end,colors){
         let gr=g.createLinearGradient(0,y,0,end);
         colors.forEach((v,i)=>gr.addColorStop(i/(colors.length-1),v));
@@ -296,5 +297,33 @@ function landscape(){
         line(g,'#2c658a',a-4,y-2,a,y);
         line(g,'#2c658a',a,y,a+4,y-2);
         box(g,'#2c658a',a,y,2,2);
+    }
+}
+
+function regionalLandscape(g,w,h,theme){
+    const r=rng({lake:491,forest:127,fields:374,hills:847}[theme]);
+    const sky=g.createLinearGradient(0,0,0,195);
+    sky.addColorStop(0,'#4596d1');sky.addColorStop(1,'#e5e9be');
+    box(g,sky,0,0,w,h);oval(g,'#fff2b3',w*.76,52,21);
+    for(let i=0;i<7;i++){const x=r(w),y=20+r(45);box(g,'#f4f4dc',x,y,21+r(25),3);box(g,'#e2ecdf',x+5,y-4,17,4);}
+    for(let x=-20;x<w+20;x+=26){
+        const y=theme==='hills'?115+r(42):155+r(19);
+        oval(g,theme==='hills'?'#76996c':'#719a81',x,y+31,42,37);
+    }
+    box(g,theme==='lake'?'#43889d':theme==='fields'?'#b8aa57':'#63844c',0,198,w,h-198);
+    if(theme==='lake'){
+        for(let i=0;i<180;i++)box(g,i%2?'#8fbeca':'#38778c',r(w),202+r(110),4+r(19),1);
+        for(let x=-8;x<w+16;x+=36){const y=338+r(12);oval(g,'#6b965e',x,y,28,21);for(let n=0;n<6;n++)box(g,'#747f40',x+r(15),y-23-r(10),1,10+r(8));}
+    }else if(theme==='fields'){
+        for(let y=216;y<h;y+=14){box(g,'#928446',0,y,w,2);box(g,'#dfc86d',0,y+3,w,2);}
+        for(let x=14;x<w;x+=69){box(g,'#6b4d43',x,190,20,20);poly(g,'#855649',x-3,190,x+10,178,x+23,190);box(g,'#e7d49e',x+5,195,5,6);}
+    }else{
+        const count=theme==='forest'?35:10;
+        for(let i=0;i<count;i++){
+            const x=r(w),y=208+r(180),size=10+r(13);box(g,'#59493b',x-1,y-size,3,size);
+            poly(g,'#2c694c',x-size,y-4,x,y-2*size,x+size,y-4);
+            poly(g,'#4b8254',x-size*.8,y-size,x,y-2.4*size,x+size*.8,y-size);
+        }
+        if(theme==='hills'){for(let i=0;i<130;i++)box(g,i%2?'#b7b76b':'#89a873',r(w),210+r(180),1+r(3),1);}
     }
 }

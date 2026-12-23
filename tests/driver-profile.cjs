@@ -8,7 +8,7 @@ test('optional title and all portrait features are independent, legacy profile i
     const pixels=[];
     const context=vm.createContext({
         countryList:[{id:'pl'},{id:'gb'},{id:'us'}],gameCountry:'pl',
-        campaignTotals:()=>({completed:24}),campaignProgress:{},
+        campaignTotals:()=>({completed:24}),campaignProgress:{},campaignsForCountry:()=>['city','mountain','port'].map(id=>({id,tiers:Array(8)})),
         campaignStorageKey:()=>'',localStorage:{getItem:()=>null},tr:s=>s,
         document:{createElement:()=>({getContext:()=>({set fillStyle(value){this.color=value},fillRect(...coords){pixels.push([this.color,...coords])}})})}
     });

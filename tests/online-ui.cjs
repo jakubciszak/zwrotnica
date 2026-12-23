@@ -31,8 +31,9 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
         }
         const a=await newPage('en'),b=await newPage('pl-PL');assert.equal(network.length,0);
         async function panel(page){if(await page.locator('#home').isVisible())await page.locator('#homeOnline').click();else{await page.locator('#levels').click();await page.locator('#online').click();}await page.locator('#switchyard-online-dialog[open]').waitFor();}
-        await panel(a.page);assert.equal(network.length,0);await a.page.getByRole('button',{name:'Enable rankings and duels'}).click();await a.page.getByRole('button',{name:'Play daily challenge'}).waitFor();
-        await panel(b.page);await b.page.getByRole('button',{name:'Włącz ranking i pojedynki'}).click();await b.page.getByRole('button',{name:'Zagraj wyzwanie dnia'}).waitFor();
+        async function declareAdult(page,pl=false){await page.getByLabel(pl?'Dzień':'Day',{exact:true}).fill('10');await page.getByLabel(pl?'Miesiąc':'Month',{exact:true}).fill('4');await page.getByLabel(pl?'Rok':'Year',{exact:true}).fill('1980');await page.getByRole('button',{name:pl?'Dalej':'Continue',exact:true}).click();}
+        await panel(a.page);assert.equal(network.length,0);await declareAdult(a.page);assert.equal(network.length,0);await a.page.getByRole('button',{name:'Enable rankings and duels'}).click();await a.page.getByRole('button',{name:'Play daily challenge'}).waitFor();
+        await panel(b.page);await declareAdult(b.page,true);await b.page.getByRole('button',{name:'Włącz ranking i pojedynki'}).click();await b.page.getByRole('button',{name:'Zagraj wyzwanie dnia'}).waitFor();
         // Guard actual panel geometry against the game's global section flex
         // rule. A clipped overflow is still a failure, even with no scrollbar.
         async function onlineLayout(page, width, height){

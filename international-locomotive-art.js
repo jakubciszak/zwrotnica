@@ -3,7 +3,7 @@
 // Integer drawing preserves the pixel grid; visual model choice never affects gameplay.
 function internationalTrainSprite(modelId,wheels=0,id=0){
     const ids=['gb-scotsman','gb-mallard','gb-coronation','gb-9f','gb-class37','gb-class43','gb-class66','gb-class88',
-        'us-jupiter','us-bigboy','us-gg1','us-gs4','us-f7','us-sd40','us-es44','us-charger'];
+        'us-jupiter','us-bigboy','us-gg1','us-gs4','us-f7','us-sd40','us-es44','us-charger','gb-8f','gb-class92','gb-class99','us-up428','us-it1565','us-et44'];
     if(!ids.includes(modelId))return null;
     const c=document.createElement('canvas');c.width=60;c.height=40;
     const g=c.getContext('2d');g.imageSmoothingEnabled=false;
@@ -172,7 +172,7 @@ function internationalTrainSprite(modelId,wheels=0,id=0){
     function diesel(kind){
         const is37=kind==='gb-class37',is43=kind==='gb-class43',is66=kind==='gb-class66',
             is88=kind==='gb-class88',f7=kind==='us-f7',sd40=kind==='us-sd40',
-            es44=kind==='us-es44',charger=kind==='us-charger';
+            et44=kind==='us-et44',es44=kind==='us-es44'||et44,charger=kind==='us-charger';
         let col='#586d59',hi='#89a28a',nose='#d4b643',stripe='#c7b65f',roof='#464b50';
         if(is37){col='#3c6785';hi='#7393ab';stripe='#98b0aa'}
         if(is43){col='#9fa39e';hi='#d8d2bf';stripe='#a63b3e';roof='#37454e'}
@@ -181,6 +181,7 @@ function internationalTrainSprite(modelId,wheels=0,id=0){
         if(f7){col='#aeb8bf';hi='#e5ded2';nose='#bc373c';stripe='#b03a3d';roof='#767c81'}
         if(sd40){col='#3b668a';hi='#6793b3';nose='#d9b746';stripe='#d9b746';roof='#4a4b52'}
         if(es44){col='#c6a346';hi='#ecd28a';nose='#e3ba4d';stripe='#a43e3b';roof='#4d5358'}
+        if(et44){col='#a33f37';hi='#d47b64';nose='#c54c3f';stripe='#e2d9be';roof='#41494d'}
         if(charger){col='#8e9da5';hi='#dde1dc';nose='#2c5d91';stripe='#315f93';roof='#39495b'}
         if(is43||charger){
             // Directional power cars: swept front rather than a symmetrical locomotive.
@@ -197,7 +198,7 @@ function internationalTrainSprite(modelId,wheels=0,id=0){
             B(ink,36,7,17,20);B(col,37,8,15,18);B(hi,37,8,15,2);B(roof,35,6,19,2);
             window(40,11,9,9);
             B(ink,51,es44?15:19,8,8);B(nose,52,es44?16:20,6,6);
-            if(es44){B(nose,48,21,7,5);B(ink,47,13,3,6);B('#e7c57f',48,13,2,5);B(roof,4,9,13,4);}
+            if(es44){B(nose,48,21,7,5);B(ink,47,13,3,6);B('#e7c57f',48,13,2,5);B(roof,4,9,13,4);if(et44){B(ink,2,7,19,8);B(roof,3,8,18,5);grille(4,10,16,7,true);}}
             B(ink,1,24,57,3);B(stripe,2,25,56,1);
             for(let x=3;x<36;x+=6){B('#d6d4bb',x,22,1,4);B('#d6d4bb',x,22,5);}
         }else if(f7){
@@ -226,8 +227,57 @@ function internationalTrainSprite(modelId,wheels=0,id=0){
         bogies(is66||is37||es44||sd40?[[7,14,21],[38,45,52]]:[[10,19],[41,50]]);
         light(55,23);marker(29,24);
     }
+    function freightSteam(kind){
+        const american=kind==='us-up428';
+        const col=american?'#3b3e40':'#30363a',hi=american?'#8a8e8d':'#5f686a';
+        steamCab(7,american?5:3,col,hi);
+        steamBoiler(20,american?13:10,col,hi,48,31);
+        // 8F has a straight smokebox; the Consolidation has an external bell
+        // and a rounded Vanderbilt tender ahead of the rear edge.
+        if(american){
+            B(ink,2,19,8,8);disk('#565c60',5,21,4);B('#b09254',39,9,4,4);B(ink,38,12,6);
+            B(ink,50,13,6,10);B('#969d9c',51,15,3,5);
+        }else{
+            B(ink,3,15,8,11);B(col,4,17,6,8);B('#acb2af',21,19,24);
+        }
+        frame('#45444a');
+        const xs=[12,23,34,45];for(const x of xs)wheel(x,5,'#505158',true);
+        rods(xs,5);wheel(56,3);marker(10,24);light(55,23);
+    }
+    function modernFreight(kind){
+        // Class 92: double yellow cab ends, dual-voltage roof equipment.
+        // Class 99: orange and black twin-cab Co'Co', with diesel cooling panels.
+        const bi=kind==='gb-class99',base=bi?'#484c50':'#7b8690',
+          accent=bi?'#ef8b31':'#d7c34e',hi=bi?'#70787a':'#b0b9b8';
+        B(ink,5,8,50,20);B(ink,2,11,56,17);B(ink,0,18,60,9);
+        B(base,6,10,48,17);B(hi,6,10,48,2);B(base,3,12,54,14);
+        B(accent,2,15,10,11);B(accent,48,15,10,11);
+        window(5,13,7,7);window(48,13,7,7);
+        B(ink,14,11,1,14);B(ink,45,11,1,14);
+        grille(17,12,bi?14:11,9,true);grille(33,12,10,bi?10:7);
+        B(accent,bi?14:18,23,bi?31:24,2);
+        if(bi){B(ink,20,7,16,2);B('#74787a',22,7,12);pan(44);}
+        else{pan(15);pan(45,true);}
+        frame('#444953');bogies([[7,14,21],[38,45,52]]);
+        light(55,23);marker(29,24);
+    }
+    function boxcab(){
+        // Illinois Terminal's early electric: rectangular cab, wooden-era
+        // body details and two long trolley poles rather than modern pantographs.
+        B(ink,5,7,50,21);B(ink,3,6,54,3);B('#536f4b',6,10,48,17);
+        B('#809364',7,10,46,2);B('#c9a657',6,22,48,2);
+        for(const x of [8,20,33,45])window(x,13,7,8);
+        B(ink,28,12,3,12);B('#93a17f',29,13,1,10);
+        B(ink,9,7,10,2);B(ink,40,7,10,2);
+        line('#919c9c',12,6,38,1);line('#b9b0a1',47,6,22,1);
+        B(ink,36,0,6);B(ink,20,0,5);
+        frame('#4e493c');bogies([[12,21],[39,48]]);light(55,23);marker(28,24);
+    }
     switch(modelId){
         case 'gb-scotsman':case 'gb-9f':classicSteam(modelId);break;
+        case 'gb-8f':case 'us-up428':freightSteam(modelId);break;
+        case 'gb-class92':case 'gb-class99':modernFreight(modelId);break;
+        case 'us-it1565':boxcab();break;
         case 'gb-mallard':case 'gb-coronation':case 'us-gs4':streamlined(modelId);break;
         case 'us-jupiter':jupiter();break;case 'us-bigboy':bigboy();break;case 'us-gg1':gg1();break;
         default:diesel(modelId);

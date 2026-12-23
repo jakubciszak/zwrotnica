@@ -14,7 +14,7 @@ test('country default, maps, country selector, independent unlocked rewards and 
             await page.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
             await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
             assert.equal(await page.evaluate(()=>gameCountry),expected);
-            assert.equal(await page.locator('#homeCollection').textContent(),'0/8');
+            assert.equal(await page.locator('#homeCollection').textContent(),'0/11');
             await page.locator('#homeCampaigns').tap();
             assert.equal(await page.locator('.campaign-map [data-campaign]').count(),3);
             assert.ok((await page.locator('[data-campaign=city]').innerText()).includes(first));
@@ -31,20 +31,36 @@ test('country default, maps, country selector, independent unlocked rewards and 
             await page.locator('#reward-collection').waitFor();await page.locator('#reward-collection').tap();
             assert.equal(await page.locator('.collection-card.unlocked').count(),1);
             const arts=await page.evaluate(()=>locomotiveCollection.map(m=>internationalTrainSprite(m.id).toDataURL()));
-            assert.equal(new Set(arts).size,8);
+            assert.equal(new Set(arts).size,11);
             await page.locator('[data-model="'+model+'"]').tap();await page.locator('#equip-model').tap();
             assert.equal(await page.evaluate(()=>campaignProgress.skin),model);
             await page.reload();await page.locator('#home:not([hidden])').waitFor();
             await page.locator('#homeCountry').tap();await page.locator('[data-country=pl]').tap();
-            assert.equal(await page.locator('#homeCollection').textContent(),'0/9');
+            assert.equal(await page.locator('#homeCollection').textContent(),'0/12');
             await page.locator('#homeCountry').tap();await page.locator('[data-country='+expected+']').tap();
-            assert.equal(await page.locator('#homeCollection').textContent(),'1/8');
+            assert.equal(await page.locator('#homeCollection').textContent(),'1/11');
             assert.equal(await page.evaluate(()=>campaignProgress.skin),model);
             await page.goto(url+'/?lang=pl');assert.equal(await page.evaluate(()=>gameCountry),expected);
-            assert.equal(await page.locator('#homeCollection').textContent(),'1/8');
+            assert.equal(await page.locator('#homeCollection').textContent(),'1/11');
             await page.locator('#homeCampaigns').tap();
             assert.equal(await page.locator('[data-campaign=city]').isEnabled(),true);
             assert.equal(await page.locator('[data-campaign=mountain]').isEnabled(),false);
+            // Progress alone earns the new freight models, then switch/equip in the real gallery.
+            const freight=expected==='gb'?'gb-class99':'us-et44';
+            await page.evaluate(()=>{
+                for(const c of campaignList)for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,c.id,stage,3,200);
+                saveCampaignProgress(campaignProgress);
+            });
+            await page.locator('#close').tap();
+            await page.locator('#homeProfile').tap();
+            assert.equal(await page.locator('.collection-card.unlocked').count(),11);
+            await page.locator('[data-model="'+freight+'"]').tap();
+            const specs=await page.locator('.technical-specs').innerText();
+            assert.ok(specs.includes('120 km/h'));
+            assert.ok(specs.includes(expected==='gb'?'500 kN':'890 kN'));
+            await page.locator('#equip-model').tap();
+            await page.reload();await page.locator('#home:not([hidden])').waitFor();
+            assert.equal(await page.evaluate(()=>campaignProgress.skin),freight);
             await context.close();
         }
         assert.deepEqual(errors,[]);

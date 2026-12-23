@@ -5,14 +5,217 @@ function seededRandom(seed) {
     let state=seed>>>0;
     return ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
 }
-const polishCampaigns=Object.freeze([
+const originalCampaigns=Object.freeze([
     {id:'city',name:'Miasto',description:'Rozwoź pasażerów. Opanuj tory, objazdy i pierwsze dwa pociągi.',icon:'▦',tiers:[0,1,2,3,4,5,6,7],seed:0x24971a20},
     {id:'mountain',name:'Góry',description:'W górach objazd jest obowiązkowy. Odwiedź oznaczone stacje i otwórz pierwszy most.',icon:'▲',tiers:[4,5,6,8,9,10,12,13],seed:0x4ab732c1},
     {id:'port',name:'Port',description:'Zostań dyspozytorem portu. Wypuszczaj składy B i C ręcznie po zwolnieniu toru i ustawiaj rozjazdy.',icon:'◆',tiers:[7,10,11,12,14,15,16,19],seed:0x793123de}
 ].map(c=>Object.freeze({...c,tiers:Object.freeze(c.tiers)})));
+const polishRegionDetails=Object.freeze({
+  "city": {
+    "region": "Mazowsze",
+    "route": "Warszawa → Otwock → Celestynów",
+    "fact": "Stolica Polski leży nad Wisłą. Jej odbudowane Stare Miasto jest wpisane na listę UNESCO."
+  },
+  "mountain": {
+    "region": "Podhale i Tatry",
+    "route": "Chabówka → Nowy Targ → Poronin → Zakopane",
+    "fact": "Rysy (2499 m) są najwyższym punktem Polski. Kolej kończy swój bieg w Zakopanem; szczyty podziwiamy z doliny."
+  },
+  "port": {
+    "region": "Pomorze i Hel",
+    "route": "Gdynia → Reda → Władysławowo → Jastarnia → Hel",
+    "fact": "Kolej na Półwyspie Helskim biegnie wąskim pasem lądu pomiędzy Bałtykiem a Zatoką Pucką."
+  },
+  "mazury": {
+    "region": "Warmia i Mazury",
+    "route": "Olsztyn → Korsze → Giżycko → Ełk",
+    "fact": "Kolej prowadzi przez krainę jezior, lasów i śluz. Giżycko leży pomiędzy jeziorami Niegocin i Kisajno."
+  },
+  "podlasie": {
+    "region": "Podlasie",
+    "route": "Białystok → Bielsk Podlaski → Czeremcha → Hajnówka",
+    "fact": "Hajnówka to brama do Puszczy Białowieskiej, ostoi żubra."
+  },
+  "wielkopolska": {
+    "region": "Wielkopolska",
+    "route": "Poznań → Pobiedziska → Gniezno",
+    "fact": "Gniezno było jednym z najważniejszych ośrodków pierwszych Piastów. Wielkopolska zachwyca polami i tradycją kolejową."
+  },
+  "dolny-slask": {
+    "region": "Dolny Śląsk",
+    "route": "Wrocław → Jaworzyna Śląska → Wałbrzych → Jelenia Góra",
+    "fact": "Z Wrocławia można pojechać koleją w Sudety. Jaworzyna Śląska ma muzeum kolejnictwa."
+  },
+  "gorny-slask": {
+    "region": "Górny Śląsk",
+    "route": "Katowice → Chorzów Batory → Ruda Śląska → Gliwice",
+    "fact": "Górny Śląsk wyrósł wokół górnictwa, hutnictwa i gęstej sieci kolejowej. Ceglane osiedla przypominają przemysłową historię regionu."
+  },
+  "bieszczady": {
+    "region": "Bieszczady",
+    "route": "Sanok → Zagórz → Ustrzyki Dolne",
+    "fact": "Bieszczadzkie połoniny to rozległe górskie łąki. Sanok i Zagórz są kolejowymi bramami regionu."
+  },
+  "zachodnie-pomorze": {
+    "region": "Pomorze Zachodnie",
+    "route": "Szczecin → Goleniów → Wolin → Świnoujście",
+    "fact": "Wyspa Wolin łączy klifowe wybrzeże Bałtyku z lasami Wolińskiego Parku Narodowego. Pociągi docierają do Świnoujścia na Wolinie."
+  },
+  "malopolska": {
+    "region": "Małopolska",
+    "route": "Kraków → Kraków Płaszów → Wieliczka Rynek-Kopalnia",
+    "fact": "Wieliczka jest słynna z zabytkowej kopalni soli wpisanej na listę UNESCO. Do miasta prowadzi prawdziwa linia kolejowa."
+  }
+});
+const polishCampaigns=Object.freeze([...originalCampaigns, ...[
+  {
+    "id": "mazury",
+    "name": "Warmia i Mazury",
+    "description": "Wśród jezior prowadź pociągi przez rozjazdy i mosty.",
+    "icon": "≈",
+    "tiers": [
+      2,
+      3,
+      4,
+      5,
+      7,
+      9,
+      10,
+      12
+    ],
+    "seed": 1102951282,
+    "theme": "lake"
+  },
+  {
+    "id": "podlasie",
+    "name": "Podlasie",
+    "description": "Przeprowadź składy przez leśne odcinki i kontroluj rozjazdy.",
+    "icon": "♣",
+    "tiers": [
+      3,
+      4,
+      6,
+      7,
+      8,
+      11,
+      12,
+      14
+    ],
+    "seed": 1553078805,
+    "theme": "forest"
+  },
+  {
+    "id": "wielkopolska",
+    "name": "Wielkopolska",
+    "description": "Zarządzaj rozjazdami na otwartej trasie i zwiększaj liczbę pociągów.",
+    "icon": "▥",
+    "tiers": [
+      2,
+      4,
+      5,
+      7,
+      9,
+      11,
+      13,
+      16
+    ],
+    "seed": 3558604440,
+    "theme": "fields"
+  },
+  {
+    "id": "dolny-slask",
+    "name": "Dolny Śląsk",
+    "description": "Wśród sudeckich wzgórz opanuj obowiązkowe objazdy i mosty.",
+    "icon": "▲",
+    "tiers": [
+      4,
+      5,
+      7,
+      9,
+      10,
+      12,
+      14,
+      17
+    ],
+    "seed": 1787375076,
+    "theme": "mountain"
+  },
+  {
+    "id": "gorny-slask",
+    "name": "Górny Śląsk",
+    "description": "Prowadź kilka składów przez przemysłowe węzły kolejowe.",
+    "icon": "▦",
+    "tiers": [
+      6,
+      7,
+      9,
+      10,
+      12,
+      14,
+      16,
+      19
+    ],
+    "seed": 661503609,
+    "theme": "industry"
+  },
+  {
+    "id": "bieszczady",
+    "name": "Bieszczady",
+    "description": "Wygraj z długimi objazdami i mostami w karpackich dolinach.",
+    "icon": "▲",
+    "tiers": [
+      4,
+      5,
+      6,
+      8,
+      10,
+      12,
+      15,
+      18
+    ],
+    "seed": 2015613337,
+    "theme": "hills"
+  },
+  {
+    "id": "zachodnie-pomorze",
+    "name": "Pomorze Zachodnie",
+    "description": "Wypuszczaj składy ręcznie po zwolnieniu toru przy wybrzeżu.",
+    "icon": "◆",
+    "tiers": [
+      7,
+      8,
+      10,
+      11,
+      13,
+      15,
+      17,
+      19
+    ],
+    "seed": 2661835793,
+    "theme": "port"
+  },
+  {
+    "id": "malopolska",
+    "name": "Małopolska",
+    "description": "Rozwiązuj złożone układy torów i rozjazdów w rejonie Krakowa.",
+    "icon": "▦",
+    "tiers": [
+      4,
+      6,
+      8,
+      10,
+      12,
+      15,
+      17,
+      19
+    ],
+    "seed": 3034786567,
+    "theme": "city"
+  }
+].map(c=>Object.freeze({...c,tiers:Object.freeze(c.tiers)}))]);
 function campaignsForCountry(id){
     const c=countryById(id);
-    return id==='pl'?polishCampaigns:Object.freeze(polishCampaigns.map((campaign,i)=>Object.freeze({...campaign,seed:c.seeds[i]})));
+    return id==='pl'?polishCampaigns:Object.freeze(originalCampaigns.map((campaign,i)=>Object.freeze({...campaign,seed:c.seeds[i]})));
 }
 let campaignList=campaignsForCountry(gameCountry);
 const campaignById=id=>campaignList.find(c=>c.id===id);
@@ -37,7 +240,7 @@ function selectCampaignCountry(id){
     return true;
 }
 function createCampaignProgress(saved){
-    const data={version:1,routes:{},last:null,skin:'classic'};
+    const data={version:1,routes:{},last:null,skin:'classic',upgrades:[],equipment:{}};
     if(!saved||saved.version!==1)return data;
     for(const c of campaignList){
         const src=saved.routes?.[c.id];
@@ -54,6 +257,8 @@ function createCampaignProgress(saved){
     else if(campaignById(last?.id)&&campaignAvailable(data,last.id))data.last={id:last.id,stage:Number.isInteger(last.stage)?Math.max(0,Math.min(campaignUnlocked(data,last.id),last.stage)):0};
     else if(campaignById(last?.id))data.last=campaignResume(data);
     if(campaignSkins.some(k=>k.id===saved.skin&&k.unlocked(data)))data.skin=saved.skin;
+    data.upgrades=normalizeWorkshopPurchases(saved.upgrades,data);
+    data.equipment=normalizeWorkshopEquipment(saved.equipment,data);
     return data;
 }
 function campaignRoutes(data,id){return data.routes[id]||[]}
@@ -102,4 +307,74 @@ function awardCampaign(data,id,stage,stars,points){
 function loadCampaignProgress(){
     try{return createCampaignProgress(JSON.parse(localStorage.getItem(campaignStorageKey())))}catch{return createCampaignProgress(null)}
 }
-function saveCampaignProgress(data){try{localStorage.setItem(campaignStorageKey(),JSON.stringify(data))}catch{}}
+function saveCampaignProgress(data){
+    try{localStorage.setItem(campaignStorageKey(),JSON.stringify(data));return true}catch{return false}
+}
+
+// Gold is earned from existing canonical campaign achievements, not from
+// replayable score events. Purchases live in the same versioned country save.
+const workshopUpgrades=Object.freeze([
+    {id:'precision',name:'Precyzyjny rozjazd',description:'Premia za pierwszy poprawny przejazd każdego składu przez rozjazd: +10 / 20 / 30%.',costs:[20,35,55]},
+    {id:'switchman',name:'Automatyczny nastawniczy',description:'Ustaw najbliższy dostępny błędny rozjazd dla wybranego składu. 1 / 2 / 3 użycia na trasę.',costs:[35,55,80]},
+    {id:'brake',name:'Hamulec awaryjny',description:'Zatrzymaj wybrany skład na 3 sekundy jazdy. Pozostałe jadą dalej. 1 / 2 / 3 użycia na trasę.',costs:[30,45,65]},
+    {id:'warning',name:'Sygnał ostrzegawczy',description:'Podświetl błędy w najbliższych 2 / 4 / 6 polach trasy na 4 sekundy gry. Jedno użycie na trasę.',costs:[20,35,50]},
+    {id:'departure',name:'Lepszy rozruch',description:'Dodatkowe 3 / 6 / 10 sekund na ustawienie torów przed odjazdem.',costs:[15,30,45]},
+    {id:'undo',name:'Cofnięcie obrotu',description:'Cofnij ostatni ręczny obrót toru, jeśli żaden skład jeszcze na niego nie wjechał. 1 / 2 / 3 użycia; cofnięcie liczy się jako ruch.',costs:[20,35,55]},
+    {id:'shield',name:'Tarcza bezpieczeństwa',description:'Zatrzymaj automatycznie skład przed naprawialnym niepołączonym torem. Ruszy po poprawce. 1 / 2 / 3 użycia. Nie chroni przed kolizją ani zamkniętym mostem.',costs:[35,55,80]},
+    {id:'freight',name:'Premia towarowa',description:'W Porcie lub na Pomorzu Zachodnim dostarcz ładunki lokomotywą towarową. +10 / 20 / 30% punktów za pola każdego dostarczonego składu.',costs:[25,40,65]},
+    {id:'perfect',name:'Mistrz przejazdu',description:'Za ukończoną trasę z trzema gwiazdkami bez użycia zdolności aktywnych lub tarczy: +10 / 20 / 30% podstawowych punktów trasy.',costs:[25,45,65]}
+].map(Object.freeze));
+// Use explicit historically freight-capable models, including the separately
+// developed catalogue expansion. A skin's traction alone does not imply cargo.
+const workshopFreightModels=new Set(['ty2','et22','dragon','ty51','et21','st44','gb-9f','gb-class66','gb-8f','gb-class92','gb-class99','us-bigboy','us-sd40','us-es44','us-up428','us-it1565','us-et44']);
+const workshopSupports=(skin,id)=>id!=='freight'||workshopFreightModels.has(skin);
+function workshopEarned(data){
+    const total=campaignTotals(data);
+    return 20*total.completed+5*total.stars;
+}
+function normalizeWorkshopPurchases(raw,data){
+    const valid=[],ranks=new Map();let remaining=workshopEarned(data);
+    if(!Array.isArray(raw))return valid;
+    for(const entry of raw){
+        const skin=campaignSkins.find(s=>s.id===entry?.skin);
+        const upgrade=workshopUpgrades.find(u=>u.id===entry?.id);
+        const key=skin?.id+':'+upgrade?.id,rank=(ranks.get(key)||0)+1;
+        if(!skin?.unlocked(data)||!upgrade||!workshopSupports(skin.id,upgrade.id)||rank>3||entry.rank!==rank||entry.cost!==upgrade.costs[rank-1]||remaining<entry.cost)continue;
+        ranks.set(key,rank);remaining-=entry.cost;
+        valid.push({skin:skin.id,id:upgrade.id,rank,cost:entry.cost});
+    }
+    return valid;
+}
+function workshopBalance(data){
+    return workshopEarned(data)-normalizeWorkshopPurchases(data.upgrades,data).reduce((sum,p)=>sum+p.cost,0);
+}
+function workshopRanks(data,skin){
+    const ranks={};
+    for(const p of normalizeWorkshopPurchases(data.upgrades,data))if(p.skin===skin)ranks[p.id]=p.rank;
+    return ranks;
+}
+function workshopOwned(data,skin){return Object.keys(workshopRanks(data,skin))}
+function normalizeWorkshopEquipment(raw,data){
+    const equipped={};
+    for(const model of campaignSkins.filter(s=>s.unlocked(data))){
+        const allowed=workshopOwned(data,model.id),entries=raw?.[model.id];
+        if(Array.isArray(entries))equipped[model.id]=[...new Set(entries.filter(id=>allowed.includes(id)))].slice(0,3);
+    }
+    return equipped;
+}
+function workshopEquipment(data,skin){return normalizeWorkshopEquipment(data.equipment,data)[skin]||[]}
+function workshopEquip(data,skin,id){
+    if(!workshopOwned(data,skin).includes(id))return null;
+    const equipment=normalizeWorkshopEquipment(data.equipment,data),list=equipment[skin]||[];
+    if(!list.includes(id)&&list.length===3)return null;
+    equipment[skin]=list.includes(id)?list.filter(x=>x!==id):[...list,id];
+    return {...data,equipment};
+}
+function workshopPurchase(data,skin,id){
+    const model=campaignSkins.find(s=>s.id===skin),upgrade=workshopUpgrades.find(u=>u.id===id);
+    const rank=(workshopRanks(data,skin)[id]||0)+1,cost=upgrade?.costs[rank-1];
+    if(!model?.unlocked(data)||!upgrade||!workshopSupports(skin,id)||rank>3||workshopBalance(data)<cost)return null;
+    const next={...data,upgrades:[...normalizeWorkshopPurchases(data.upgrades,data),{skin,id,rank,cost}]};
+    if(rank===1&&workshopEquipment(data,skin).length<3)return workshopEquip(next,skin,id);
+    return next;
+}

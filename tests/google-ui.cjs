@@ -11,6 +11,7 @@ const guest={token:tokenGuest,alias:'Rail-AAAAAAAAAAAA'},google={token:tokenGoog
 const api='https://switchyard.srv1201847.hstgr.cloud/api';
 const assetTypes={html:'text/html',css:'text/css',js:'application/javascript'};
 const keys={profile:'switchyard:online:profile:1',pending:'switchyard:online:pending:1'};
+async function declareAdult(page){await page.getByLabel('Day',{exact:true}).fill('10');await page.getByLabel('Month',{exact:true}).fill('4');await page.getByLabel('Year',{exact:true}).fill('1980');await page.getByRole('button',{name:'Continue',exact:true}).click();}
 const daily={date:'2026-12-01',season:'2026-12',config:{kind:'daily',id:'d:2026-12-01',level:0,seed:1,difficulty:'normal'},rows:[],standings:[]};
 
 test('Google sign-in is explicit, retains guest scores, supports safe conflict, logout, disabled and invalid URL', {timeout:90000},async()=>{
@@ -52,7 +53,7 @@ test('Google sign-in is explicit, retains guest scores, supports safe conflict, 
                 }
             },{keys,guest});
             const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
-            assert.equal(requests.length,0);await page.locator('#homeOnline').click();
+            assert.equal(requests.length,0);await page.locator('#homeOnline').click();await page.getByRole('heading',{name:'Date of birth'}).waitFor();assert.equal(requests.length,0);await declareAdult(page);
             const btn=page.getByRole('button',{name:seedGuest?'Link Google account':'Sign in with Google',exact:true});await btn.waitFor();
             const storage=key=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
             const stats=()=>({starts,polls,opens,requests,errors,logout});
@@ -146,7 +147,7 @@ test('Android message-port entry point opens one trusted URL and automatically c
             window.postMessage('switchyard-native-google',location.origin,[channel.port2]);
         });
         await page.waitForFunction(()=>window.testMessages.includes('ready'));
-        await page.locator('#home:not([hidden])').waitFor();await page.locator('#homeOnline').click();
+        await page.locator('#home:not([hidden])').waitFor();await page.locator('#homeOnline').click();await page.getByRole('heading',{name:'Date of birth'}).waitFor();assert.equal(calls.length,0);await declareAdult(page);
         const btn=page.getByRole('button',{name:'Continue with Google'});await btn.click();
         await page.waitForFunction(()=>window.testMessages.some(s=>s.startsWith('launch:')));
         assert.deepEqual(await page.evaluate(()=>window.testMessages),['ready','launch:'+api+'/v1/auth/google/browser?launch='+launch]);
@@ -160,5 +161,66 @@ test('Android message-port entry point opens one trusted URL and automatically c
         await page.evaluate(proof=>window.testNative.postMessage('proof:'+proof),proof);
         await page.waitForTimeout(100);
         assert.equal(calls.filter(([path])=>path.endsWith('/finish')).length,1);
+        const beforeReload=calls.length;await page.reload();await page.locator('#home:not([hidden])').waitFor();await page.locator('#homeOnline').click();await page.getByRole('heading',{name:'Date of birth'}).waitFor();
+        assert.equal(calls.length,beforeReload);await declareAdult(page);await page.getByRole('button',{name:'Sign out of Google'}).waitFor();
+    }finally{await browser.close();}
+});
+
+test('Unknown and underage users make zero API or third-party requests, even with old profile, replay and inbound native proof', {timeout:30000},async()=>{
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+    const nativeOrigin='https://appassets.androidplatform.net',nativeKey='switchyard:online:google-native:1',restrictionKey='switchyard:online:restriction:1';
+    try{
+        const context=await browser.newContext({locale:'en',viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+        let external=[];
+        await context.route('**/*',async route=>{
+            const url=new URL(route.request().url());
+            if(url.origin!==nativeOrigin){external.push(url.href);return route.abort();}
+            const name=url.pathname.split('/').pop()||'index.html';
+            if(!/^[a-z0-9-]+\.(js|css|html)$/.test(name))return route.abort();
+            return route.fulfill({status:200,contentType:assetTypes[name.split('.').pop()],body:await readFile(join(root,name))});
+        });
+        await context.addInitScript(({keys,guest,nativeKey,pollSecret})=>{
+            if(!localStorage.getItem('test-seeded')){
+                localStorage.setItem(keys.profile,JSON.stringify(guest));
+                localStorage.setItem(keys.pending,JSON.stringify([{token:guest.token,id:'d:2026-12-01',proof:{ticks:1,actions:[]}}]));
+                localStorage.setItem(nativeKey,JSON.stringify({pollSecret,expires:Date.now()+500000,originalToken:guest.token,separate:false}));
+                localStorage.setItem('test-seeded','true');
+            }
+        },{keys,guest,nativeKey,pollSecret});
+        const page=await context.newPage();await page.goto(nativeOrigin+'/assets/index.html');
+        const nativeBridge=async()=>{
+            await page.evaluate(()=>{
+                const channel=new MessageChannel();window.testNative=channel.port1;window.testMessages=[];
+                channel.port1.onmessage=e=>window.testMessages.push(e.data);
+                window.postMessage('switchyard-native-google',location.origin,[channel.port2]);
+            });
+            await page.waitForFunction(()=>window.testMessages.includes('ready'));
+        };
+        await nativeBridge();
+        await page.evaluate(()=>window.testNative.postMessage('proof:'+'r'.repeat(43)));
+        await page.locator('#home:not([hidden])').waitFor();
+        assert.equal(await page.locator('#switchyard-online-dialog[open]').count(),0);
+        await page.locator('#homeOnline').click();await page.getByRole('heading',{name:'Date of birth'}).waitFor();
+        for(const label of ['Day','Month','Year'])assert.equal(await page.getByLabel(label,{exact:true}).inputValue(),'');
+        assert.doesNotMatch(await page.locator('#switchyard-online-dialog').innerText(),/18|adult|minimum age/i);
+        assert.equal(await page.getByRole('button',{name:'Continue with Google'}).count(),0);
+        assert.equal(external.length,0);
+        await page.getByLabel('Day',{exact:true}).fill('31');await page.getByLabel('Month',{exact:true}).fill('2');await page.getByLabel('Year',{exact:true}).fill('2016');await page.getByRole('button',{name:'Continue',exact:true}).click();
+        await page.getByText('Check the date you entered.').waitFor();assert.equal(external.length,0);
+        await page.getByLabel('Day',{exact:true}).fill('10');await page.getByLabel('Month',{exact:true}).fill('4');await page.getByLabel('Year',{exact:true}).fill(String(new Date().getFullYear()-10));await page.getByRole('button',{name:'Continue',exact:true}).click();
+        await page.getByRole('heading',{name:'Play locally'}).waitFor();assert.equal(await page.getByRole('button',{name:'Continue with Google'}).count(),0);assert.equal(external.length,0);
+        await page.getByRole('button',{name:'Privacy and deleting data'}).click();await page.getByText(/Ask a parent or guardian/).waitFor();
+        assert.equal(await page.locator('#switchyard-online-dialog a').count(),0);
+        const state=await page.evaluate(({keys,nativeKey,restrictionKey})=>({profile:JSON.parse(localStorage.getItem(keys.profile)),pending:JSON.parse(localStorage.getItem(keys.pending)),native:localStorage.getItem(nativeKey),restricted:JSON.parse(localStorage.getItem(restrictionKey)),keys:Object.keys(localStorage)}),{keys,nativeKey,restrictionKey});
+        assert.deepEqual(state.profile,guest);assert.equal(state.pending.length,1);assert.equal(state.native,null);assert.equal(state.restricted,true);assert.ok(!state.keys.some(k=>/birth|dob/i.test(k)));
+        await page.getByRole('button',{name:'Return to game'}).click();await page.goto(nativeOrigin+'/assets/index.html?duel=0123456789abcdef');await nativeBridge();
+        await page.evaluate(()=>window.testNative.postMessage('proof:'+'r'.repeat(43)));
+        await page.locator('#home:not([hidden])').waitFor();await page.getByRole('heading',{name:'Play locally'}).waitFor();
+        assert.equal(await page.getByRole('heading',{name:'Date of birth'}).count(),0);assert.equal(await page.getByRole('button',{name:'Enable rankings and duels'}).count(),0);
+        await page.getByRole('button',{name:'Return to game'}).click();
+        await page.locator('#privacyLink').click();await page.getByRole('heading',{name:'Privacy and deleting data'}).waitFor();
+        await page.getByRole('button',{name:'Return to game'}).click();
+        assert.deepEqual(external,[]);
+        assert.deepEqual(await page.evaluate(()=>window.testMessages),['ready']);
     }finally{await browser.close();}
 });
