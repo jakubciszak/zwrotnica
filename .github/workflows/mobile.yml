@@ -1,0 +1,43 @@
+name: Zwrotnica mobile
+on:
+  pull_request:
+  push:
+    branches: [main, 'feat/**']
+permissions:
+  contents: read
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/routes.cjs
+      - run: npm install --no-save playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tests/mobile.cjs
+  android-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Build and verify with disposable CI signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          keydir="$(mktemp -d)"
+          trap 'rm -rf "$keydir"' EXIT
+          openssl rand -hex 24 > "$keydir/pass"
+          keytool -genkeypair -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 365 \
+            -keystore "$keydir/key.p12" -storepass:file "$keydir/pass" -alias zwrotnica -dname 'CN=Switchyard CI'
+          ZWROTNICA_KEYSTORE="$keydir/key.p12" ZWROTNICA_KEYSTORE_PASS_FILE="$keydir/pass" bash android/build.sh
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions android/build/Switchyard-0.1.0.apk > permissions.txt
+          if grep -F 'uses-permission:' permissions.txt; then exit 1; fi
+          unzip -t android/build/Switchyard-0.1.0.apk
+      # CI validates a disposable build only, not a distributable release.

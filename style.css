@@ -298,3 +298,10 @@ canvas{width:auto}
     #controls #go{width:clamp(120px,45vw,230px)}
     .tip{height:2.5em;min-height:0;overflow:auto;align-items:safe center}
 }
+
+/* Keep the language control readable alongside the pixel icons. */
+#language{font-size:clamp(12px,calc(19 * var(--unit)),19px);font-weight:900}
+@media (orientation:landscape) and (max-height:540px){
+    nav{gap:6px;right:9px;top:9px}
+    nav .small{--size:34px}
+}

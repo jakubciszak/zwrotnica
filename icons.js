@@ -82,6 +82,6 @@ function icon(c,name=c.dataset.icon){
 }
 function drawIcons(){
     document.querySelectorAll('canvas[data-icon]').forEach(c=>icon(c));
-    lettering($('#logo'),'ZWROTNICA',cream,true);
+    lettering($('#logo'),tr('ZWROTNICA'),cream,true);
     lettering($('#total'),'/20','#a6b8d2');
 }

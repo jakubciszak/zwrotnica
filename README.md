@@ -65,3 +65,17 @@ Otwórz plik `index.html` w przeglądarce. Gra korzysta z Canvas 2D i Web Audio.
 ## Testy
 
 Polecenie `node --test tests/routes.cjs` sprawdza poprawność połączeń, stacje, rozjazdy, limity ruchów oraz zależność rozkładu jazdy od trudności. Testy korzystają z wbudowanych modułów Node.js.
+
+## Android / Switchyard
+The Android edition packages the same game and all assets; it runs offline, with
+no network permission or accounts. Scores and difficulty stay on the device.
+Polish and English are supported, using the phone's language by default.
+Change the language via PL/EN in the game menu; doing so ends the current attempt,
+but keeps completed levels and scores. The Polish launcher title is Zwrotnica,
+the English title is Switchyard.
+
+Build with Android SDK platform 36, Build Tools 36.0.0, JDK 21, zip, and a
+private signing key (alias `zwrotnica`). Export `ANDROID_HOME`,
+`ZWROTNICA_KEYSTORE` and `ZWROTNICA_KEYSTORE_PASS_FILE` pointing to the private
+password file, then run `bash android/build.sh`. The output is
+`android/build/Switchyard-0.1.0.apk`. Never commit the signing key/password.
