@@ -23,3 +23,51 @@ node --test tests/online.cjs
 ```
 
 API Base URL is fixed by `online.js`. Keep online v1 board and scoring rules stable for ongoing daily challenges/duels, and version any subsequent incompatible generator or physics changes.
+
+## Optional Google sign-in
+
+Anonymous play and online aliases remain supported without Google. Set all three
+environment variables to enable optional sign-in: `GOOGLE_CLIENT_ID` (Google OAuth
+**Web application** client), `GOOGLE_CLIENT_SECRET` (container secret, never
+included in web/Android assets or committed), and `GOOGLE_PUBLIC_BASE_URL` (exact
+public HTTPS origin, e.g. `https://switchyard.srv1201847.hstgr.cloud`).
+Register the exact HTTPS redirect URI
+`https://switchyard.srv1201847.hstgr.cloud/api/v1/auth/google/callback`.
+A missing or invalid configuration keeps Google sign-in disabled; anonymous API
+routes still work. Use a system browser rather than an embedded WebView.
+Do not enable request/access logging of OAuth browser, confirm, or callback
+paths at the reverse proxy; Google necessarily returns authorization code and
+state parameters in the callback URL. Do not log request/response bodies or
+Authorization headers. All responses are no-store.
+
+- `GET /api/v1/auth/google/enabled` → `{enabled}`
+- `POST /api/v1/auth/google/start` JSON `{}`, optional valid existing bearer →
+  `{browserUrl,pollSecret,verificationCode,expiresIn:600}`. Display the code
+  in the game and open the URL in the external browser; never put the code or
+  polling secret into the URL. The browser asks the player to enter their own
+  game code, then launches authorization with PKCE, nonce, state and secure
+  browser cookie binding.
+- `POST /api/v1/auth/google/finish` JSON `{pollSecret}` → 202
+  `{status:"pending"}` while waiting; 200
+  `{status:"complete",token,alias,googleLinked:true,retainedGuest}` exactly once
+  after the browser verifies the identity; 409 `google_account_conflict` if
+  linking would overwrite another player's existing Google association.
+  Poll every 3–5 seconds, never share the secret, and stop after ten minutes.
+  A conflict changes neither player; a new attempt without an existing bearer
+  can sign in to a previously linked account without merging anonymous progress.
+- `GET /api/v1/me` also returns `googleLinked` (identity association) and
+  `googleSession` (the presented bearer is a Google-issued game session).
+- `POST /api/v1/auth/google/logout` with Google session bearer and JSON `{}`
+  revokes only that bearer, returns `{loggedOut:true}`. Original guest bearer
+  and other sessions remain valid. Account deletion via `DELETE /api/v1/me`
+  removes identity, sessions, results and duels as before.
+
+Only the Google OpenID `sub` claim identifies the account; profile and email
+scopes are not requested, Google access/ID tokens are not stored. The app
+can link an existing guest alias and retain its scores, or sign into a previously
+linked alias from a new device. Google-linked players are excluded from stale
+anonymous-profile pruning; existing result retention still applies.
+Offline campaign progress is unchanged and remains local.
+The service uses a single SQLite database instance and additive tables.
+The implementation follows [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
+with signature and claim validation using Google's public JWKs.
