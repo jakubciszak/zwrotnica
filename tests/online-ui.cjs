@@ -33,6 +33,23 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
         async function panel(page){await page.locator('#levels').click();await page.locator('#online').click();await page.locator('#switchyard-online-dialog[open]').waitFor();}
         await panel(a.page);assert.equal(network.length,0);await a.page.getByRole('button',{name:'Enable rankings and duels'}).click();await a.page.getByRole('button',{name:'Play daily challenge'}).waitFor();
         await panel(b.page);await b.page.getByRole('button',{name:'Włącz ranking i pojedynki'}).click();await b.page.getByRole('button',{name:'Zagraj wyzwanie dnia'}).waitFor();
+        // Guard actual panel geometry against the game's global section flex
+        // rule. A clipped overflow is still a failure, even with no scrollbar.
+        async function onlineLayout(page, width, height){
+            await page.setViewportSize({width,height});
+            const geometry=await page.locator('#switchyard-online-dialog').evaluate(dialog=>{
+                const outer=dialog.getBoundingClientRect(), left=outer.left+dialog.clientLeft, right=left+dialog.clientWidth;
+                const sections=[...dialog.querySelectorAll('section')];
+                const controls=[...dialog.querySelectorAll('section h3, section p, section input, section select, section button, section table, section td, section th')];
+                const out=controls.filter(node=>{const r=node.getBoundingClientRect();return r.width>0&&(r.left<left-1||r.right>right+1||node.scrollWidth>node.clientWidth+1&&node.tagName!=='INPUT'&&node.tagName!=='SELECT');}).map(n=>n.tagName+':'+n.textContent.slice(0,40));
+                return {width:outer.width,left:outer.left,right:outer.right,viewport:innerWidth,scrollWidth:dialog.scrollWidth,clientWidth:dialog.clientWidth,sections:sections.length,stacked:sections.every(s=>getComputedStyle(s).display==='block'&&s.getBoundingClientRect().width>=dialog.clientWidth*.8),out};
+            });
+            assert.ok(geometry.width>0&&geometry.left>=-1&&geometry.right<=geometry.viewport+1,JSON.stringify(geometry));
+            assert.equal(geometry.sections,3,JSON.stringify(geometry));assert.ok(geometry.stacked,JSON.stringify(geometry));
+            assert.ok(geometry.scrollWidth<=geometry.clientWidth+1,JSON.stringify(geometry));assert.deepEqual(geometry.out,[],JSON.stringify(geometry));
+        }
+        await onlineLayout(a.page,393,873);await onlineLayout(a.page,873,393);await onlineLayout(a.page,393,873);
+        await onlineLayout(b.page,393,873);await onlineLayout(b.page,873,393);await onlineLayout(b.page,393,873);
         // Solve via the actual game rotate and drive controls, without assigning tile state.
         async function complete(page,long=false){
             await page.evaluate(long=>{
@@ -54,10 +71,10 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
         await a.page.waitForFunction(()=>document.querySelector('#modal[open]')!==null);await a.page.evaluate(()=>{dismiss();SwitchyardOnline.open();});
         await a.page.getByRole('button',{name:'New duel'}).waitFor();
         assert.match(await a.page.locator('#switchyard-online-dialog').innerText(),/Your best score:/);
-        await a.page.getByLabel('Duel level').selectOption('6');await a.page.getByRole('button',{name:'New duel'}).click();await a.page.getByLabel('Duel code').waitFor();const code=await a.page.getByLabel('Duel code').inputValue();assert.match(code,/^[a-f0-9]{16}$/);
+        await a.page.getByLabel('Duel level').selectOption('6');await a.page.getByRole('button',{name:'New duel'}).click();await a.page.getByLabel('Duel code').waitFor();const code=await a.page.getByLabel('Duel code').inputValue();assert.match(code,/^[a-f0-9]{16}$/);await onlineLayout(a.page,393,873);await onlineLayout(a.page,873,393);await onlineLayout(a.page,393,873);
         await b.page.getByLabel('Kod zaproszenia').fill(code);await b.page.getByRole('button',{name:'Dołącz',exact:true}).click();await b.page.getByRole('button',{name:'Graj / popraw wynik'}).click();await complete(b.page,true);
         await a.page.getByRole('button',{name:'Play / improve score'}).click();await complete(a.page,false);
-        await a.page.waitForFunction(()=>document.querySelector('#modal[open]')!==null);await a.page.evaluate(()=>{dismiss();SwitchyardOnline.open();});await a.page.getByText('Winner:',{exact:false}).waitFor();
+        await a.page.waitForFunction(()=>document.querySelector('#modal[open]')!==null);await a.page.evaluate(()=>{dismiss();SwitchyardOnline.open();});await a.page.getByText('Winner:',{exact:false}).waitFor();await onlineLayout(a.page,393,873);await onlineLayout(a.page,873,393);
         assert.equal(errors.length,0,errors.join('\n'));
         // Actual server network calls only occur after explicit opt-in.
         assert.equal(network.filter(x=>x[0]==='POST'&&x[1]==='/api/v1/results').length,3);

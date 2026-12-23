@@ -1,3 +1,19 @@
 .sw-online-dialog{width:min(94vw,560px);max-width:94vw;max-height:88dvh;overflow:auto;background:#fff3d3;color:#292033;border:5px solid #292033;border-radius:10px;padding:24px 16px 18px;font:600 16px/1.35 system-ui,sans-serif;box-shadow:0 6px 12px #29203377;box-sizing:border-box;overscroll-behavior:contain}
 .sw-online-dialog::backdrop{background:#292033aa}.sw-online-dialog h2{margin:0 38px 8px 0;font-size:26px}.sw-online-dialog h3{margin:0 0 8px;font-size:20px}.sw-online-dialog h4{margin:12px 0 5px}.sw-online-dialog section{padding:14px 0;border-top:2px solid #d5bd98}.sw-online-note{font-size:14px;font-weight:500;line-height:1.45;margin:6px 0 12px}.sw-online-error{color:#8e2222}.sw-online-status{color:#115a39}.sw-online-button,.sw-online-dialog input,.sw-online-dialog select{font:inherit;border:2px solid #292033;border-radius:6px;min-height:44px;padding:8px 12px;box-sizing:border-box;color:#292033;background:#fff6e2;max-width:100%}.sw-online-button{cursor:pointer;margin:4px 5px 4px 0;box-shadow:0 2px #292033;touch-action:manipulation}.sw-online-primary{background:#ffcf56}.sw-online-button:active{transform:translateY(2px);box-shadow:none}.sw-online-close{position:absolute;right:9px;top:7px;line-height:1;font-size:24px;min-width:44px}.sw-online-actions{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;align-items:center}.sw-online-actions input{min-width:0;flex:1 1 155px}.sw-online-actions select{flex:1 1 110px}.sw-online-duel{padding:9px 10px;margin:9px 0;background:#f3e0bc;border:2px solid #d5bd98;border-radius:7px;font-size:14px;overflow-wrap:anywhere}.sw-online-duel div:not(.sw-online-actions){margin:4px 0}.sw-online-winner{color:#115a39}.sw-online-dialog table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;table-layout:auto}.sw-online-dialog td,.sw-online-dialog th{text-align:left;padding:6px 3px;border-bottom:1px solid #d5bd98;overflow-wrap:anywhere}.sw-online-own{background:#ffdf75}.sw-online-dialog td:nth-child(2){font-size:11px}@media (orientation:landscape) and (max-height:500px){.sw-online-dialog{max-height:92dvh;padding-top:16px}}@media(max-width:375px){.sw-online-dialog{padding-left:10px;padding-right:10px}.sw-online-dialog table{font-size:12px}.sw-online-dialog td:nth-child(2){font-size:10px}}
 .sw-online-dialog{text-align:left}.sw-online-dialog h2{text-shadow:none}.sw-online-dialog .sw-online-note{color:#4b3b37}.sw-online-dialog .sw-online-error{color:#8e2222}.sw-online-dialog .sw-online-status{color:#115a39}
+/* The game uses a global flex layout for section (its HUD controls). Online
+   content is a vertically stacked, independently scrolling document. */
+.sw-online-dialog{color-scheme:light;overflow-x:hidden}
+.sw-online-dialog,.sw-online-dialog *{box-sizing:border-box}
+.sw-online-dialog>div,.sw-online-dialog section{display:block;width:100%;max-width:100%;min-width:0;margin-inline:0;text-align:left}
+.sw-online-dialog h2,.sw-online-dialog h3,.sw-online-dialog h4,.sw-online-dialog p{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+.sw-online-dialog .sw-online-actions{display:flex;flex-flow:row wrap;align-items:center;width:100%;max-width:100%;min-width:0}
+.sw-online-dialog .sw-online-actions>*,.sw-online-dialog .sw-online-button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.sw-online-dialog .sw-online-close{min-width:44px}
+.sw-online-dialog input,.sw-online-dialog select{width:auto;min-width:0;max-width:100%;user-select:text;-webkit-user-select:text}
+.sw-online-dialog table{width:100%;max-width:100%;table-layout:fixed}
+.sw-online-dialog table th:nth-child(1){width:17%}
+.sw-online-dialog table th:nth-child(2){width:39%}
+.sw-online-dialog table th:nth-child(3),.sw-online-dialog table th:nth-child(4){width:22%}
+.sw-online-dialog th,.sw-online-dialog td{overflow-wrap:anywhere;white-space:normal;min-width:0}
+.sw-online-dialog .sw-online-duel{width:100%;max-width:100%;min-width:0}
