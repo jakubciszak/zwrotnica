@@ -25,7 +25,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Install verified Android SDK archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/zwrotnica-sdk"
+          mkdir -p "$sdk/platforms" "$sdk/build-tools"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 -o platform.zip https://dl.google.com/android/repository/platform-36_r02.zip
+          echo '2c1a80dd4d9f7d0e6dd336ec603d9b5c55a6f576  platform.zip' | sha1sum -c
+          unzip -q platform.zip -d "$sdk/platforms"
+          curl -fsSL --retry 2 -o build-tools.zip https://dl.google.com/android/repository/build-tools_r36_linux.zip
+          echo 'b0b6376977657e8ad9b969bacf4093601da2c6fb  build-tools.zip' | sha1sum -c
+          unzip -q build-tools.zip -d "$sdk/build-tools"
+          mv "$sdk/build-tools/android-16" "$sdk/build-tools/36.0.0"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
       - name: Build and verify with disposable CI signing key
         shell: bash
         run: |
