@@ -434,3 +434,13 @@ canvas{width:auto}
 .driver-uniform.locked canvas{filter:grayscale(1) brightness(.6)}.driver-uniform.locked{opacity:.68}
 .home-identity .driver-home{width:100%;min-width:0;justify-content:center;padding-inline:5px}
 .home-identity .driver-home canvas{max-width:36px;width:36px;height:36px}
+
+#homeProfile{position:relative}
+#homeProfile.has-unread{border-color:#ffd36d;animation:collection-pulse 1.8s ease-in-out infinite}
+#collectionUnread{position:absolute;right:5px;top:5px;border-radius:20px;background:#ffca53;color:#192034;min-width:21px;height:21px;display:grid;place-content:center;font-size:12px;font-weight:900;padding:0 4px;box-shadow:0 0 7px #ffd36d88}
+#collectionUnread[hidden]{display:none}
+@keyframes collection-pulse{0%,100%{box-shadow:0 3px #161f31,0 0 0 0 #f6c95b55}50%{box-shadow:0 3px #161f31,0 0 0 4px #f6c95b77}}
+.collection-card.unseen{border-color:#ffd36d;box-shadow:inset 0 0 0 1px #ffd36d}
+.collection-new,.extra-new{background:#ffca53;color:#192034;font-size:11px;font-weight:900;border-radius:5px;padding:4px 6px}
+.collection-new{position:absolute;left:4px;top:4px}
+@media(prefers-reduced-motion:reduce){#homeProfile.has-unread{animation:none}}

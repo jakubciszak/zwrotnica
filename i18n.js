@@ -1,5 +1,7 @@
 'use strict';
 const english = Object.freeze({
+    "Nowe": "New",
+    "Nowe nagrody: ": "New rewards: ",
     "Twój maszynista": "Your driver",
     "Nowy strój maszynisty!": "New driver outfit!",
     "Otwórz garderobę": "Open wardrobe",

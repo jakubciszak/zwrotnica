@@ -86,6 +86,7 @@ function showHome(){
     $('#homeRoutes').textContent=total.completed+'/'+total.total;
     $('#homeStars').textContent='★ '+total.stars+'/'+(total.total*3);
     $('#homeCollection').textContent=collectionCount(campaignProgress)+'/'+locomotiveCollection.length;
+    updateCollectionNotice();
     const country=countryById(gameCountry);
     $('#homeCountry').textContent=country.flag+' '+tr(country.name)+' ▾';
     $('#homeCountry').disabled=onlineActive();
@@ -1287,9 +1288,52 @@ function modelSpecs(model){
         '</div><p class="collection-source">'+tr('Siła pociągowa nie jest jednoznaczna z maksymalną masą składu.')+'</p>'+
         (sources.length?'<p class="collection-source">'+tr('Źródła techniczne: ')+(location.hostname==='appassets.androidplatform.net'?sources.map(url=>new URL(url).hostname).join(' · '):sources.map((url,i)=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+(i+1)+' · '+new URL(url).hostname+'</a>').join(' · '))+'</p>':'');
 }
+const collectionSeenKey='zwrotnica:collection-seen:v1';
+let collectionSeen={};
+try{const saved=JSON.parse(localStorage.getItem(collectionSeenKey));if(saved&&typeof saved==='object'&&!Array.isArray(saved))collectionSeen=saved}catch{}
+function badgeList(){
+    const total=campaignTotals(campaignProgress);
+    return [
+        ['first','Pierwszy odjazd','Ukończ pierwszą trasę w kampanii',total.completed>=1],
+        ['perfect','Mistrz manewrów','Zdobądź 3 gwiazdki na jednej trasie',total.perfect>=1],
+        ['stars','Dyspozytor','Zdobądź 12 gwiazdek w kampaniach',total.stars>=12],
+        ['campaign','Ostatnia stacja','Ukończ wszystkie trasy dowolnej kampanii',total.campaigns>=1],
+        ['all','Kolejowy globtroter','Ukończ wszystkie trzy kampanie',total.campaigns===3]
+    ];
+}
+function earnedCollectionKeys(){
+    return [
+        ...locomotiveCollection.filter(m=>locomotiveProgress(m,campaignProgress).unlocked).map(m=>'model:'+m.id),
+        ...campaignSkins.filter(s=>s.id!=='classic'&&!locomotiveById(s.id)&&s.unlocked(campaignProgress)).map(s=>'skin:'+s.id),
+        ...badgeList().filter(b=>b[3]).map(b=>'badge:'+b[0])
+    ];
+}
+function saveCollectionSeen(){try{localStorage.setItem(collectionSeenKey,JSON.stringify(collectionSeen))}catch{}}
+function collectionUnread(){
+    const earned=earnedCollectionKeys();
+    if(!Array.isArray(collectionSeen[gameCountry])){
+        // On the first visit after upgrading, pre-existing rewards are not
+        // retroactively labelled new. Later unlocks stay new until inspected.
+        collectionSeen[gameCountry]=earned;
+        saveCollectionSeen();
+    }
+    return earned.filter(id=>!collectionSeen[gameCountry].includes(id));
+}
+function updateCollectionNotice(){
+    const count=collectionUnread().length,button=$('#homeProfile'),badge=$('#collectionUnread');
+    button.classList.toggle('has-unread',count>0);badge.hidden=!count;badge.textContent=String(count);
+    button.setAttribute('aria-label',tr('Kolekcja')+(count?' · '+tr('Nowe nagrody: ')+count:''));
+}
+function seeCollection(ids){
+    collectionUnread();
+    const earned=new Set(earnedCollectionKeys()),seen=new Set(collectionSeen[gameCountry]);
+    ids.filter(id=>earned.has(id)).forEach(id=>seen.add(id));collectionSeen[gameCountry]=[...seen];
+    saveCollectionSeen();updateCollectionNotice();
+}
 function modelDetail(id){
     const model=locomotiveById(id);if(!model)return;
     const earned=locomotiveProgress(model,campaignProgress),selected=campaignProgress.skin===id;
+    if(earned.unlocked)seeCollection(['model:'+id]);
     const source=model.source.name;
     const researchLink=location.hostname==='appassets.androidplatform.net'?source:'<a href="'+model.source.url+'" target="_blank" rel="noopener noreferrer">'+source+'</a>';
     show(model.name,'<div class="collection-detail '+(!earned.unlocked?'locked':'')+'"><canvas data-train="'+id+'" aria-hidden="true"></canvas></div>'+
@@ -1302,27 +1346,25 @@ function modelDetail(id){
     $('#back-collection').onclick=profilePicker;
 }
 function profilePicker(){
-    const total=campaignTotals(campaignProgress);
-    const badges=[
-        ['Pierwszy odjazd','Ukończ pierwszą trasę w kampanii',total.completed>=1],
-        ['Mistrz manewrów','Zdobądź 3 gwiazdki na jednej trasie',total.perfect>=1],
-        ['Dyspozytor','Zdobądź 12 gwiazdek w kampaniach',total.stars>=12],
-        ['Ostatnia stacja','Ukończ wszystkie trasy dowolnej kampanii',total.campaigns>=1],
-        ['Kolejowy globtroter','Ukończ wszystkie trzy kampanie',total.campaigns===3]
-    ];
+    const badges=badgeList(),unread=collectionUnread();
     const cards=locomotiveCollection.map(model=>{
-        const p=locomotiveProgress(model,campaignProgress),selected=campaignProgress.skin===model.id;
-        return '<button class="collection-card '+(p.unlocked?'unlocked':'locked')+(selected?' selected':'')+'" data-model="'+model.id+'" aria-label="'+model.name+', '+tr(p.unlocked?'Odblokowana':'Zablokowana')+'"><div class="collection-art"><canvas data-train="'+model.id+'" aria-hidden="true"></canvas><span class="collection-state" aria-hidden="true">'+(selected?'✓':p.unlocked?'★':'🔒')+'</span></div><strong>'+model.name+'</strong><small>'+collectionType(model)+' · '+model.year+'</small><span class="collection-goal-mini">'+(selected?tr('Wybrana'):p.unlocked?tr('Zobacz model'):collectionGoal(model))+'</span></button>';
+        const p=locomotiveProgress(model,campaignProgress),selected=campaignProgress.skin===model.id,fresh=unread.includes('model:'+model.id);
+        return '<button class="collection-card '+(p.unlocked?'unlocked':'locked')+(selected?' selected':'')+(fresh?' unseen':'')+'" data-model="'+model.id+'" aria-label="'+model.name+', '+tr(p.unlocked?'Odblokowana':'Zablokowana')+'"><div class="collection-art"><canvas data-train="'+model.id+'" aria-hidden="true"></canvas><span class="collection-state" aria-hidden="true">'+(selected?'✓':p.unlocked?'★':'🔒')+'</span>'+(fresh?'<span class="collection-new">'+tr('Nowe')+'</span>':'')+'</div><strong>'+model.name+'</strong><small>'+collectionType(model)+' · '+model.year+'</small><span class="collection-goal-mini">'+(selected?tr('Wybrana'):p.unlocked?tr('Zobacz model'):collectionGoal(model))+'</span></button>';
     }).join('');
     const legacy=campaignSkins.filter(s=>!locomotiveById(s.id));
-    show(tr('Kolekcja lokomotyw'),'<div class="collection-banner"><span>'+tr('Zebrane modele')+'</span><strong>'+collectionCount(campaignProgress)+' / '+locomotiveCollection.length+'</strong><span>'+tr('Prawdziwe lokomotywy za postępy w grze')+'</span></div><div class="collection-grid">'+cards+'</div><p class="collection-note">'+tr('Każdy odblokowany model możesz wybrać do jazdy. Wygląd nie zmienia zasad ani punktacji.')+'</p><details class="collection-extras"><summary>'+tr('Klasyczne malowania')+'</summary><div class="skin-list">'+legacy.map(s=>{
+    show(tr('Kolekcja lokomotyw'),'<div class="collection-banner"><span>'+tr('Zebrane modele')+'</span><strong>'+collectionCount(campaignProgress)+' / '+locomotiveCollection.length+'</strong><span>'+tr('Prawdziwe lokomotywy za postępy w grze')+'</span></div><div class="collection-grid">'+cards+'</div><p class="collection-note">'+tr('Każdy odblokowany model możesz wybrać do jazdy. Wygląd nie zmienia zasad ani punktacji.')+'</p><details class="collection-extras" data-extra="skin"><summary>'+tr('Klasyczne malowania')+(unread.some(id=>id.startsWith('skin:'))?' <span class="extra-new">'+tr('Nowe')+'</span>':'')+'</summary><div class="skin-list">'+legacy.map(s=>{
         const unlocked=s.unlocked(campaignProgress);
         return '<button data-skin="'+s.id+'" class="campaign-card skin-card" '+(unlocked?'':'disabled')+' aria-pressed="'+(s.id===campaignProgress.skin)+'"><canvas class="skin-art" data-train="'+s.id+'"></canvas><span class="campaign-info"><strong>'+tr(s.name)+'</strong><small>'+tr(unlocked?(s.id===campaignProgress.skin?'Wybrana':'Wybierz'):s.description)+'</small></span><span aria-hidden="true">'+(unlocked?s.id===campaignProgress.skin?'✓':'❯':'🔒')+'</span></button>';
-    }).join('')+'</div></details><details class="collection-extras"><summary>'+tr('Odznaki')+'</summary><div class="badge-list">'+badges.map(([name,desc,earned])=>
+    }).join('')+'</div></details><details class="collection-extras" data-extra="badge"><summary>'+tr('Odznaki')+(unread.some(id=>id.startsWith('badge:'))?' <span class="extra-new">'+tr('Nowe')+'</span>':'')+'</summary><div class="badge-list">'+badges.map(([key,name,desc,earned])=>
         '<div class="achievement '+(earned?'earned':'')+'"><span class="achievement-icon">'+(earned?'★':'☆')+'</span><span><strong>'+tr(name)+'</strong><small>'+tr(desc)+'</small></span></div>').join('')+'</div></details>'+
         choice('go-map',tr('Mapa kampanii'),false),homeVisible()||mode!=='won'&&mode!=='lost');
     drawCollectionArt();
     modal.querySelectorAll('[data-model]').forEach(button=>button.onclick=()=>modelDetail(button.dataset.model));
+    modal.querySelectorAll('[data-extra]').forEach(details=>details.addEventListener('toggle',()=>{
+        if(!details.open||!details.isConnected)return;
+        seeCollection(collectionUnread().filter(id=>id.startsWith(details.dataset.extra+':')));
+        details.querySelector('.extra-new')?.remove();
+    }));
     modal.querySelectorAll('[data-skin]').forEach(button=>button.onclick=()=>{
         if(button.disabled)return;
         selectLocomotive(button.dataset.skin);profilePicker();
