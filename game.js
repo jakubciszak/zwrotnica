@@ -1350,7 +1350,7 @@ function modelSpecs(model){
         row('Masa ciągniętego składu',specs.haul?.[gameLanguage]||tr('Zależy od trasy i obciążenia'))+
         row('Przyspieszenie',specs.acceleration!=null?fmt(specs.acceleration)+' m/s²':tr('Zależy od masy składu'),specs.accelerationNote||'Brak danych dla porównywalnych warunków')+
         '</div><p class="collection-source">'+tr('Siła pociągowa nie jest jednoznaczna z maksymalną masą składu.')+'</p>'+
-        (sources.length?'<p class="collection-source">'+tr('Źródła techniczne: ')+(location.hostname==='appassets.androidplatform.net'?sources.map(url=>new URL(url).hostname).join(' · '):sources.map((url,i)=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+(i+1)+' · '+new URL(url).hostname+'</a>').join(' · '))+'</p>':'');
+        (sources.length?'<p class="collection-source">'+tr('Źródła techniczne: ')+((location.hostname==='appassets.androidplatform.net'||!window.SwitchyardOnline?.externalAllowed?.())?sources.map(url=>new URL(url).hostname).join(' · '):sources.map((url,i)=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+(i+1)+' · '+new URL(url).hostname+'</a>').join(' · '))+'</p>':'');
 }
 const collectionSeenKey='zwrotnica:collection-seen:v1';
 let collectionSeen={};
@@ -1399,7 +1399,7 @@ function modelDetail(id){
     const earned=locomotiveProgress(model,campaignProgress),selected=campaignProgress.skin===id;
     if(earned.unlocked)seeCollection(['model:'+id]);
     const source=model.source.name;
-    const researchLink=location.hostname==='appassets.androidplatform.net'?source:'<a href="'+model.source.url+'" target="_blank" rel="noopener noreferrer">'+source+'</a>';
+    const researchLink=(location.hostname==='appassets.androidplatform.net'||!window.SwitchyardOnline?.externalAllowed?.())?source:'<a href="'+model.source.url+'" target="_blank" rel="noopener noreferrer">'+source+'</a>';
     show(model.name,'<div class="collection-detail '+(!earned.unlocked?'locked':'')+'"><canvas data-train="'+id+'" aria-hidden="true"></canvas></div>'+
         '<div class="collection-facts"><div><small>'+tr('Trakcja')+'</small><strong>'+collectionType(model)+'</strong></div><div><small>'+tr('Data historyczna')+'</small><strong>'+model.year+'</strong></div><div><small>'+tr('Pochodzenie')+'</small><strong>'+model.origin[gameLanguage]+'</strong></div></div>'+
         (earned.unlocked?'<p class="collection-story">'+model[gameLanguage]+'</p>'+modelSpecs(model)+'<p class="collection-source">'+tr('Źródło: ')+researchLink+'<br>'+tr('Sylwetka pixel art jest interpretacją modelu.')+'</p>'+choice('equip-model',tr(selected?'Wybrana':'Wybierz do gry')):
@@ -1540,7 +1540,7 @@ $('#homeDriver').onclick=driverPicker;
 $('#homeOnline').onclick=challengePanel;
 $('#homeTutorial').onclick=openTutorial;
 $('#homeProfile').onclick=profilePicker;
-$('#privacyLink').hidden=location.hostname==='appassets.androidplatform.net';
+$('#privacyLink').onclick=e=>{if(window.SwitchyardOnline?.openPrivacy){e.preventDefault();window.SwitchyardOnline.openPrivacy();}};
 $('#homeSettings').onclick=homeSettings;
 
 $('#language').textContent=gameLanguage.toUpperCase();
