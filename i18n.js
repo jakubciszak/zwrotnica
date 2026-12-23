@@ -1,5 +1,9 @@
 'use strict';
 const english = Object.freeze({
+    "Tempo jazdy: ": "Playback speed: ",
+    "Zmień na ": "Switch to ",
+    "Tempo jazdy: 1×. Zmień na 2×": "Playback speed: 1×. Switch to 2×",
+    "Podczas jazdy poza rankingiem przycisk 1× pozwala przełączać tempo na 2×, 4× i z powrotem. Uważaj na rozjazdy!": "During non-ranked travel, the 1× button cycles through 2×, 4× and back. Watch the switches!",
     "Kolekcja": "Collection",
     "Lokomotywy": "Locomotives",
     "Kolekcja lokomotyw": "Locomotive collection",

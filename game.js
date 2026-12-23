@@ -13,6 +13,8 @@ let records=[],stationVisited=false,bridgeOpen=false,newRecord=false;
 let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null,newUnlocks=[];
 let campaignProgress=loadCampaignProgress();
 let onlineAccumulator=0;
+let playbackRate=1;
+const playbackRates=[1,2,4];
 // Touch controls rotate once per gesture: tap clockwise, hold counterclockwise.
 // A moved/cancelled finger never rotates, so zoomed board panning stays distinct.
 function bindTurnGesture(cell,turn){
@@ -71,7 +73,7 @@ function animateHomeTrain(){
 function showHome(){
     clearPracticeLink();
     if(modal.open)modal.close();
-    showMobileMenu(false);paused=true;onlineAccumulator=0;
+    showMobileMenu(false);paused=true;onlineAccumulator=0;syncPlayback();
     gameScreen.hidden=true;homeScreen.hidden=false;
     if(homeVisits++)$('.home-hero').classList.add('home-still');
     const total=campaignTotals(campaignProgress);
@@ -186,7 +188,7 @@ function startChallenge(config){
 }
 function challengePanel(){
     if(!window.SwitchyardOnline?.open)return;
-    dismiss();paused=true;
+    dismiss();paused=true;syncPlayback();
     window.SwitchyardOnline.open();
 }
 window.SwitchyardGame={
@@ -199,7 +201,7 @@ window.SwitchyardGame={
         else {const next=campaignResume(campaignProgress);startCampaign(next.id,next.stage);}
         if(wasHome)showHome();else paused=true;
     },
-    pause:()=>{paused=true},
+    pause:()=>{paused=true;syncPlayback()},
     resume:()=>{if(homeVisible())dismiss();else if(mode==='won'||mode==='lost')result();else dismiss()},
     getRun:()=>onlineActive()?{...challengeConfig}:campaignId?{campaign:campaignId,stage:campaignStage}:null
 };
@@ -348,6 +350,7 @@ function reset(n=level,training=practice,boardData=null){
     enterGame();
     zoomed=false;
     practice=training;
+    playbackRate=1;
     dismiss();
     level=n;
     l=boardData??(onlineActive()?window.SwitchyardOnline.board(challengeConfig):campaignId?campaignBoard(campaignId,campaignStage).board:generateLevel(n));
@@ -384,7 +387,7 @@ function reset(n=level,training=practice,boardData=null){
     $('#levels').title=tr('Plansza ')+l.w+' × '+l.h+' · '+tr('Kampanie i trening');
     $('#levels').setAttribute('aria-label',stageName()+' '+(stageIndex()+1)+' / '+stageCount()+'. '+$('#levels').title);
     updateNumbers();
-    layout();defaultTip();action();timer();paint();
+    syncPlayback();layout();defaultTip();action();timer();paint();
 }
 function retry(){
     reset(level,practice,l);
@@ -396,7 +399,22 @@ function updateNumbers(){
     $('#hint').disabled=onlineActive()||hints<1||finished;
     $('#hint').setAttribute('aria-label',tr('Ustaw kolejny tor. Pozostałe podpowiedzi: ')+hints);
 }
+function syncPlayback(){
+    const control=$('#fastForward'),available=mode==='run'&&!paused&&!onlineActive();
+    control.hidden=!available;control.disabled=!available;
+    control.dataset.rate=String(playbackRate);
+    $('#playbackRate').textContent=playbackRate+'×';
+    const next=playbackRates[(playbackRates.indexOf(playbackRate)+1)%playbackRates.length];
+    const label=tr('Tempo jazdy: ')+playbackRate+'×. '+tr('Zmień na ')+next+'×';
+    control.setAttribute('aria-label',label);control.title=label;
+}
+function changePlayback(){
+    if(paused||mode!=='run'||onlineActive())return;
+    playbackRate=playbackRates[(playbackRates.indexOf(playbackRate)+1)%playbackRates.length];
+    syncPlayback();
+}
 function action(){
+    syncPlayback();
     let moving=mode==='run';
     icon($('#go canvas'),moving?'pause':'play');
     lettering($('#goText'),moving?tr('PAUZA'):tr('ODJAZD'),ink);
@@ -1015,10 +1033,10 @@ function drawTrain(g,f){
 }
 
 function dismiss(){
-    modal.close();paused=homeVisible();last=performance.now();onlineAccumulator=0;
+    modal.close();paused=homeVisible();last=performance.now();onlineAccumulator=0;syncPlayback();
 }
 function show(title,html,closable=true){
-    paused=true;
+    paused=true;syncPlayback();
     $('#close').hidden=!closable;
     $('#content').innerHTML='<h2 id="modalName">'+title+'</h2>'+html;
     modal.showModal();
@@ -1296,6 +1314,7 @@ function help(){
         row('zoom',tr('Plansza rośnie co poziom. Na małych polach dostępna jest lupa. Po powiększeniu przesuwaj planszę palcem lub myszą. Przy odjeździe znów zobaczysz całą trasę.'))+
         row('clock',tr('Pierwszy ruch włącza zegar. Po odliczaniu pociąg ruszy sam. Przycisk <strong>Odjazd</strong> uruchamia go wcześniej.'))+
         row('turn',tr('Możesz obracać tory przed i za pociągiem. Poczekaj tylko, aż cały skład zjedzie z pola.'))+
+        row('play',tr('Podczas jazdy poza rankingiem przycisk 1× pozwala przełączać tempo na 2×, 4× i z powrotem. Uważaj na rozjazdy!'))+
         row('restart',tr('Strzałka powtarza trasę. W kampanii układ jest stały; kostka losuje w trybie klasycznym i treningu. Przyciskiem z nazwą trudności zmienisz czas i prędkość.'))+
         row('flag',tr('<strong>Od poziomu 5</strong> przełączaj żółte rozjazdy. Dwie turkusowe kropki pokazują, którędy pojedzie pociąg.'))+
         row('clock',tr('<strong>Od poziomu 8</strong> jadą dwa składy, a od 14 trzy. Każdy ma własną stację z tą samą literą. Poczekaj, aż pociąg zjedzie z rozjazdu, i przestaw go dla następnego. Na zajęty tor nie wolno wjechać.'))+
@@ -1345,6 +1364,7 @@ $('#levels').onclick=picker;
 $('#difficulty').onclick=chooseDifficulty;
 $('#shuffle').onclick=newBoard;
 $('#go').onclick=drive;
+$('#fastForward').onclick=changePlayback;
 $('#retry').onclick=retry;
 $('#hint').onclick=hint;
 $('#close').onclick=dismiss;
@@ -1396,6 +1416,12 @@ document.addEventListener('visibilitychange',()=>{
 });
 function resize(){landscape();if(!homeVisible()){layout();paint()}}
 window.addEventListener('resize',resize);
+// Only offline travel advances faster. Keep the existing bounded train
+// physics substeps, timer and scoring; never accelerate the ranked replay.
+function advanceOfflineFrame(dt){
+    if(onlineActive())return;
+    advance(mode==='run'?dt*playbackRate:dt);
+}
 function tick(now){
     const dt=Math.max(0,Math.min(.15,(now-last)/1000));
     if(dt>=(mode==='run'||rotated.size>0||effect>0?1/62:1/30)){
@@ -1408,7 +1434,7 @@ function tick(now){
                     if(['count','run'].includes(mode))window.SwitchyardOnline?.tick();
                     advance(.025);
                 }
-            }else advance(dt);
+            }else advanceOfflineFrame(dt);
             paint();
         }
     }
