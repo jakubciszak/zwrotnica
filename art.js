@@ -166,6 +166,7 @@ function trestle(g,x,y,w){
     }
 }
 function trainSprite(wheels=0,id=0,skin='classic'){
+    if(typeof internationalTrainSprite==='function'){const model=internationalTrainSprite(skin,wheels,id);if(model)return model;}
     if(typeof collectionTrainSprite==='function'){const model=collectionTrainSprite(skin,wheels,id);if(model)return model;}
     const c=make(60,40),g=ctx(c),B=(col,...p)=>box(g,col,...p);
     const [red,cr,orange]=fleetColors[id],blue=skin==='brass'?'#98622a':skin==='midnight'?'#152b46':'#3a4357';

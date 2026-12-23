@@ -1,0 +1,16 @@
+/* Country map labels use the same accessible, illuminated pin controls as Poland.
+   Position hints keep the larger city labels inside compact phone-sized maps. */
+.country-map .map-region-label {
+    fill:#b4c6a9;font-size:10px;font-weight:700;letter-spacing:.65px;text-anchor:middle;opacity:.73
+}
+.country-map .map-country-name {
+    fill:#d4dac4;font-size:12px;font-weight:900;letter-spacing:2px;text-anchor:middle
+}
+.country-map .map-node-label { min-width:82px;max-width:118px }
+.country-map .map-node[data-label-position=right] .map-node-label { left:100%;top:50%;transform:translate(1px,-50%) }
+.country-map .map-node[data-label-position=left] .map-node-label { left:auto;right:100%;top:50%;transform:translate(-1px,-50%) }
+.country-map .map-node[data-label-position=below] .map-node-label { left:50%;right:auto;top:100%;transform:translate(-50%,1px) }
+@media(max-width:360px) {
+    .country-map .map-node-label{min-width:68px;padding:4px}
+    .country-map .map-region-label{font-size:9px}
+}

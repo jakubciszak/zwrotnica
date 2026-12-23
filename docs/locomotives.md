@@ -15,3 +15,12 @@ All nine sprites are original, hand-coded pixel art interpretations. They are in
 | EU160 Griffin (E4DCU) | 2020 approval for service | Complete all 24 routes | [NEWAG](https://www.newag.pl/dopuszczenie-dla-lokomotywy-elektrycznej-typu-e4dcu-griffin/) |
 
 Unlock conditions derive from completed campaign boards and their best star ratings, not repeat farming or purchases. Existing valid saved progress earns all corresponding rewards. Locomotives are purely cosmetic: no model affects scoring, speed, physics or replay validation. Legacy liveries and achievements remain available.
+
+## International collection (0.4.0)
+
+The eight British and eight American models are documented in
+`international-locomotives.js`. Each includes a Polish and English description
+and source from a museum, operator or manufacturer. Historic dates can refer
+to a specific engine, a first service or another documented milestone.
+The original pixel art is generated locally by `international-locomotive-art.js`.
+All models are cosmetic rewards for campaign achievements.

@@ -68,6 +68,17 @@ Wybierz **Kolekcja** z menu. Zdobywaj dziewięć rzeczywistych modeli parowozów
 
 Mapa pokazuje trzy symboliczne regiony: Warszawę (Miasto), Chabówkę (Góry) i Gdynię (Port). Nowy gracz zaczyna od Miasta. Ukończenie wszystkich tras kampanii odblokowuje następną. Wcześniej ukończone trasy w późniejszych kampaniach pozostają do powtórzenia, ale nowe trasy wymagają kolejnych kampanii. Klasyka i trening pozostają niezależne.
 
+## Trzy kraje (0.4)
+
+Wybierz kraj w menu lub na mapie kampanii: Polska, Wielka Brytania
+(Londyn, Fort William, Liverpool) albo USA (Chicago, Denver, Seattle).
+Każdy kraj ma 24 trasy i osobny zapis, a wybór kraju nie zmienia języka.
+Łącznie dostępnych jest 72 tras i 25 rzeczywistych modeli.
+Mapy są stylizowane i nie odwzorowują dokładnych rzeczywistych tras kolejowych.
+
+Podczas jazdy offline możesz zmienić prędkość 1×/2×/4×. Odliczanie przed
+odjazdem i zasady wyzwań online pozostają bez zmian.
+
 ## Online
 
 Otwórz **Online** w menu wyboru tras. Włącz opcjonalny profil z losowym pseudonimem, aby:

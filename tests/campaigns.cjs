@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-const source=['levels.js','locomotives.js','campaigns.js'].map(x=>fs.readFileSync(path.join(__dirname,'..',x),'utf8')).join('\n');
+const source=['levels.js','countries.js','international-locomotives.js','locomotives.js','campaigns.js'].map(x=>fs.readFileSync(path.join(__dirname,'..',x),'utf8')).join('\n');
 const {
     campaignList,campaignBoard,campaignAvailable,campaignPrerequisites,campaignResume,campaignUnlocked,campaignTotals,awardCampaign,createCampaignProgress,campaignRoutes,campaignSkins
 }=vm.runInNewContext(source+'\n({campaignList,campaignBoard,campaignAvailable,campaignPrerequisites,campaignResume,campaignUnlocked,campaignTotals,awardCampaign,createCampaignProgress,campaignRoutes,campaignSkins})');

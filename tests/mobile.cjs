@@ -7,8 +7,8 @@ const path=require('node:path');
 const {chromium}=require('playwright');
 
 test('offline game UI, native-size layouts, controls, translations and persisted preference',async()=>{
-    const assets=new Map([['index.html','text/html'],['style.css','text/css'],['online.css','text/css'],['campaign-map.css','text/css'],
-        ...['i18n.js','levels.js','locomotives.js','campaigns.js','locomotive-art.js','art.js','land.js','icons.js','online.js','game.js'].map(x=>[x,'application/javascript'])]);
+    const assets=new Map([['index.html','text/html'],['style.css','text/css'],['online.css','text/css'],['campaign-map.css','text/css'],['international-map.css','text/css'],
+        ...['i18n.js','levels.js','countries.js','international-locomotives.js','locomotives.js','campaigns.js','international-locomotive-art.js','country-map.js','locomotive-art.js','art.js','land.js','icons.js','online.js','game.js'].map(x=>[x,'application/javascript'])]);
     const server=http.createServer(async(req,res)=>{
         const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
         if(!assets.has(name)){res.writeHead(404);res.end();return}
@@ -22,7 +22,7 @@ test('offline game UI, native-size layouts, controls, translations and persisted
     const errors=[];
     try {
         browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
-        for(const [language,locale,title] of [['pl','pl-PL','Zwrotnica'],['en','en-US','Switchyard']]){
+        for(const [language,locale,title] of [['pl','pl-PL','Zwrotnica'],['en','en','Switchyard']]){
             const context=await browser.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2.75});
             const page=await context.newPage();
             page.on('pageerror',err=>errors.push(String(err)));
@@ -213,7 +213,7 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             assert.deepEqual(external,[]);
             await context.close();
         }
-        const desktop=await browser.newContext({locale:'en-US',viewport:{width:1100,height:800},reducedMotion:'reduce'});
+        const desktop=await browser.newContext({locale:'en',viewport:{width:1100,height:800},reducedMotion:'reduce'});
         const page=await desktop.newPage();page.on('pageerror',err=>errors.push(String(err)));
         await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
         assert.equal(await page.locator('.home-engine').evaluate(el=>getComputedStyle(el).animationName),'none');

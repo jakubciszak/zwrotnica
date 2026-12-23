@@ -5,7 +5,7 @@ const {readFile}=require('node:fs/promises');const {join}=require('node:path');c
 const {chromium}=require('playwright');
 const root=process.env.ONLINE_WEB_ROOT||join(__dirname,'..');
 const ownRoot=join(__dirname,'..');
-const assets=new Map([['index.html','text/html'],['style.css','text/css'],['online.css','text/css'],['campaign-map.css','text/css'],...['i18n.js','levels.js','locomotives.js','campaigns.js','locomotive-art.js','land.js','art.js','icons.js','online.js','game.js'].map(x=>[x,'application/javascript'])]);
+const assets=new Map([['index.html','text/html'],['style.css','text/css'],['online.css','text/css'],['campaign-map.css','text/css'],['international-map.css','text/css'],...['i18n.js','levels.js','countries.js','international-locomotives.js','locomotives.js','campaigns.js','international-locomotive-art.js','country-map.js','locomotive-art.js','land.js','art.js','icons.js','online.js','game.js'].map(x=>[x,'application/javascript'])]);
 test('Actual mobile game: explicit opt-in, real replay submission and two-player duel', {timeout:90000}, async()=>{
     const frontend=http.createServer(async(req,res)=>{
         const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!assets.has(name)){res.writeHead(404);res.end();return;}
@@ -29,7 +29,7 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
             });
             await page.goto(url);await page.locator('#home:not([hidden])').waitFor();return {context,page};
         }
-        const a=await newPage('en-US'),b=await newPage('pl-PL');assert.equal(network.length,0);
+        const a=await newPage('en'),b=await newPage('pl-PL');assert.equal(network.length,0);
         async function panel(page){if(await page.locator('#home').isVisible())await page.locator('#homeOnline').click();else{await page.locator('#levels').click();await page.locator('#online').click();}await page.locator('#switchyard-online-dialog[open]').waitFor();}
         await panel(a.page);assert.equal(network.length,0);await a.page.getByRole('button',{name:'Enable rankings and duels'}).click();await a.page.getByRole('button',{name:'Play daily challenge'}).waitFor();
         await panel(b.page);await b.page.getByRole('button',{name:'Włącz ranking i pojedynki'}).click();await b.page.getByRole('button',{name:'Zagraj wyzwanie dnia'}).waitFor();
@@ -60,6 +60,8 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
                     while(tiles[i]!==goal){if(count++>=4)throw Error('unsolvable');document.querySelector('[data-i="'+i+'"]').click();}
                 }
                 document.querySelector('#go').click();
+                if(!document.querySelector('#fastForward').hidden||!document.querySelector('#fastForward').disabled)throw Error('Ranked speed control exposed');
+                changePlayback();if(playbackRate!==1)throw Error('Ranked playback changed');
                 // Speed up the test clock while exercising the same fixed-step engine and hooks.
                 while(mode==='run'&&elapsed<180){SwitchyardOnline.tick();advance(.025);}
                 if(mode!=='won')throw Error('not won');

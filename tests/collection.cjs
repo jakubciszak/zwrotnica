@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const vm=require('node:vm');
-const source=['levels.js','locomotives.js','campaigns.js'].map(x=>fs.readFileSync(path.join(__dirname,'..',x),'utf8')).join('\n');
+const source=['levels.js','countries.js','international-locomotives.js','locomotives.js','campaigns.js'].map(x=>fs.readFileSync(path.join(__dirname,'..',x),'utf8')).join('\n');
 const {locomotiveCollection,locomotiveProgress,collectionCount,campaignSkins,awardCampaign,createCampaignProgress,campaignList}=vm.runInNewContext(source+'\n({locomotiveCollection,locomotiveProgress,collectionCount,campaignSkins,awardCampaign,createCampaignProgress,campaignList})');
 test('nine documented models unlock through normal campaign play and remain selectable in save data',()=>{
     const data=createCampaignProgress(null);
