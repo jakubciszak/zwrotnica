@@ -12,6 +12,7 @@ test('driver creator, independent progression-unlocked outfits, local name and a
         const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
         await page.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
         await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
+        const homeButtons=await page.locator('.home-identity button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width));assert.ok(homeButtons.every(w=>w>120),JSON.stringify(homeButtons));
         await page.locator('#homeDriver').tap();assert.equal(await page.locator('[data-uniform]').count(),10);assert.equal(await page.locator('[data-uniform]:enabled').count(),1);
         const initial=await page.locator('#driverPreview').evaluate(c=>c.toDataURL());
         await page.locator('#driverName').fill('  Kuba <b>  ');
