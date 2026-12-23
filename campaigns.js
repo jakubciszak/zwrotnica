@@ -21,7 +21,8 @@ const progressKey='zwrotnica:campaigns:v1';
 const campaignSkins=Object.freeze([
     {id:'classic',name:'Klasyczny',description:'Lokomotywa startowa',unlocked:()=>true},
     {id:'brass',name:'Mosiężny ekspres',description:'Zdobądź 12 gwiazdek w kampaniach',unlocked:p=>campaignTotals(p).stars>=12},
-    {id:'midnight',name:'Nocny ekspres',description:'Ukończ wszystkie trasy dowolnej kampanii',unlocked:p=>campaignTotals(p).campaigns>=1}
+    {id:'midnight',name:'Nocny ekspres',description:'Ukończ wszystkie trasy dowolnej kampanii',unlocked:p=>campaignTotals(p).campaigns>=1},
+    ...locomotiveCollection.map(model=>Object.freeze({id:model.id,name:model.name,unlocked:p=>locomotiveProgress(model,p).unlocked}))
 ]);
 function createCampaignProgress(saved){
     const data={version:1,routes:{},last:null,skin:'classic'};

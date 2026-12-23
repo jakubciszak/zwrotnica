@@ -77,6 +77,7 @@ function showHome(){
     const total=campaignTotals(campaignProgress);
     $('#homeRoutes').textContent=total.completed+'/'+total.total;
     $('#homeStars').textContent='★ '+total.stars+'/'+(total.total*3);
+    $('#homeCollection').textContent=collectionCount(campaignProgress)+'/'+locomotiveCollection.length;
     $('#homePlayLabel').textContent=tr(hasProgress()?'Kontynuuj':'Zagraj');
     const last=campaignProgress.last;
     $('#homePlayHint').textContent=onlineActive()?tr('Wróć do wyzwania'):hasProgress()&&last?.id&&last.id!=='classic'&&campaignById(last.id)?tr(campaignById(last.id).name)+' '+(last.stage+1)+' / 8':tr(hasProgress()?'Wróć na swoją trasę':'Twój pierwszy odjazd');
@@ -1123,6 +1124,38 @@ function campaignPicker(id){
     $('#resume-stage').onclick=()=>startCampaign(id,unlocked);
     $('#go-map').onclick=picker;
 }
+function collectionType(model){return tr({steam:'Parowóz',diesel:'Spalinowóz',electric:'Elektrowóz'}[model.type])}
+function collectionGoal(model){
+    const p=locomotiveProgress(model,campaignProgress);
+    return (model.goal.metric==='stars'?tr('Zdobądź gwiazdki: '):tr('Ukończ trasy: '))+p.value+'/'+p.target;
+}
+function drawCollectionArt(scope=modal){
+    scope.querySelectorAll('canvas[data-train]').forEach(canvas=>{
+        canvas.width=60;canvas.height=40;ctx(canvas).drawImage(trainSprite(0,0,canvas.dataset.train),0,0);
+    });
+}
+function selectLocomotive(id){
+    const skin=campaignSkins.find(s=>s.id===id);
+    if(!skin?.unlocked(campaignProgress))return;
+    campaignProgress.skin=id;
+    saveCampaignProgress(campaignProgress);
+    paintHomeTrain();
+    if(!homeVisible())paint();
+}
+function modelDetail(id){
+    const model=locomotiveById(id);if(!model)return;
+    const earned=locomotiveProgress(model,campaignProgress),selected=campaignProgress.skin===id;
+    const source=model.source.name;
+    const researchLink=location.hostname==='appassets.androidplatform.net'?source:'<a href="'+model.source.url+'" target="_blank" rel="noopener noreferrer">'+source+'</a>';
+    show(model.name,'<div class="collection-detail '+(!earned.unlocked?'locked':'')+'"><canvas data-train="'+id+'" aria-hidden="true"></canvas></div>'+
+        '<div class="collection-facts"><div><small>'+tr('Trakcja')+'</small><strong>'+collectionType(model)+'</strong></div><div><small>'+tr('Data historyczna')+'</small><strong>'+model.year+'</strong></div><div><small>'+tr('Pochodzenie')+'</small><strong>'+model.origin[gameLanguage]+'</strong></div></div>'+
+        (earned.unlocked?'<p class="collection-story">'+model[gameLanguage]+'</p><p class="collection-source">'+tr('Źródło: ')+researchLink+'<br>'+tr('Sylwetka pixel art jest interpretacją modelu.')+'</p>'+choice('equip-model',tr(selected?'Wybrana':'Wybierz do gry')):
+        '<p>'+tr('Odblokuj ten model podczas kampanii, by móc nim jeździć i poznać jego historię.')+'</p><p class="collection-goal">'+collectionGoal(model)+'</p><div class="collection-meter"><span style="width:'+(100*earned.value/earned.target)+'%"></span></div>')+
+        choice('back-collection',tr('Wróć do kolekcji'),false),homeVisible()||mode!=='won'&&mode!=='lost');
+    drawCollectionArt();
+    if($('#equip-model'))$('#equip-model').onclick=()=>{selectLocomotive(id);profilePicker();};
+    $('#back-collection').onclick=profilePicker;
+}
 function profilePicker(){
     const total=campaignTotals(campaignProgress);
     const badges=[
@@ -1132,20 +1165,23 @@ function profilePicker(){
         ['Ostatnia stacja','Ukończ wszystkie trasy dowolnej kampanii',total.campaigns>=1],
         ['Kolejowy globtroter','Ukończ wszystkie trzy kampanie',total.campaigns===3]
     ];
-    show(tr('Lokomotywy i odznaki'),'<div class="skin-list">'+campaignSkins.map(s=>{
+    const cards=locomotiveCollection.map(model=>{
+        const p=locomotiveProgress(model,campaignProgress),selected=campaignProgress.skin===model.id;
+        return '<button class="collection-card '+(p.unlocked?'unlocked':'locked')+(selected?' selected':'')+'" data-model="'+model.id+'" aria-label="'+model.name+', '+tr(p.unlocked?'Odblokowana':'Zablokowana')+'"><div class="collection-art"><canvas data-train="'+model.id+'" aria-hidden="true"></canvas><span class="collection-state" aria-hidden="true">'+(selected?'✓':p.unlocked?'★':'🔒')+'</span></div><strong>'+model.name+'</strong><small>'+collectionType(model)+' · '+model.year+'</small><span class="collection-goal-mini">'+(selected?tr('Wybrana'):p.unlocked?tr('Zobacz model'):collectionGoal(model))+'</span></button>';
+    }).join('');
+    const legacy=campaignSkins.filter(s=>!locomotiveById(s.id));
+    show(tr('Kolekcja lokomotyw'),'<div class="collection-banner"><span>'+tr('Zebrane modele')+'</span><strong>'+collectionCount(campaignProgress)+' / '+locomotiveCollection.length+'</strong><span>'+tr('Prawdziwe lokomotywy za postępy w grze')+'</span></div><div class="collection-grid">'+cards+'</div><p class="collection-note">'+tr('Każdy odblokowany model możesz wybrać do jazdy. Wygląd nie zmienia zasad ani punktacji.')+'</p><details class="collection-extras"><summary>'+tr('Klasyczne malowania')+'</summary><div class="skin-list">'+legacy.map(s=>{
         const unlocked=s.unlocked(campaignProgress);
         return '<button data-skin="'+s.id+'" class="campaign-card skin-card" '+(unlocked?'':'disabled')+' aria-pressed="'+(s.id===campaignProgress.skin)+'"><canvas class="skin-art" data-train="'+s.id+'"></canvas><span class="campaign-info"><strong>'+tr(s.name)+'</strong><small>'+tr(unlocked?(s.id===campaignProgress.skin?'Wybrana':'Wybierz'):s.description)+'</small></span><span aria-hidden="true">'+(unlocked?s.id===campaignProgress.skin?'✓':'❯':'🔒')+'</span></button>';
-    }).join('')+'</div><h3>'+tr('Odznaki')+'</h3><div class="badge-list">'+badges.map(([name,desc,earned])=>
-        '<div class="achievement '+(earned?'earned':'')+'"><span class="achievement-icon">'+(earned?'★':'☆')+'</span><span><strong>'+tr(name)+'</strong><small>'+tr(desc)+'</small></span></div>').join('')+'</div>'+
-        choice('go-map',tr('Mapa kampanii'),false),mode!=='won'&&mode!=='lost');
-    modal.querySelectorAll('[data-train]').forEach(canvas=>{
-        canvas.width=60;canvas.height=40;ctx(canvas).drawImage(trainSprite(0,0,canvas.dataset.train),0,0);
-    });
+    }).join('')+'</div></details><details class="collection-extras"><summary>'+tr('Odznaki')+'</summary><div class="badge-list">'+badges.map(([name,desc,earned])=>
+        '<div class="achievement '+(earned?'earned':'')+'"><span class="achievement-icon">'+(earned?'★':'☆')+'</span><span><strong>'+tr(name)+'</strong><small>'+tr(desc)+'</small></span></div>').join('')+'</div></details>'+
+        choice('go-map',tr('Mapa kampanii'),false),homeVisible()||mode!=='won'&&mode!=='lost');
+    drawCollectionArt();
+    modal.querySelectorAll('[data-model]').forEach(button=>button.onclick=()=>modelDetail(button.dataset.model));
     modal.querySelectorAll('[data-skin]').forEach(button=>button.onclick=()=>{
         if(button.disabled)return;
-        campaignProgress.skin=button.dataset.skin;
-        saveCampaignProgress(campaignProgress);
-        profilePicker();
+        selectLocomotive(button.dataset.skin);profilePicker();
+        const extras=$('.collection-extras');if(extras)extras.open=true;
     });
     $('#go-map').onclick=picker;
 }
@@ -1180,7 +1216,11 @@ function result(){
         const earned=campaignId?campaignRoutes(campaignProgress,campaignId).reduce((s,r)=>s+r.stars,0):stamps.reduce((s,n)=>s+n,0);
         body+=tr('<p>Za Tobą wszystkie trasy!<br>Zdobyte gwiazdki <strong>')+earned+' / '+(stageCount()*3)+'</strong></p>';
     }
-    if(newUnlocks.length)body+='<div class="reward">'+tr('Nowa lokomotywa!')+' '+newUnlocks.map(id=>tr(campaignSkins.find(s=>s.id===id).name)).join(', ')+'</div>';
+    if(newUnlocks.length){
+        const real=newUnlocks.filter(id=>locomotiveById(id));
+        body+='<div class="reward">'+tr('Nowa lokomotywa!')+' '+newUnlocks.map(id=>tr(campaignSkins.find(s=>s.id===id).name)).join(', ')+
+            (real.length?'<div class="collection-rewards">'+real.map(id=>'<div><canvas data-train="'+id+'" aria-hidden="true"></canvas><strong>'+locomotiveById(id).name+'</strong></div>').join('')+'</div>'+choice('reward-collection',tr('Otwórz kolekcję'),false):'')+'</div>';
+    }
     if(onlineActive())body+='<p>'+tr(win?'Wynik wyzwania jest rozliczany online.':'Powtórz tę samą trasę, aby poprawić wynik.')+'</p>';
     if(win&&ratingNow<3)body+=tr('<p>Zdobądź 3 gwiazdki w maksymalnie ')+starLimit()+tr(' ruchach bez podpowiedzi.</p>');
     if(practice)body+=tr('<p>Trening nie zmienia wyniku kampanii.</p>');
@@ -1189,6 +1229,7 @@ function result(){
         (onlineActive()?choice('online-done',tr('Ranking i pojedynki')):win&&practice?choice('browse',tr('Wróć do kampanii')):final?choice('browse',tr('Kampanie i trening')):win?choice('next',tr('Następny poziom')):choice('again',tr('Spróbuj ponownie')))+
         (win||onlineActive()?choice('again',tr('Powtórz trasę'),false):choice('browse',tr('Kampanie i trening'),false))+
         (onlineActive()?choice('browse',tr('Kampanie i trening'),false):campaignId?(win&&!final?choice('hub-end',tr('Mapa kampanii'),false):''):choice('roll',tr('Losuj nową trasę'),false)),false);
+    if($('#reward-collection')){drawCollectionArt();$('#reward-collection').onclick=profilePicker;}
     if($('#roll'))$('#roll').onclick=newBoard;
     if($('#online-done'))$('#online-done').onclick=challengePanel;
     if($('#hub-end'))$('#hub-end').onclick=picker;

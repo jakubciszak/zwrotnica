@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 
 test('offline game UI, native-size layouts, controls, translations and persisted preference',async()=>{
     const assets=new Map([['index.html','text/html'],['style.css','text/css'],['online.css','text/css'],
-        ...['i18n.js','levels.js','campaigns.js','art.js','land.js','icons.js','online.js','game.js'].map(x=>[x,'application/javascript'])]);
+        ...['i18n.js','levels.js','locomotives.js','campaigns.js','locomotive-art.js','art.js','land.js','icons.js','online.js','game.js'].map(x=>[x,'application/javascript'])]);
     const server=http.createServer(async(req,res)=>{
         const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
         if(!assets.has(name)){res.writeHead(404);res.end();return}

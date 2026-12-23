@@ -1,0 +1,28 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const http=require('node:http');const fs=require('node:fs/promises');const path=require('node:path');const {chromium}=require('playwright');
+const assets=new Map([['index.html','text/html'],['style.css','text/css'],['online.css','text/css'],['campaign-map.css','text/css'],...['i18n.js','levels.js','locomotives.js','campaigns.js','campaign-map.js','land.js','art.js','locomotive-art.js','icons.js','online.js','game.js'].map(x=>[x,'application/javascript'])]);
+test('collection: earn a real locomotive, preview its facts, equip and preserve it on a mobile browser',{timeout:90000},async()=>{
+    const server=http.createServer(async(req,res)=>{const f=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!assets.has(f)){res.writeHead(404);res.end();return;}try{res.setHeader('content-type',assets.get(f)+'; charset=utf-8');res.end(await fs.readFile(path.join(__dirname,'..',f)))}catch{res.writeHead(404);res.end()}});
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
+    const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+    const errors=[];try{for(const locale of ['pl-PL','en-US']){
+        const context=await b.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2.75});const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));const external=[];
+        await page.route('**/*',route=>{if(!route.request().url().startsWith(url)){external.push(route.request().url());return route.abort()}return route.continue()});
+        await page.goto(url);await page.locator('#home:not([hidden])').waitFor();assert.equal(await page.locator('#homeCollection').textContent(),'0/9');
+        const portraits=await page.evaluate(()=>locomotiveCollection.map(m=>collectionTrainSprite(m.id).toDataURL()));assert.equal(new Set(portraits).size,9);
+        assert.ok(await page.evaluate(()=>locomotiveCollection.every(m=>{const c=collectionTrainSprite(m.id);return c.width===60&&c.height===40})));assert.notEqual(await page.evaluate(()=>collectionTrainSprite('pt47',0).toDataURL()),await page.evaluate(()=>collectionTrainSprite('pt47',.8).toDataURL()));
+        await page.locator('#homeProfile').tap();assert.equal(await page.locator('.collection-card').count(),9);assert.equal(await page.locator('.collection-card.locked').count(),9);
+        await page.locator('[data-model="pt47"]').tap();assert.equal(await page.locator('#equip-model').count(),0);assert.ok((await page.locator('.collection-goal').innerText()).includes('0/1'));
+        await page.locator('#back-collection').tap();await page.locator('#close').tap();await page.locator('#homePlay').tap();await page.locator('#tutorialSkip').tap();
+        // Play the first route; only valid moves earn the reward.
+        for(let attempts=0;attempts<30&&await page.evaluate(()=>corrections().length);attempts++){
+            const i=await page.evaluate(()=>corrections()[0][0]);await page.locator('[data-i="'+i+'"]').tap();
+        }
+        assert.equal(await page.evaluate(()=>corrections().length),0);await page.locator('#go').tap();await page.evaluate(()=>{for(let i=0;i<2000&&mode==='run';i++)advance(.025);advance(1.05)});
+        await page.locator('#reward-collection').waitFor();assert.ok((await page.locator('.reward').innerText()).includes('Pt47'));await page.locator('#reward-collection').tap();
+        assert.equal(await page.locator('.collection-card.unlocked').count(),1);await page.locator('[data-model="pt47"]').tap();assert.ok((await page.locator('.collection-facts').innerText()).includes('1948–1951'));assert.ok((await page.locator('.collection-story').innerText()).includes('180'));
+        await page.locator('#equip-model').tap();assert.equal(await page.evaluate(()=>campaignProgress.skin),'pt47');assert.equal(await page.locator('[data-model="pt47"].selected').count(),1);
+        await page.reload();await page.locator('#home:not([hidden])').waitFor();assert.equal(await page.locator('#homeCollection').textContent(),'1/9');assert.equal(await page.evaluate(()=>campaignProgress.skin),'pt47');
+        await page.locator('#homeProfile').tap();assert.equal(await page.locator('[data-model="pt47"].selected').count(),1);await context.close();assert.deepEqual(external,[]);
+    }assert.deepEqual(errors,[]);}finally{await b.close();await new Promise(r=>server.close(r));}
+});
