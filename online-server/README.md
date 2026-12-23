@@ -71,3 +71,16 @@ Offline campaign progress is unchanged and remains local.
 The service uses a single SQLite database instance and additive tables.
 The implementation follows [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
 with signature and claim validation using Google's public JWKs.
+
+### Android Google account sign-in (verified app links)
+
+Before shipping the Android build, serve the repository's `.well-known/assetlinks.json` **unchanged** at `https://switchyard.srv1201847.hstgr.cloud/.well-known/assetlinks.json` via the HTTPS reverse proxy. It must return HTTP 200 with `Content-Type: application/json`, without authentication or redirects. The Play app-signing and sideload fingerprints are intentionally both present. The existing Google OAuth web client and its exact HTTPS callback URL are unchanged; no additional OAuth scopes or client credentials are required. Deploy backend before the app. Preserve the existing browser flow for older clients and web users.
+
+Device test after the file is live and Android app is installed:
+
+```sh
+adb shell pm verify-app-links --re-verify pl.zwrotnica.game
+adb shell pm get-app-links pl.zwrotnica.game
+```
+
+Wait for `switchyard.srv1201847.hstgr.cloud: verified`. On a real Android device, tap Google sign-in in Online play once, select an account in the external system browser, and verify that the game resumes with the correct profile. Test both a fresh guest and a previously linked account. Verify cancellation, locale, conflicting accounts, replay, and process recreation. If the browser suppresses automatic navigation, the return page offers a supported HTTPS link and explains enabling supported app links in Android. The return proof is temporary and useless without the independently held poll secret. Never substitute a custom scheme or expose a session token in a URL. See https://developer.android.com/training/app-links/verify-applinks and https://developer.android.com/training/app-links/configure-assetlinks.

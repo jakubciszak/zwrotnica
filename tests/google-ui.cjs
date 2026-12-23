@@ -113,3 +113,52 @@ test('Google sign-in is explicit, retains guest scores, supports safe conflict, 
         }
     }finally{if(browser)await browser.close();await new Promise(r=>frontend.close(r));}
 });
+
+test('Android message-port entry point opens one trusted URL and automatically completes without manual code', {timeout:30000},async()=>{
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+    const nativeOrigin='https://appassets.androidplatform.net',proof='r'.repeat(43),calls=[];
+    try{
+        const context=await browser.newContext({locale:'en',viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+        await context.route(nativeOrigin+'/**',async route=>{
+            const name=new URL(route.request().url()).pathname.split('/').pop()||'index.html';
+            if(!/^[a-z0-9-]+\.(js|css|html)$/.test(name))return route.abort();
+            return route.fulfill({status:200,contentType:assetTypes[name.split('.').pop()],body:await readFile(join(root,name))});
+        });
+        await context.route(api+'/**',async route=>{
+            const req=route.request(),path=new URL(req.url()).pathname.replace('/api','');
+            const answer=(value,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':nativeOrigin,'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,DELETE,OPTIONS'},body:JSON.stringify(value)});
+            if(req.method()==='OPTIONS')return answer({});
+            calls.push([path,req.postDataJSON()||{}]);
+            if(path.endsWith('/enabled'))return answer({enabled:true});
+            if(path.endsWith('/native-start'))return answer({browserUrl:api+'/v1/auth/google/browser?launch='+launch,pollSecret,expiresIn:600});
+            if(path.endsWith('/finish')){assert.deepEqual(req.postDataJSON(),{pollSecret,proof});return answer({status:'complete',...google,googleLinked:true,retainedGuest:false});}
+            if(path==='/v1/daily')return answer(daily);
+            if(path==='/v1/duels')return answer({duels:[]});
+            if(path==='/v1/me')return answer({alias:google.alias,googleLinked:true,googleSession:true});
+            throw Error('unexpected path '+path);
+        });
+        const page=await context.newPage();await page.goto(nativeOrigin+'/assets/index.html');
+        // Simulate Android's origin-targeted native message port. Actual Google OAuth and
+        // platform App Links still need one device smoke test after deployment.
+        await page.evaluate(()=>{
+            const channel=new MessageChannel();window.testNative=channel.port1;window.testMessages=[];
+            channel.port1.onmessage=e=>window.testMessages.push(e.data);
+            window.postMessage('switchyard-native-google',location.origin,[channel.port2]);
+        });
+        await page.waitForFunction(()=>window.testMessages.includes('ready'));
+        await page.locator('#home:not([hidden])').waitFor();await page.locator('#homeOnline').click();
+        const btn=page.getByRole('button',{name:'Continue with Google'});await btn.click();
+        await page.waitForFunction(()=>window.testMessages.some(s=>s.startsWith('launch:')));
+        assert.deepEqual(await page.evaluate(()=>window.testMessages),['ready','launch:'+api+'/v1/auth/google/browser?launch='+launch]);
+        assert.equal(await page.getByLabel('Verification code').count(),0);assert.equal(await page.getByRole('button',{name:'Check sign-in'}).count(),0);
+        assert.ok(!calls.some(([path])=>path.endsWith('/finish')));
+        await page.evaluate(proof=>window.testNative.postMessage('proof:'+proof),proof);
+        await page.getByRole('button',{name:'Sign out of Google'}).waitFor();
+        assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).token,keys.profile),tokenGoogle);
+        assert.equal(calls.filter(([path])=>path.endsWith('/finish')).length,1);
+        assert.equal(calls.filter(([path])=>path.endsWith('/native-start')).length,1);
+        await page.evaluate(proof=>window.testNative.postMessage('proof:'+proof),proof);
+        await page.waitForTimeout(100);
+        assert.equal(calls.filter(([path])=>path.endsWith('/finish')).length,1);
+    }finally{await browser.close();}
+});

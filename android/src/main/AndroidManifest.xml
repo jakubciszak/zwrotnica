@@ -7,11 +7,18 @@
         android:theme="@style/GameTheme" android:allowBackup="false"
         android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true"
         android:supportsRtl="true">
-        <activity android:name=".GameActivity" android:exported="true"
+        <activity android:name=".GameActivity" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="switchyard.srv1201847.hstgr.cloud"
+                    android:path="/api/v1/auth/google/app-return" />
             </intent-filter>
         </activity>
     </application>

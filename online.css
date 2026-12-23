@@ -20,3 +20,6 @@
 .sw-online-dialog .sw-google-code{display:block;width:100%;margin:12px 0;padding:14px 6px;border:2px solid #292033;border-radius:8px;background:#ffdf75;font-size:clamp(25px,9vw,38px);letter-spacing:.14em;text-align:center;user-select:all;-webkit-user-select:all}
 .sw-online-dialog .sw-google-link{display:inline-block;text-decoration:none;color:#292033;padding:9px 11px;border:2px solid #292033;border-radius:6px;min-height:44px}
 .sw-online-dialog .sw-google-link[aria-disabled=true],.sw-online-dialog button:disabled{opacity:.6;cursor:not-allowed}
+
+.sw-google-button{background:#fff!important;color:#1f1f1f!important;border:1px solid #747775!important;border-radius:20px!important;font:500 14px/20px system-ui!important;display:flex;align-items:center;justify-content:center;gap:12px;min-height:44px}
+.sw-google-brand{width:20px;height:20px;flex-shrink:0}
