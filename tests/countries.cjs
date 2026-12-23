@@ -34,7 +34,7 @@ test('migration and country switching keep historic Polish progress and model se
     assert.equal(run("selectCampaignCountry('bad')"),false);
     assert.equal(run('gameCountry'),'us');
 });
-test('72 unique seeds, solvable generated boards, sequential gates and local locomotive unlocks',()=>{
+test('136 unique seeds, solvable generated boards, sequential gates and local locomotive unlocks',()=>{
     const {run}=game('pl-PL');
     const result=run(`(()=>{
         const seeds=new Set();let routes=0;const models=new Set();
@@ -55,7 +55,7 @@ test('72 unique seeds, solvable generated boards, sequential gates and local loc
         }
         return [seeds.size,routes,models.size];
     })()`);
-    assert.deepEqual(Array.from(result),[72,72,25]);
+    assert.deepEqual(Array.from(result),[136,136,25]);
     assert.equal(run('Object.keys(locomotiveSpecs).length'),25);
     assert.ok(run('Object.values(locomotiveSpecs).every(s=>s.sources?.length&&s.sources.every(url=>url.startsWith("https://")))'));
     assert.equal(run("locomotiveSpecs.eu160.speed"),160);

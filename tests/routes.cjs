@@ -8,7 +8,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../levels.js'), 'utf8');
 const campaignSource = ['countries.js','international-locomotives.js','locomotives.js','campaigns.js'].map(x=>fs.readFileSync(path.join(__dirname,'..',x),'utf8')).join('\n');
-const {generateLevel, timetable, levels,allCampaignBoards} = vm.runInNewContext(source + '\n' + campaignSource + '\n({generateLevel, timetable, levels,allCampaignBoards:countryList.flatMap(c=>{selectCampaignCountry(c.id);return campaignList.flatMap(c=>c.tiers.map((_,stage)=>campaignBoard(c.id,stage).board))})})');
+const {generateLevel, timetable, levels,allCampaignBoards,mountainBoards} = vm.runInNewContext(source + '\n' + campaignSource + '\n({generateLevel, timetable, levels,allCampaignBoards:countryList.flatMap(c=>{selectCampaignCountry(c.id);return campaignList.flatMap(c=>c.tiers.map((_,stage)=>campaignBoard(c.id,stage).board))}),mountainBoards:countryList.flatMap(country=>{selectCampaignCountry(country.id);return campaignList.filter(c=>["mountain","dolny-slask","bieszczady"].includes(c.id)).flatMap(c=>c.tiers.map((_,stage)=>campaignBoard(c.id,stage).board))})})');
 
 function simulate({w, h, start, services, sw, grid, m, gate, detour, bonus}, long = false) {
     const rails = [...grid].map(Number);
@@ -125,17 +125,16 @@ test('All 20 stages produce different, solvable routes within the click target',
     }
 });
 
-test('All 72 campaign seeds satisfy every route and the exact click budget',()=>{
-    assert.equal(allCampaignBoards.length,72);
+test('All 136 campaign seeds satisfy every route and the exact click budget',()=>{
+    assert.equal(allCampaignBoards.length,136);
     for(const board of allCampaignBoards){
         const direct=simulate(board);
         if(board.detour)assert.ok(simulate(board,true)>direct);
     }
 });
 
-test('All 24 mountain missions provide a distinct mandatory detour',()=>{
-    const mountainBoards=allCampaignBoards.filter((_,i)=>i%24>=8&&i%24<16);
-    assert.equal(mountainBoards.length,24);
+test('All 40 mountain missions provide a distinct mandatory detour',()=>{
+    assert.equal(mountainBoards.length,40);
     for(const board of mountainBoards){
         assert.ok(board.detour);
         const {train,marker}=board.detour,service=board.services[train];

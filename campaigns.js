@@ -5,14 +5,217 @@ function seededRandom(seed) {
     let state=seed>>>0;
     return ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
 }
-const polishCampaigns=Object.freeze([
+const originalCampaigns=Object.freeze([
     {id:'city',name:'Miasto',description:'Rozwoź pasażerów. Opanuj tory, objazdy i pierwsze dwa pociągi.',icon:'▦',tiers:[0,1,2,3,4,5,6,7],seed:0x24971a20},
     {id:'mountain',name:'Góry',description:'W górach objazd jest obowiązkowy. Odwiedź oznaczone stacje i otwórz pierwszy most.',icon:'▲',tiers:[4,5,6,8,9,10,12,13],seed:0x4ab732c1},
     {id:'port',name:'Port',description:'Zostań dyspozytorem portu. Wypuszczaj składy B i C ręcznie po zwolnieniu toru i ustawiaj rozjazdy.',icon:'◆',tiers:[7,10,11,12,14,15,16,19],seed:0x793123de}
 ].map(c=>Object.freeze({...c,tiers:Object.freeze(c.tiers)})));
+const polishRegionDetails=Object.freeze({
+  "city": {
+    "region": "Mazowsze",
+    "route": "Warszawa → Otwock → Celestynów",
+    "fact": "Stolica Polski leży nad Wisłą. Jej odbudowane Stare Miasto jest wpisane na listę UNESCO."
+  },
+  "mountain": {
+    "region": "Podhale i Tatry",
+    "route": "Chabówka → Nowy Targ → Poronin → Zakopane",
+    "fact": "Rysy (2499 m) są najwyższym punktem Polski. Kolej kończy swój bieg w Zakopanem; szczyty podziwiamy z doliny."
+  },
+  "port": {
+    "region": "Pomorze i Hel",
+    "route": "Gdynia → Reda → Władysławowo → Jastarnia → Hel",
+    "fact": "Kolej na Półwyspie Helskim biegnie wąskim pasem lądu pomiędzy Bałtykiem a Zatoką Pucką."
+  },
+  "mazury": {
+    "region": "Warmia i Mazury",
+    "route": "Olsztyn → Korsze → Giżycko → Ełk",
+    "fact": "Kolej prowadzi przez krainę jezior, lasów i śluz. Giżycko leży pomiędzy jeziorami Niegocin i Kisajno."
+  },
+  "podlasie": {
+    "region": "Podlasie",
+    "route": "Białystok → Bielsk Podlaski → Czeremcha → Hajnówka",
+    "fact": "Hajnówka to brama do Puszczy Białowieskiej, ostoi żubra."
+  },
+  "wielkopolska": {
+    "region": "Wielkopolska",
+    "route": "Poznań → Pobiedziska → Gniezno",
+    "fact": "Gniezno było jednym z najważniejszych ośrodków pierwszych Piastów. Wielkopolska zachwyca polami i tradycją kolejową."
+  },
+  "dolny-slask": {
+    "region": "Dolny Śląsk",
+    "route": "Wrocław → Jaworzyna Śląska → Wałbrzych → Jelenia Góra",
+    "fact": "Z Wrocławia można pojechać koleją w Sudety. Jaworzyna Śląska ma muzeum kolejnictwa."
+  },
+  "gorny-slask": {
+    "region": "Górny Śląsk",
+    "route": "Katowice → Chorzów Batory → Ruda Śląska → Gliwice",
+    "fact": "Górny Śląsk wyrósł wokół górnictwa, hutnictwa i gęstej sieci kolejowej. Ceglane osiedla przypominają przemysłową historię regionu."
+  },
+  "bieszczady": {
+    "region": "Bieszczady",
+    "route": "Sanok → Zagórz → Ustrzyki Dolne",
+    "fact": "Bieszczadzkie połoniny to rozległe górskie łąki. Sanok i Zagórz są kolejowymi bramami regionu."
+  },
+  "zachodnie-pomorze": {
+    "region": "Pomorze Zachodnie",
+    "route": "Szczecin → Goleniów → Wolin → Świnoujście",
+    "fact": "Wyspa Wolin łączy klifowe wybrzeże Bałtyku z lasami Wolińskiego Parku Narodowego. Pociągi docierają do Świnoujścia na Wolinie."
+  },
+  "malopolska": {
+    "region": "Małopolska",
+    "route": "Kraków → Kraków Płaszów → Wieliczka Rynek-Kopalnia",
+    "fact": "Wieliczka jest słynna z zabytkowej kopalni soli wpisanej na listę UNESCO. Do miasta prowadzi prawdziwa linia kolejowa."
+  }
+});
+const polishCampaigns=Object.freeze([...originalCampaigns, ...[
+  {
+    "id": "mazury",
+    "name": "Warmia i Mazury",
+    "description": "Wśród jezior prowadź pociągi przez rozjazdy i mosty.",
+    "icon": "≈",
+    "tiers": [
+      2,
+      3,
+      4,
+      5,
+      7,
+      9,
+      10,
+      12
+    ],
+    "seed": 1102951282,
+    "theme": "lake"
+  },
+  {
+    "id": "podlasie",
+    "name": "Podlasie",
+    "description": "Przeprowadź składy przez leśne odcinki i kontroluj rozjazdy.",
+    "icon": "♣",
+    "tiers": [
+      3,
+      4,
+      6,
+      7,
+      8,
+      11,
+      12,
+      14
+    ],
+    "seed": 1553078805,
+    "theme": "forest"
+  },
+  {
+    "id": "wielkopolska",
+    "name": "Wielkopolska",
+    "description": "Zarządzaj rozjazdami na otwartej trasie i zwiększaj liczbę pociągów.",
+    "icon": "▥",
+    "tiers": [
+      2,
+      4,
+      5,
+      7,
+      9,
+      11,
+      13,
+      16
+    ],
+    "seed": 3558604440,
+    "theme": "fields"
+  },
+  {
+    "id": "dolny-slask",
+    "name": "Dolny Śląsk",
+    "description": "Wśród sudeckich wzgórz opanuj obowiązkowe objazdy i mosty.",
+    "icon": "▲",
+    "tiers": [
+      4,
+      5,
+      7,
+      9,
+      10,
+      12,
+      14,
+      17
+    ],
+    "seed": 1787375076,
+    "theme": "mountain"
+  },
+  {
+    "id": "gorny-slask",
+    "name": "Górny Śląsk",
+    "description": "Prowadź kilka składów przez przemysłowe węzły kolejowe.",
+    "icon": "▦",
+    "tiers": [
+      6,
+      7,
+      9,
+      10,
+      12,
+      14,
+      16,
+      19
+    ],
+    "seed": 661503609,
+    "theme": "industry"
+  },
+  {
+    "id": "bieszczady",
+    "name": "Bieszczady",
+    "description": "Wygraj z długimi objazdami i mostami w karpackich dolinach.",
+    "icon": "▲",
+    "tiers": [
+      4,
+      5,
+      6,
+      8,
+      10,
+      12,
+      15,
+      18
+    ],
+    "seed": 2015613337,
+    "theme": "hills"
+  },
+  {
+    "id": "zachodnie-pomorze",
+    "name": "Pomorze Zachodnie",
+    "description": "Wypuszczaj składy ręcznie po zwolnieniu toru przy wybrzeżu.",
+    "icon": "◆",
+    "tiers": [
+      7,
+      8,
+      10,
+      11,
+      13,
+      15,
+      17,
+      19
+    ],
+    "seed": 2661835793,
+    "theme": "port"
+  },
+  {
+    "id": "malopolska",
+    "name": "Małopolska",
+    "description": "Rozwiązuj złożone układy torów i rozjazdów w rejonie Krakowa.",
+    "icon": "▦",
+    "tiers": [
+      4,
+      6,
+      8,
+      10,
+      12,
+      15,
+      17,
+      19
+    ],
+    "seed": 3034786567,
+    "theme": "city"
+  }
+].map(c=>Object.freeze({...c,tiers:Object.freeze(c.tiers)}))]);
 function campaignsForCountry(id){
     const c=countryById(id);
-    return id==='pl'?polishCampaigns:Object.freeze(polishCampaigns.map((campaign,i)=>Object.freeze({...campaign,seed:c.seeds[i]})));
+    return id==='pl'?polishCampaigns:Object.freeze(originalCampaigns.map((campaign,i)=>Object.freeze({...campaign,seed:c.seeds[i]})));
 }
 let campaignList=campaignsForCountry(gameCountry);
 const campaignById=id=>campaignList.find(c=>c.id===id);

@@ -8,7 +8,7 @@ const source=['levels.js','countries.js','international-locomotives.js','locomot
 const {
     campaignList,campaignBoard,campaignAvailable,campaignPrerequisites,campaignResume,campaignUnlocked,campaignTotals,awardCampaign,createCampaignProgress,campaignRoutes,campaignSkins
 }=vm.runInNewContext(source+'\n({campaignList,campaignBoard,campaignAvailable,campaignPrerequisites,campaignResume,campaignUnlocked,campaignTotals,awardCampaign,createCampaignProgress,campaignRoutes,campaignSkins})');
-test('24 ordered deterministic campaign boards are unique and have valid routes',()=>{
+test('88 ordered deterministic Polish campaign boards are unique and have valid routes',()=>{
     const boards=new Set(),seeds=new Set();
     for(const campaign of campaignList){
         assert.equal(campaign.tiers.length,8);
@@ -27,7 +27,7 @@ test('24 ordered deterministic campaign boards are unique and have valid routes'
             }
         }
     }
-    assert.equal(boards.size,24);
+    assert.equal(boards.size,88);
 });
 test('campaign unlocks are sequential and preserve best stars and points',()=>{
     const data=createCampaignProgress(null);
@@ -99,4 +99,18 @@ test('legacy later-campaign achievements are retained and replayable, without gr
     for(let stage=0;stage<8;stage++)awardCampaign(data,'mountain',stage,1,100);
     assert.equal(campaignUnlocked(data,'port'),2);
     assert.ok(awardCampaign(data,'port',2,2,130));
+});
+
+test('regional expansion appends all eight new campaigns without changing initial campaign identities and gates',()=>{
+    assert.deepEqual(Array.from(campaignList.slice(0,3), c=>c.id),['city','mountain','port']);
+    assert.equal(campaignList[0].seed,0x24971a20);assert.equal(campaignList[1].seed,0x4ab732c1);assert.equal(campaignList[2].seed,0x793123de);
+    assert.deepEqual(Array.from(campaignList.slice(0,3),c=>Array.from(c.tiers)),[[0,1,2,3,4,5,6,7],[4,5,6,8,9,10,12,13],[7,10,11,12,14,15,16,19]]);
+    const old={version:1,routes:Object.fromEntries(['city','mountain','port'].map(id=>[id,Array.from({length:8},()=>({stars:2,points:123}))])),last:{id:'port',stage:7},skin:'midnight'};
+    const data=createCampaignProgress(old);
+    assert.equal(data.skin,'midnight');assert.equal(campaignTotals(data).completed,24);
+    assert.equal(campaignTotals(data).points,24*123);assert.equal(campaignTotals(data).total,88);
+    assert.equal(campaignUnlocked(data,'mazury'),0);assert.equal(campaignUnlocked(data,'podlasie'),-1);
+    assert.equal(campaignResume(data).id,'mazury');
+    for(let i=0;i<8;i++)awardCampaign(data,'mazury',i,2,123);
+    assert.equal(campaignUnlocked(data,'podlasie'),0);
 });

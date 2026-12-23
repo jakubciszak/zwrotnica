@@ -133,7 +133,7 @@ function openTutorial(){
     $('#tutorialSkip').onclick=()=>{rememberTutorial();resumeCurrent()};
     $('#tutorialRules').onclick=help;
 }
-function campaignCity(id){return countryById(gameCountry).cities[campaignList.findIndex(c=>c.id===id)]}
+function campaignCity(id){return internationalCountryMaps[gameCountry].places[campaignList.findIndex(c=>c.id===id)]?.city||''}
 function countryPicker(back=showHome){
     if(onlineActive())return;
     show(tr('Wybierz kraj'),'<p>'+tr('Każdy kraj ma własną mapę, trasy i kolekcję. Postępy są zapisywane osobno.')+'</p><div class="country-options">'+countryList.map(country=>'<button class="campaign-card country-option" data-country="'+country.id+'" aria-pressed="'+(gameCountry===country.id)+'"><span class="country-flag">'+country.flag+'</span><span class="campaign-info"><strong>'+tr(country.name)+'</strong><small>'+country.cities.map(tr).join(' → ')+'</small></span><span aria-hidden="true">'+(gameCountry===country.id?'✓':'›')+'</span></button>').join('')+'</div>'+choice('country-back',tr('Wróć'),false));
@@ -201,7 +201,7 @@ function homeSettings(){
 }
 
 const onlineActive=()=>challengeConfig!==null;
-const currentTheme=()=>campaignId||'mountain';
+const currentTheme=()=>campaignById(campaignId)?.theme||campaignId||'mountain';
 const stageIndex=()=>campaignId?campaignStage:level;
 const stageCount=()=>campaignId?campaignById(campaignId).tiers.length:levels.length;
 const stageName=()=>campaignId?tr(campaignById(campaignId).name):onlineActive()?tr('Wyzwanie'):practice?tr('Trening'):tr('Poziom');
@@ -286,7 +286,7 @@ function starLimit(){
 }
 // Mountains require the detour: the physical switch still determines the
 // route actually driven, while planning/hints prefer the required route.
-function mountainMission(){return campaignId==='mountain'&&!onlineActive()&&!practice&&!!l?.detour}
+function mountainMission(){return (campaignId==='mountain'||['dolny-slask','bieszczady'].includes(campaignId))&&!onlineActive()&&!practice&&!!l?.detour}
 function mountainDetourDone(){return mountainMission()&&fleet[l.detour.train].passed.has(l.detour.marker)&&(l.bonus===null||stationVisited)}
 function updateMission(){
     $('#points').textContent=points().total;
@@ -687,7 +687,7 @@ const letters='ABC';
 // The port is a dispatcher campaign. Ordinary/offline classic and ranked
 // runs keep the original automatic departure schedule and replay rules.
 function portDispatchMode(){
-    return campaignId==='port'&&!practice&&!onlineActive()&&!!fleet&&fleet.length>1;
+    return (campaignId==='port'||campaignId==='zachodnie-pomorze')&&!practice&&!onlineActive()&&!!fleet&&fleet.length>1;
 }
 function nextPortDispatch(){return portDispatchMode()?fleet.find(f=>!f.launched):null}
 function portDispatchStatus(f=nextPortDispatch()){
@@ -1223,56 +1223,35 @@ function pauseGame(){
     $('#continue').onclick=dismiss;$('#again').onclick=retry;$('#browse').onclick=picker;$('#pause-home').onclick=showHome;
 }
 function exitPicker(){if(homeVisible())dismiss();else if(mode==='won'||mode==='lost')result();else dismiss()}
-// Original stylised outline of Poland. Nodes use approximate real-world
-// positions on the Baltic coast, Mazovian plain and Carpathian foothills.
-const campaignPlaces={
-    city:{city:'Warszawa',x:244,y:157,number:1},
-    mountain:{city:'Chabówka',x:208,y:281,number:2},
-    port:{city:'Gdynia',x:165,y:48,number:3}
-};
-const campaignOutline='M39 98 L36 86 43 75 54 68 64 66 78 57 90 49 109 40 127 36 144 32 156 39 166 48 170 57 179 56 184 45 191 42 204 47 211 52 230 51 254 52 278 51 294 55 304 66 305 88 311 101 306 113 316 126 316 139 327 152 329 164 319 177 323 189 315 199 325 215 332 231 328 243 316 251 313 263 290 273 278 282 263 294 248 285 232 289 216 284 205 292 191 282 176 284 167 274 154 281 143 270 133 267 124 257 111 247 103 236 91 239 82 247 68 243 60 233 55 220 50 209 38 204 32 191 28 178 31 164 28 151 25 139 29 128 35 115 31 105 Z';
-function mapTrack(d,unlocked){
-    return '<path class="map-track-base" d="'+d+'"/><path class="map-track '+(unlocked?'map-track-open':'')+'" d="'+d+'"/>';
-}
+// Exact geographic anchors, with compact pins and separate accessible region cards.
 function campaignMapNode(c){
-    const routes=campaignRoutes(campaignProgress,c.id),place=gameCountry==='pl'?campaignPlaces[c.id]:internationalCountryMaps[gameCountry].places[campaignList.indexOf(c)];
+    const routes=campaignRoutes(campaignProgress,c.id),place=internationalCountryMaps[gameCountry].places[campaignList.indexOf(c)];
     const available=campaignAvailable(campaignProgress,c.id),complete=routes.length===c.tiers.length;
     const state=complete?'complete':available?'available':'locked';
     const prerequisite=campaignList.slice(0,campaignList.indexOf(c)).find(previous=>campaignRoutes(campaignProgress,previous.id).length!==previous.tiers.length);
-    const aria=tr(place.city)+' · '+tr(c.name)+' · '+routes.length+'/'+c.tiers.length+' '+tr('tras')+
+    const region=gameCountry==='pl'?polishRegionDetails[c.id].region:c.name;
+    const aria=tr(place.city)+' · '+tr(region)+' · '+routes.length+'/'+c.tiers.length+' '+tr('tras')+
         (!available&&prerequisite?'. '+tr('Najpierw ukończ: ')+tr(prerequisite.name):available&&!campaignPrerequisites(campaignProgress,c.id)?'. '+tr('Dostępne ukończone trasy'):'. '+tr(complete?'Ukończona':'Odblokowana'));
-    return '<button class="map-node map-'+c.id+' map-'+state+'" data-campaign="'+c.id+'" data-map-state="'+state+'" data-label-position="'+(place.labelPosition||'')+'" style="--map-x:'+place.x/3.6+'%;--map-y:'+place.y/3.3+'%" aria-label="'+aria+'" '+(available?'':'disabled')+'>'+
-        '<span class="map-node-pin" aria-hidden="true">'+(complete?'✓':available?place.number:'<svg viewBox="0 0 20 20" width="17" height="17"><path d="M5 8V5a5 5 0 0 1 10 0v3M4 8h12v10H4z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="10" cy="12" r="1.5" fill="currentColor"/></svg>')+'</span>'+
-        '<span class="map-node-label"><strong>'+tr(place.city)+'</strong><span>'+tr(c.name)+' · '+routes.length+'/'+c.tiers.length+'</span></span></button>';
+    return '<button class="map-node map-'+c.id+' map-'+state+'" data-campaign="'+c.id+'" data-map-state="'+state+'" data-label-position="'+(place.labelPosition||'')+'" style="--map-x:'+(place.pinX??place.x)/3.6+'%;--map-y:'+(place.pinY??place.y)/3.3+'%" aria-label="'+aria+'" '+(available?'':'disabled')+'>'+
+        '<span class="map-node-pin" aria-hidden="true">'+(complete?'✓':available||gameCountry==='pl'?place.number:'<svg viewBox="0 0 20 20" width="17" height="17"><path d="M5 8V5a5 5 0 0 1 10 0v3M4 8h12v10H4z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="10" cy="12" r="1.5" fill="currentColor"/></svg>')+'</span>'+
+        '<span class="map-node-label"><strong>'+tr(place.city)+'</strong><span>'+tr(region)+' · '+routes.length+'/'+c.tiers.length+'</span></span></button>';
+}
+function campaignRegionCard(c,i){
+    const detail=polishRegionDetails[c.id],routes=campaignRoutes(campaignProgress,c.id);
+    const available=campaignAvailable(campaignProgress,c.id),complete=routes.length===c.tiers.length;
+    return '<button class="region-card '+(complete?'region-complete':available?'region-open':'region-locked')+'" data-region="'+c.id+'" '+(available?'':'disabled')+'><span class="region-number" aria-hidden="true">'+(complete?'✓':i+1)+'</span><span class="region-info"><strong>'+tr(detail.region)+'</strong><small>'+tr(detail.route)+'</small></span><span class="region-count">'+routes.length+'/'+c.tiers.length+' '+(available?'':'🔒')+'</span></button>';
 }
 function campaignMap(){
-    if(gameCountry!=='pl')return renderInternationalMap(gameCountry,campaignList.map(campaignMapNode).join(''),[campaignPrerequisites(campaignProgress,'mountain'),campaignPrerequisites(campaignProgress,'port')],tr)+
-        '<p class="map-note"><strong>'+countryById(gameCountry).cities.map(tr).join(' → ')+'</strong><br>'+tr('Ukończ 8 tras, aby odblokować kolejny region.')+'<br><span class="map-key map-key-open"></span> '+tr('Odblokowana')+' &nbsp; <span class="map-key map-key-locked"></span> '+tr('Zablokowana')+'</p>';
-    const city=campaignPrerequisites(campaignProgress,'mountain');
-    const port=campaignPrerequisites(campaignProgress,'port');
-    const mountains='M244 157 Q234 180 201 201 Q171 222 193 250 L208 281';
-    const coast='M208 281 Q142 251 125 205 Q103 164 125 122 Q142 89 165 48';
-    return '<div class="campaign-map" role="group" aria-label="'+tr('Mapa kolejowa Polski')+'"><svg viewBox="0 0 360 330" preserveAspectRatio="xMidYMid meet" class="map-art" aria-hidden="true">'+
-        '<defs><linearGradient id="map-land" x1="0" x2="0.8" y1="0" y2="1"><stop stop-color="#557c61"/><stop offset="1" stop-color="#314f45"/></linearGradient>'+
-        '<linearGradient id="map-sea" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#26475e"/><stop offset="1" stop-color="#182c3f"/></linearGradient>'+
-        '<clipPath id="map-border-clip"><path d="'+campaignOutline+'"/></clipPath></defs>'+
-        '<rect width="360" height="330" fill="url(#map-sea)"/><g stroke="#75949f" opacity=".19" fill="none">'+
-        '<path d="M6 17 Q55 8 109 20 T210 18 M8 29 Q59 20 97 30 T193 28 M14 41 Q51 34 85 43 T152 40 M4 55 Q42 47 60 56 M11 310h338 M11 320h338"/>'+
-        '</g><path d="'+campaignOutline+'" fill="#0b1c2a" transform="translate(0 5)" opacity=".8"/>'+
-        '<path d="'+campaignOutline+'" fill="url(#map-land)" stroke="#d1c990" stroke-width="1.5" stroke-linejoin="round"/>'+
-        '<g clip-path="url(#map-border-clip)" fill="none" stroke="#a2c39a" stroke-width="1" opacity=".19">'+
-        '<path d="M25 92 Q64 80 110 110 T203 119 T302 100 M17 116 Q73 105 93 125 T199 143 T332 130 M10 180 Q65 144 120 178 T238 187 T347 163 M18 215 Q60 190 135 205 T235 222 T335 203 M37 257 Q90 239 130 260 T223 277 T339 250 M120 60 Q142 100 118 140 T164 214 M284 60 Q255 120 280 166 T267 250"/>'+
-        '</g><g stroke="#88bdcc" stroke-width="2.5" stroke-linecap="round" fill="none" opacity=".65">'+
-        '<path d="M165 48 Q170 78 157 96 T201 127 Q238 136 244 157 T220 206 Q194 238 208 281"/>'+
-        '<path d="M29 123 Q47 138 42 172 T82 224 Q102 235 116 248"/></g>'+
-        '<g fill="#203f35" opacity=".9"><path d="M165 256l10-17 10 17h-6v8h-8v-8z M228 263l10-17 10 17h-6v8h-8v-8z M248 279l10-18 10 18h-6v8h-8v-8z M81 132l7-12 7 12h-4v7h-5v-7z M103 142l7-12 7 12h-4v7h-5v-7z M287 110l7-12 7 12h-4v7h-5v-7z"/></g>'+
-        '<text x="81" y="23" class="map-water-label">'+tr('Morze Bałtyckie')+'</text>'+
-        '<text x="66" y="189" class="map-country-label">'+tr('POLSKA')+'</text>'+
-        mapTrack(mountains,city)+mapTrack(coast,port)+
-        '<g class="map-compass" transform="translate(327 29)"><circle r="17" fill="#192c3c" stroke="#839da3"/><path d="M0 -12L5 5 0 2 -5 5z" fill="#e1dcaf"/><text x="0" y="-20" text-anchor="middle" fill="#c6d9db">N</text></g></svg>'+
-        campaignList.map(campaignMapNode).join('')+'</div>'+
-        '<p class="map-note"><strong>'+tr('Miasto')+' → '+tr('Góry')+' → '+tr('Port')+'</strong><br>'+tr('Ukończ 8 tras, aby odblokować kolejny region.')+'<br>'+
-        '<span class="map-key map-key-open"></span> '+tr('Odblokowana')+' &nbsp; <span class="map-key map-key-locked"></span> '+tr('Zablokowana')+'</p>';
+    const pl=gameCountry==='pl',map=internationalCountryMaps[gameCountry];
+    const open=pl?campaignList.map(c=>campaignAvailable(campaignProgress,c.id)):[campaignPrerequisites(campaignProgress,'mountain'),campaignPrerequisites(campaignProgress,'port')];
+    const art=renderInternationalMap(gameCountry,campaignList.map(campaignMapNode).join(''),open,tr);
+    const legend='<p class="map-note">'+tr('Ukończ 8 tras, aby odblokować kolejny region.')+'<br><span class="map-key map-key-open"></span> '+tr('Odblokowana')+' &nbsp; <span class="map-key map-key-locked"></span> '+tr('Zablokowana')+'</p>';
+    if(!pl)return art+legend;
+    // The thin Hel peninsula is accurately present in the full country outline;
+    // an enlarged inset shows its geography even on the smallest phones.
+    const inset='<div class="hel-inset"><svg viewBox="150 13 29 27" aria-hidden="true"><rect x="150" y="13" width="29" height="27" fill="#26475e"/><path d="'+map.outline+'" fill="#557c61" stroke="#d1c990" stroke-width=".2"/><path d="'+map.tracks[2]+'" fill="none" stroke="#ffcf61" stroke-width=".35"/><circle cx="'+map.hel[0]+'" cy="'+map.hel[1]+'" r=".45" fill="#ffefb9"/></svg><div><strong>'+tr('Półwysep Helski')+'</strong><small>Gdynia → Hel</small></div></div>';
+    return art+inset+legend+'<p class="map-note">'+tr('Korytarze kolejowe i krajobrazy są inspirowane rzeczywistymi miejscami. Plansze gry są fikcyjne.')+'<br>'+tr('Natural Earth 1:10m · schemat edukacyjny')+'</p>'+
+        '<h3 class="region-heading">'+tr('Odkrywaj Polskę')+'</h3><div class="region-list">'+campaignList.map(campaignRegionCard).join('')+'</div>';
 }
 const practiceHtml=()=>tr('<div class="practice"><strong>Trening bez zapisu</strong><div><button data-try="4">Objazd</button><button data-try="6">Premia</button><button data-try="7">2 pociągi</button><button data-try="13">Most</button><button data-try="16">Pętla</button><button data-try="19">Finał</button></div></div>');
 function bindPractice(){
@@ -1293,7 +1272,7 @@ function picker(){
         practiceHtml()+choice('back',tr(homeVisible()?'Wróć do menu':'Wróć do gry'),false),
         homeVisible()||mode!=='won'&&mode!=='lost');
     $('#mapCountry').onclick=()=>countryPicker(picker);
-    modal.querySelectorAll('[data-campaign]:enabled').forEach(button=>button.onclick=()=>campaignPicker(button.dataset.campaign));
+    modal.querySelectorAll('[data-campaign]:enabled, [data-region]:enabled').forEach(button=>button.onclick=()=>campaignPicker(button.dataset.campaign||button.dataset.region));
     if($('#online'))$('#online').onclick=challengePanel;
     $('#classic').onclick=classicPicker;
     $('#profile').onclick=profilePicker;
@@ -1312,7 +1291,8 @@ function campaignPicker(id){
             (enabled?pad(stage+1)+(result?'<span class="stars">'+'★'.repeat(result.stars)+'</span>':''):'<canvas data-icon="lock"></canvas>')+
             '<span class="size">'+levels[tier].w+'×'+levels[tier].h+'</span>'+(result?'<span class="record">'+result.points+tr(' pkt</span>'):'')+'</button>';
     }).join('');
-    show(tr(campaignCity(id))+' · '+tr(c.name),'<div class="campaign-hero campaign-'+id+'"><span aria-hidden="true">'+c.icon+'</span><p>'+tr(c.description)+'</p></div>'+
+    const detail=gameCountry==='pl'?polishRegionDetails[id]:null;
+    show(tr(campaignCity(id))+' · '+tr(detail?.region||c.name),'<div class="campaign-hero campaign-'+id+'"><span aria-hidden="true">'+c.icon+'</span><p>'+tr(c.description)+'</p></div>'+(detail?'<div class="region-fact"><strong>'+tr(detail.route)+'</strong><p>'+tr(detail.fact)+'</p></div>':'')+
         '<div id="pick" class="campaign-pick">'+buttons+'</div><p>'+tr('Ukończone trasy: ') +routes.length+'/'+c.tiers.length+'</p>'+
         '<p>'+tr(campaignPrerequisites(campaignProgress,id)?'Każda plansza odblokowuje następną. Powtórz ją, żeby zdobyć więcej gwiazdek lub punktów.':'Dostępne ukończone trasy. Wróć po ukończeniu poprzednich kampanii, aby odblokować kolejne.')+'</p>'+
         choice('resume-stage',routes.length===c.tiers.length||!campaignPrerequisites(campaignProgress,id)?tr('Powtórz ostatnią trasę'):tr('Graj dalej'))+
@@ -1362,7 +1342,8 @@ function badgeList(){
         ['perfect','Mistrz manewrów','Zdobądź 3 gwiazdki na jednej trasie',total.perfect>=1],
         ['stars','Dyspozytor','Zdobądź 12 gwiazdek w kampaniach',total.stars>=12],
         ['campaign','Ostatnia stacja','Ukończ wszystkie trasy dowolnej kampanii',total.campaigns>=1],
-        ['all','Kolejowy globtroter','Ukończ wszystkie trzy kampanie',total.campaigns===3]
+        ['all','Kolejowy globtroter','Ukończ wszystkie trzy kampanie',campaignList.slice(0,3).every(c=>campaignRoutes(campaignProgress,c.id).length===c.tiers.length)],
+        ...(gameCountry==='pl'?[['all-polish','Wszystkie regiony Polski','Ukończ wszystkie regiony Polski',campaignList.every(c=>campaignRoutes(campaignProgress,c.id).length===c.tiers.length)]]:[])
     ];
 }
 function earnedCollectionKeys(){
