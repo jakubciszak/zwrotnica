@@ -60,6 +60,8 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
                     while(tiles[i]!==goal){if(count++>=4)throw Error('unsolvable');document.querySelector('[data-i="'+i+'"]').click();}
                 }
                 document.querySelector('#go').click();
+                if(!document.querySelector('#fastForward').hidden||!document.querySelector('#fastForward').disabled)throw Error('Ranked speed control exposed');
+                changePlayback();if(playbackRate!==1)throw Error('Ranked playback changed');
                 // Speed up the test clock while exercising the same fixed-step engine and hooks.
                 while(mode==='run'&&elapsed<180){SwitchyardOnline.tick();advance(.025);}
                 if(mode!=='won')throw Error('not won');

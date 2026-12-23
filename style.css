@@ -402,4 +402,13 @@ canvas{width:auto}
 
 .home-engine.no-steam .steam{display:none;animation:none}
 
-.spec-heading{text-align:left;margin:12px 0 6px;font-size:15px;color:#ffdd80}.technical-specs{grid-template-columns:repeat(2,minmax(0,1fr))}.technical-specs div:last-child{grid-column:auto}.technical-specs .spec-note{display:block;color:#b6cadd;font-size:11px;margin-top:3px;overflow-wrap:anywhere}
+.spec-heading{text-align:left;margin:12px 0 6px;font-size:15px;color:#ffdd80}.technical-specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;text-align:left;margin:12px 0}.technical-specs div{min-width:0;padding:8px;border-radius:6px;border:1px solid #516178;background:#25364c}.technical-specs small,.technical-specs strong{display:block;overflow-wrap:anywhere}.technical-specs small{color:#bac9d8;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.03em}.technical-specs strong{margin-top:4px;font-size:15px;color:#fff4d8}.technical-specs div:last-child{grid-column:auto}.technical-specs .spec-note{display:block;color:#b6cadd;font-size:11px;margin-top:3px;overflow-wrap:anywhere}
+/* A compact travel-only speed control, with a large touch target. */
+#fastForward{flex-direction:column;gap:0;line-height:1;font-family:monospace;font-weight:900;min-width:44px;min-height:44px}
+#fastForward span{font-size:clamp(16px,calc(26 * var(--unit)),27px);line-height:.75}
+#fastForward strong{font-size:clamp(13px,calc(19 * var(--unit)),20px)}
+#fastForward[data-rate="2"],#fastForward[data-rate="4"]{color:#ffd36d}
+@media (max-width:600px) and (orientation:portrait){
+    #controls:has(#fastForward:not([hidden])){gap:clamp(6px,2.4vw,12px)}
+    #controls:has(#fastForward:not([hidden])) #go{width:clamp(105px,42vw,230px)}
+}
