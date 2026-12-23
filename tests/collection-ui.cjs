@@ -19,7 +19,7 @@ test('collection: earn a real locomotive, preview its facts, equip and preserve 
             const i=await page.evaluate(()=>corrections()[0][0]);await page.locator('[data-i="'+i+'"]').tap();
         }
         assert.equal(await page.evaluate(()=>corrections().length),0);await page.locator('#go').tap();await page.evaluate(()=>{for(let i=0;i<2000&&mode==='run';i++)advance(.025);advance(1.05)});
-        await page.locator('#reward-collection').waitFor();assert.ok((await page.locator('.reward').innerText()).includes('Pt47'));await page.locator('#reward-collection').tap();
+        await page.locator('#reward-collection').waitFor();assert.ok((await page.locator('.reward').filter({hasText:'Pt47'}).innerText()).includes('Pt47'));await page.locator('#reward-collection').tap();
         assert.equal(await page.locator('.collection-card.unlocked').count(),1);await page.locator('[data-model="pt47"]').tap();assert.ok((await page.locator('.collection-facts').innerText()).includes('1948–1951'));assert.ok((await page.locator('.collection-story').innerText()).includes('180'));assert.ok((await page.locator('.technical-specs').innerText()).includes('110 km/h'));assert.ok((await page.locator('.technical-specs').innerText()).includes('127 kN'));
         await page.locator('#equip-model').tap();assert.equal(await page.evaluate(()=>campaignProgress.skin),'pt47');assert.equal(await page.locator('[data-model="pt47"].selected').count(),1);
         await page.reload();await page.locator('#home:not([hidden])').waitFor();assert.equal(await page.locator('#homeCollection').textContent(),'1/9');assert.equal(await page.evaluate(()=>campaignProgress.skin),'pt47');
