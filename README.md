@@ -1,4 +1,4 @@
-# Zwrotnica
+# Zwrotnica / Switchyard
 
 [Zagraj w przeglądarce](https://jakubciszak.github.io/zwrotnica/)
 
@@ -27,7 +27,7 @@ Każdy kolejny etap daje więcej czasu od pierwszego ruchu do odjazdu. W trybie 
 | Normalny | 30 s | 80 s | 100% | 100% |
 | Trudny | 18 s | 48 s | 135% | 85% |
 
-## Kampania
+## Klasyka: 20 losowanych poziomów
 
 Każdy poziom dodaje jeden rząd albo jedną kolumnę. Pierwsza plansza ma 28 pól, ostatnia 200. W pionie gra obraca całą planszę.
 
@@ -52,7 +52,21 @@ Na poziomach 17, 19 i 20 skład B musi wrócić z kluczem na te same tory. Na pi
 - Jeśli pola są małe, wybierz lupę i przeciągaj planszę palcem lub myszą. Przy odjeździe pociągu zobaczysz ponownie całą trasę.
 - Wybierz numer poziomu, aby otworzyć listę tras i treningi.
 
-Odblokowane poziomy i najlepsze wyniki są wspólne dla wszystkich trybów trudności. Zapisują się lokalnie w przeglądarce. Trening nie zmienia postępu.
+W Klasyce odblokowane poziomy i najlepsze wyniki są wspólne dla wszystkich trybów trudności. Zapisują się lokalnie w przeglądarce. Trening nie zmienia postępu. Kampanie mają własne zapisy postępu i stałe plansze.
+
+## Kampanie i postępy (0.2)
+
+Wybierz poziom i otwórz **Kampanie**. Miasto, Góry i Port zawierają po osiem stałych tras generowanych deterministycznie; ukończenie trasy odblokowuje następną. Gwiazdki, najlepsze wyniki, odznaki i nowe wyglądy lokomotyw zachęcają do udoskonalania rozwiązań. Klasyka i trening pozostają dostępne; poprzednie zapisy lokalne są zachowane.
+
+## Online
+
+Otwórz **Online** w menu wyboru tras. Włącz opcjonalny profil z losowym pseudonimem, aby:
+
+- rozegrać wspólną trasę dnia (UTC), porównać wyniki dzienne i miesięczne;
+- utworzyć prywatny pojedynek, skopiować kod lub link, zaprosić znajomego i porównać najlepsze wyniki na tej samej planszy;
+- rozegrać rewanż z nowym kodem. Rozgrywka jest asynchroniczna, więc uczestnicy nie muszą być online w tej samej chwili.
+
+Serwer wylicza wynik z legalnego zapisu ruchów; porównuje punkty, potem liczbę ruchów. Nie gwarantuje wykrywania wszystkich botów. Lokalne wyniki z Klasyki nie są przenoszone do rankingu. Tryb online nie wymaga nazwiska, e-maila ani telefonu. Pseudonim i wyniki są zapisywane, rankingi widoczne dla uczestników, pojedynki tylko dla zaproszonych. Profil online można usunąć w tym samym menu; kampanie zostają na urządzeniu. Szczegóły [serwera](online-server/README.md).
 
 ## Trening
 
@@ -60,15 +74,16 @@ Odblokowane poziomy i najlepsze wyniki są wspólne dla wszystkich trybów trudn
 
 ## Uruchomienie lokalne
 
-Otwórz plik `index.html` w przeglądarce. Gra korzysta z Canvas 2D i Web Audio. Wszystkie pliki gry są w repozytorium i nie wymagają instalacji zależności.
+Uruchom `python3 -m http.server 8000` w katalogu repozytorium i otwórz `http://localhost:8000` w przeglądarce (gra offline; online w wersji publikowanej). Gra korzysta z Canvas 2D i Web Audio. Wszystkie pliki gry są w repozytorium i nie wymagają instalacji zależności.
 
 ## Testy
 
 Polecenie `node --test tests/routes.cjs` sprawdza poprawność połączeń, stacje, rozjazdy, limity ruchów oraz zależność rozkładu jazdy od trudności. Testy korzystają z wbudowanych modułów Node.js.
 
 ## Android / Switchyard
-The Android edition packages the same game and all assets; it runs offline, with
-no network permission or accounts. Scores and difficulty stay on the device.
+The Android edition packages the same game and all assets; Classic, practice, and
+campaigns run offline. Online play is optional and connects only to the dedicated
+HTTPS Switchyard API; it requires no email or personal identity.
 Polish and English are supported, using the phone's language by default.
 Change the language via PL/EN in the game menu; doing so ends the current attempt,
 but keeps completed levels and scores. The Polish launcher title is Zwrotnica,
@@ -78,4 +93,8 @@ Build with Android SDK platform 36, Build Tools 36.0.0, JDK 21, zip, and a
 private signing key (alias `zwrotnica`). Export `ANDROID_HOME`,
 `ZWROTNICA_KEYSTORE` and `ZWROTNICA_KEYSTORE_PASS_FILE` pointing to the private
 password file, then run `bash android/build.sh`. The output is
-`android/build/Switchyard-0.1.0.apk`. Never commit the signing key/password.
+`android/build/Switchyard-<version>.apk`. Never commit the signing key/password.
+
+For the complete test suite install Playwright, install its Chromium browser, then
+run `node --test tests/*.cjs` with Node 24. The test suite uses isolated in-memory
+or temporary on-disk databases, not live player data.

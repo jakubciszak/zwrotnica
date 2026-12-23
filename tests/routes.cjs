@@ -7,7 +7,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../levels.js'), 'utf8');
-const {generateLevel, timetable, levels} = vm.runInNewContext(source + '\n({generateLevel, timetable, levels})');
+const campaignSource = fs.readFileSync(path.join(__dirname, '../campaigns.js'), 'utf8');
+const {generateLevel, timetable, levels,campaignList,campaignBoard} = vm.runInNewContext(source + '\n' + campaignSource + '\n({generateLevel, timetable, levels,campaignList,campaignBoard})');
 
 function simulate({w, h, start, services, sw, grid, m, gate, detour, bonus}, long = false) {
     const rails = [...grid].map(Number);
@@ -121,5 +122,15 @@ test('All 20 stages produce different, solvable routes within the click target',
             if (board.detour) assert.ok(simulate(board, true) > shortLength);
         }
         assert.ok(routes.size > 100);
+    }
+});
+
+test('All 24 campaign seeds satisfy every route and the exact click budget',()=>{
+    for(const campaign of campaignList){
+        for(let stage=0;stage<campaign.tiers.length;stage++){
+            const {board}=campaignBoard(campaign.id,stage);
+            const direct=simulate(board);
+            if(board.detour)assert.ok(simulate(board,true)>direct);
+        }
     }
 });

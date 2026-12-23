@@ -96,7 +96,41 @@ function track(t,glow=false){
     trackCache.set(key,c);
     return c;
 }
-function fixedBoard(l,grid,n,portrait){
+function scenery(g,x,y,n,i,theme){
+    if(theme==='mountain'){turf(g,x,y,n,i);return}
+    const r=rng(6219+n*500+i*27);
+    if(theme==='city'){
+        box(g,'#7d9e7a',x,y,S,S);
+        box(g,'#9baf97',x+2,y+2,44,44);
+        box(g,'#566878',x+5,y+5,38,38);
+        box(g,'#42556a',x+8,y+18,33,25);
+        box(g,'#cbd6c3',x+10,y+19,30,22);
+        box(g,'#526e85',x+10,y+10,29,12);
+        box(g,'#f2b573',x+8,y+7,34,6);
+        for(let j=0;j<3;j++){
+            box(g,'#3f6586',x+13+j*9,y+24,6,6);
+            box(g,'#aecfce',x+14+j*9,y+25,4,2);
+        }
+        box(g,'#4e5965',x+21,y+33,7,8);
+        if(i%3===0){box(g,'#606c6c',x+1,y+1,46,46);box(g,'#92ae78',x+4,y+4,40,40);
+            fir(g,x+14,y+35,28,forest[1],r);fir(g,x+31,y+40,30,forest[2],r)}
+    }else{
+        box(g,'#678d99',x,y,S,S);box(g,'#91afb0',x+2,y+2,44,44);
+        if(i%3===0){
+            box(g,'#27769b',x+3,y+3,42,42);
+            for(let j=0;j<7;j++)box(g,'#78b7bb',x+5+r(26),y+5+j*5,9,1);
+            box(g,'#d7ad79',x+4,y+4,40,4);box(g,'#805e44',x+4,y+8,40,2);
+        }else{
+            for(let j=0;j<2;j++){
+                const yy=y+5+j*19,body=['#ca6543','#477b97','#c19b43'][(i+j)%3];
+                box(g,'#455664',x+4,yy,40,16);box(g,body,x+6,yy+1,36,13);
+                for(let z=8;z<42;z+=5)box(g,'#3b505a',x+z,yy+2,1,11);
+                box(g,'#ecd193',x+7,yy+2,31,2);
+            }
+        }
+    }
+}
+function fixedBoard(l,grid,n,portrait,theme='mountain'){
     const w=l.w*S,h=l.h*S,c=make(w+20,h+26),g=ctx(c);
     bevel(g,1,6,w+18,h+20,'#744138','#a85c3a','#47283a','#271e2b',3);
     bevel(g,1,1,w+18,h+18,'#c88745','#ffcd70','#945536','#342133',3);
@@ -104,7 +138,7 @@ function fixedBoard(l,grid,n,portrait){
     let z=0;
     for(let i=0;i<grid.length;i++){
         const x=10+i%l.w*S,y=10+floor(i/l.w)*S;
-        if(grid[i]<0){g.save();if(portrait){g.translate(x,y+S);g.rotate(-PI/2);turf(g,0,0,n,z++)}else turf(g,x,y,n,z++);g.restore()}
+        if(grid[i]<0){g.save();if(portrait){g.translate(x,y+S);g.rotate(-PI/2);scenery(g,0,0,n,z++,theme)}else scenery(g,x,y,n,z++,theme);g.restore()}
         else paver(g,x,y,n,i);
     }
     for(let x of [6,w+13])for(let y of [6,h+13]){
@@ -131,9 +165,10 @@ function trestle(g,x,y,w){
         g.drawImage(track(5),0,0,size,S,x+a,y-24,size,S);
     }
 }
-function trainSprite(wheels=0,id=0){
+function trainSprite(wheels=0,id=0,skin='classic'){
     const c=make(60,40),g=ctx(c),B=(col,...p)=>box(g,col,...p);
-    const [red,cr,orange]=fleetColors[id],blue='#3a4357';
+    const [red,cr,orange]=fleetColors[id],blue=skin==='brass'?'#98622a':skin==='midnight'?'#152b46':'#3a4357';
+    const metallic=skin==='brass'?'#ffcd72':skin==='midnight'?'#7295d0':'#71788a';
     // Roof, cab and boiler
     B(ink,5,5,19,23);
     B(red,7,6,15,19);B(orange,7,6,14,2);
@@ -145,8 +180,8 @@ function trainSprite(wheels=0,id=0){
     B(orange,4,3,21,2);B(red,3,4,22,2);
     B(ink,2,20,5,7);
     B(ink,22,12,29,16);B(ink,48,14,5,11);
-    B(blue,24,14,24,10);B('#71788a',24,14,23,2);
-    B('#242639',24,21,25,4); B('#aca89f',25,14,22);
+    B(blue,24,14,24,10);B(metallic,24,14,23,2);
+    B('#242639',24,21,25,4); B(skin==='brass'?'#ffe2a1':skin==='midnight'?'#b4d7f0':'#aca89f',25,14,22);
     for(let x of [26,35,45]){
         B(ink,x-1,13,4,13);
         B('#df7d29',x,13,2,12);B('#ffdd51',x,14,2,4);

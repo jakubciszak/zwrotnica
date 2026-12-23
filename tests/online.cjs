@@ -1,0 +1,146 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {mkdtempSync,rmSync}=require('node:fs');
+const {tmpdir}=require('node:os');
+const {join}=require('node:path');
+const {replay,boardFor,TICK}=require('../online-server/replay.cjs');
+const {createServer,dailyConfig}=require('../online-server/server.cjs');
+// Simple single train board: solve the selected route with ordinary clicks.
+function solve(config,long=false){
+    const board=boardFor(config),tiles=[...board.grid].map(v=>v==='.'?-1:Number(v)),service=board.services[0];
+    assert.equal(board.services.length,1);
+    const route=long&&service.alternative?service.alternative:service;
+    const actions=[];
+    for(let k=0;k<route.path.length;k++){
+        const i=route.path[k],need=Number(route.turns[k]);
+        let count=0;
+        while(tiles[i]!==need){
+            assert.ok(count++<4);
+            actions.push({tick:0,i,sign:1});
+            const t=tiles[i];tiles[i]=board.sw?.[i]?board.sw[i].find(x=>x!==t):t<4?(t+1)%4:9-t;
+        }
+    }
+    actions.push({tick:0,depart:true});
+    const speed=(.94+config.level*.071)*({easy:.75,normal:1,hard:1.35}[config.difficulty]);
+    const edge=[...route.turns].reduce((total,t)=>total+(Number(t)>=4?1:Math.PI/4),0);
+    let ticks=0,elapsed=0,pos=-.58;
+    while(pos<edge+1.27){ticks++;elapsed+=TICK;pos+=TICK*speed*(.58+Math.min(elapsed,.84)*.5);}
+    return {ticks,actions};
+}
+const fixture={level:6,seed:23,difficulty:'normal'};
+test('Fixed seed, independent legal routes and scoring; reject forged or altered replay',()=>{
+    const board=boardFor(fixture);
+    assert.equal(board.grid,'055...3.000231151055542332.33053..3153......00352.53...4253035....');
+    const short=solve(fixture),long=solve(fixture,true);
+    const a=replay(fixture,short),b=replay(fixture,long);
+    assert.deepEqual({points:a.points,moves:a.moves},{points:170,moves:11});
+    assert.deepEqual({points:b.points,moves:b.moves},{points:340,moves:13});
+    assert.equal(a.stars,3);assert.equal(b.stars,3);
+    assert.throws(()=>replay(fixture,{ticks:short.ticks,actions:[{tick:0,depart:true}]}),/invalid_replay/);
+    assert.throws(()=>replay(fixture,{...short,ticks:short.ticks+1}),/invalid_replay/);
+    assert.throws(()=>replay(fixture,{...short,actions:[{tick:0,i:99999,sign:1},...short.actions]}),/invalid_replay/);
+    assert.throws(()=>replay(fixture,{...short,actions:[{tick:0,i:0,sign:1,target:3},...short.actions]}),/invalid_replay/);
+    assert.throws(()=>replay(fixture,{...short,actions:[{tick:-1,depart:true},...short.actions]}),/invalid_replay/);
+});
+test('Countdown auto departure matches fixed tick server simulation',()=>{
+    const proof=solve(fixture);proof.actions.pop();
+    let remaining=42,wait=0;while(remaining>0){remaining=Math.max(0,remaining-TICK);wait++;}
+    proof.ticks+=wait;
+    assert.equal(replay(fixture,proof).points,170);
+});
+async function open(options){const server=createServer(options);await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;return {server,base,close:()=>new Promise(r=>server.close(r))};}
+async function req(base,path,{method='GET',token,data,origin}={}){
+    const headers={};if(token)headers.Authorization='Bearer '+token;if(data!==undefined)headers['Content-Type']='application/json';if(origin)headers.Origin=origin;
+    const response=await fetch(base+'/api'+path,{method,headers,body:data===undefined?undefined:JSON.stringify(data)});
+    return {status:response.status,body:response.status===204?null:await response.json(),headers:response.headers};
+}
+test('End-to-end daily, seasonal and private duels; best score, duplicate, privacy and persistence',async()=>{
+    const dir=mkdtempSync(join(tmpdir(),'switchyard-online-')),dbPath=join(dir,'test.db');
+    // Select a deterministic test date that has one train and an optional route.
+    let date=new Date('2026-12-01T10:00:00Z');while(dailyConfig(date.toISOString().slice(0,10)).level!==6)date=new Date(date.getTime()+86400000);
+    let listener=await open({dbPath,clock:()=>date});
+    try{
+        let {base}=listener;
+        assert.equal((await req(base,'/health')).status,200);
+        assert.equal((await req(base,'/v1/daily')).status,401);
+        const a=(await req(base,'/v1/players',{method:'POST',data:{}})).body,b=(await req(base,'/v1/players',{method:'POST',data:{}})).body,c=(await req(base,'/v1/players',{method:'POST',data:{}})).body;
+        assert.notEqual(a.token,b.token);assert.notEqual(a.alias,b.alias);
+        assert.equal((await req(base,'/v1/daily',{token:a.token,origin:'https://example.net'})).status,403);
+        assert.equal((await req(base,'/v1/daily',{method:'OPTIONS',origin:'https://appassets.androidplatform.net'})).headers.get('access-control-allow-origin'),'https://appassets.androidplatform.net');
+        const da=(await req(base,'/v1/daily',{token:a.token})).body,db=(await req(base,'/v1/daily',{token:b.token})).body;
+        assert.deepEqual(da.config,db.config);assert.equal(da.rows.length,0);
+        const post=(token,config,proof)=>req(base,'/v1/results',{method:'POST',token,data:{id:config.id,proof,points:999999999}});
+        assert.equal((await post(a.token,da.config,{ticks:5,actions:[]})).status,422);
+        const short=solve(da.config),long=solve(da.config,true);
+        const first=(await post(a.token,da.config,short)).body,dup=(await post(a.token,da.config,short)).body;
+        assert.equal(first.improved,true);assert.ok(first.result.points<999999999);assert.equal(dup.improved,false);
+        await post(b.token,da.config,long);
+        const ranking=(await req(base,'/v1/daily',{token:a.token})).body;
+        assert.equal(ranking.rows.length,2);assert.equal(ranking.rows[0].alias,b.alias);assert.equal(ranking.standings.length,2);assert.equal(ranking.standings[0].rounds,1);
+        const created=(await req(base,'/v1/duels',{token:a.token,method:'POST',data:{level:6,difficulty:'normal'}})).body;
+        assert.equal(created.players.length,1);
+        const code=created.config.code;
+        assert.equal((await req(base,'/v1/duels/'+code,{token:c.token})).status,404);
+        const joined=(await req(base,'/v1/duels/'+code+'/join',{method:'POST',token:b.token,data:{}})).body;
+        assert.deepEqual(joined.config,created.config);assert.equal(joined.players.length,2);
+        assert.equal((await req(base,'/v1/duels/'+code+'/join',{method:'POST',token:c.token,data:{}})).status,409);
+        assert.equal((await post(c.token,created.config,solve(created.config))).status,404);
+        assert.equal((await post(a.token,created.config,solve(created.config))).status,200);
+        assert.equal((await post(b.token,joined.config,solve(joined.config,true))).status,200);
+        const complete=(await req(base,'/v1/duels/'+code,{token:a.token})).body;
+        assert.ok(complete.players.every(p=>p.result));assert.ok(complete.players[1].result.points>complete.players[0].result.points);
+        await listener.close();listener=await open({dbPath,clock:()=>date});base=listener.base;
+        const persisted=(await req(base,'/v1/duels/'+code,{token:b.token})).body;
+        assert.deepEqual(persisted,complete);
+        assert.equal((await req(base,'/v1/daily',{token:a.token})).body.rows.length,2);
+        assert.equal((await req(base,'/v1/me',{method:'DELETE',token:a.token})).status,200);
+        assert.equal((await req(base,'/v1/me',{token:a.token})).status,401);
+        assert.equal((await req(base,'/v1/daily',{token:b.token})).body.rows.length,1);
+        assert.equal((await req(base,'/v1/duels/'+code,{token:b.token})).status,404);
+    }finally{await listener.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+// A three-train route exercises dynamic switch timing, occupancy, repeated
+// segments and the gate. This solver uses the generated route itinerary; the
+// verifier does not follow or trust it, only the actual track actions.
+function solveFleet(config){
+    const board=boardFor(config),tiles=[...board.grid].map(v=>v==='.'?-1:Number(v)),actions=[];
+    const fleet=board.services.map((route,id)=>({route,id,pos:-.58,edge:0,cursor:0,waiting:board.start*board.w,from:3,release:(5-(config.level-7)*.18)*({easy:1.25,normal:1,hard:.85}[config.difficulty])*id,exiting:false,arrived:false}));
+    const speed=(.94+config.level*.071)*({easy:.75,normal:1,hard:1.35}[config.difficulty]),blocks=new Map();let elapsed=0,bridge=false,tick=0;
+    const dx=[0,1,0,-1],dy=[-1,0,1,0];
+    function plan(){
+        const goals=new Map();
+        for(const f of fleet){if(f.exiting)continue;for(let j=f.cursor;j<f.route.path.length;j++){const i=f.route.path[j];if(!goals.has(i))goals.set(i,Number(f.route.turns[j]));}}
+        for(const [i,need] of goals){if(blocks.has(i))continue;let count=0;while(tiles[i]!==need){assert.ok(count++<4);actions.push({tick,i,sign:1});const v=tiles[i];tiles[i]=board.sw?.[i]?board.sw[i].find(t=>t!==v):v<4?(v+1)%4:9-v;}}
+    }
+    plan();actions.push({tick:0,depart:true});
+    while(!fleet.every(f=>f.arrived)){
+        assert.ok(tick<24000);elapsed+=TICK;tick++;
+        for(const f of fleet){
+            if(f.arrived||elapsed<f.release)continue;
+            f.pos+=TICK*speed*(.58+Math.min(elapsed-f.release,.84)*.5);
+            for(const [i,b] of blocks)if(b.id===f.id&&f.pos>=b.until)blocks.delete(i);
+            while(f.pos>=f.edge&&!f.exiting){
+                const i=f.waiting,v=tiles[i],a=v%4,b=(a+(v>=4?2:1))%4;
+                assert.ok(!blocks.has(i));assert.ok(v>=0);assert.ok(f.from===a||f.from===b);assert.equal(i,f.route.path[f.cursor]);f.cursor++;
+                if(i===board.gate?.key&&f.id===board.gate.from)bridge=true;if(i===board.gate?.bridge)assert.ok(bridge);
+                f.edge+=v>=4?1:Math.PI/4;blocks.set(i,{id:f.id,until:f.edge+.99});
+                const out=a===f.from?b:a,x=i%board.w+dx[out],y=Math.floor(i/board.w)+dy[out];f.from=(out+2)%4;
+                if(x===board.w&&y===f.route.end)f.exiting=true;else f.waiting=y*board.w+x;
+            }
+            if(f.exiting&&f.pos>=f.edge+1.27)f.arrived=true;
+        }
+        if(!fleet.every(f=>f.exiting))plan();
+    }
+    return {ticks:tick,actions};
+}
+test('Multi-train replay verifies gate and repeated loop using dynamic legal switch changes',()=>{
+    const config={level:19,seed:23,difficulty:'normal'},proof=solveFleet(config);
+    const result=replay(config,proof),l=boardFor(config);
+    assert.equal(result.bridge,true);
+    assert.equal(result.points,l.services.reduce((total,s)=>total+new Set(s.path).size,0)*10+100);
+    const firstDynamic=proof.actions.findIndex(a=>a.tick>0);assert.ok(firstDynamic>=0);
+    const broken={...proof,actions:proof.actions.filter((a,i)=>i!==firstDynamic)};
+    assert.throws(()=>replay(config,broken),/invalid_replay/);
+});

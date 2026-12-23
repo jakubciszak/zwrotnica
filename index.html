@@ -3,11 +3,13 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://switchyard.srv1201847.hstgr.cloud; base-uri 'none'; form-action 'none'">
     <meta name="theme-color" content="#65bde9">
-    <meta name="description" content="Obracaj tory i obsługuj rozjazdy, zanim nadjedzie parowóz. 20 poziomów, stacje premiowe, mosty i do trzech pociągów w jednej grze logicznej.">
+    <meta name="description" content="Obracaj tory i obsługuj rozjazdy, zanim nadjedzie parowóz. Trzy kampanie, stacje premiowe, mosty i do trzech pociągów w jednej grze logicznej.">
     <title>Zwrotnica - kolejowa gra logiczna</title>
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=7">
+    <link rel="stylesheet" href="online.css?v=7">
 </head>
 <body>
     <canvas id="world" aria-hidden="true"></canvas>
@@ -80,11 +82,13 @@
         <button id="close" class="key small" aria-label="Zamknij"><canvas data-icon="close"></canvas></button>
         <div id="content"></div>
     </dialog>
-    <script src="i18n.js?v=6"></script>
+    <script src="i18n.js?v=7"></script>
     <script src="levels.js?v=5"></script>
-    <script src="land.js"></script>
-    <script src="art.js?v=6"></script>
+    <script src="campaigns.js?v=7"></script>
+    <script src="land.js?v=7"></script>
+    <script src="art.js?v=7"></script>
     <script src="icons.js?v=6"></script>
-    <script src="game.js?v=6"></script>
+    <script src="online.js?v=7"></script>
+    <script src="game.js?v=7"></script>
 </body>
 </html>

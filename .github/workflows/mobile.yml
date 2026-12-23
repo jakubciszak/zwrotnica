@@ -12,11 +12,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - run: node --test tests/routes.cjs
+          node-version: '24'
       - run: npm install --no-save playwright@1.62.1
       - run: npx playwright install --with-deps chromium
-      - run: node --test tests/mobile.cjs
+      - run: node --test tests/*.cjs
   android-build:
     runs-on: ubuntu-latest
     steps:
@@ -51,9 +50,13 @@ jobs:
           keytool -genkeypair -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 365 \
             -keystore "$keydir/key.p12" -storepass:file "$keydir/pass" -alias zwrotnica -dname 'CN=Switchyard CI'
           ZWROTNICA_KEYSTORE="$keydir/key.p12" ZWROTNICA_KEYSTORE_PASS_FILE="$keydir/pass" bash android/build.sh
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions android/build/Switchyard-0.1.0.apk > permissions.txt
-          if grep -F 'uses-permission:' permissions.txt; then exit 1; fi
-          unzip -t android/build/Switchyard-0.1.0.apk
+          apk="$(find android/build -maxdepth 1 -name 'Switchyard-*.apk' -print -quit)"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk" > permissions.txt
+          test "$(grep -F 'uses-permission:' permissions.txt)" = "uses-permission: name='android.permission.INTERNET'"
+          unzip -t "$apk"
+          for file in index.html style.css i18n.js levels.js land.js art.js icons.js game.js campaigns.js online.js online.css; do
+            unzip -p "$apk" "assets/$file" | cmp - "$file"
+          done
       # CI validates a disposable build only, not a distributable release.
   release-android:
     # Publish only the already verified, independently signed APK after main CI.
@@ -64,25 +67,30 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Publish Switchyard 0.1.0 once
+      - name: Publish independently signed, checked APK
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=android-v0.1.0
+          version=$(jq -er .version release-manifest.json)
+          archive=$(jq -er .archive_commit release-manifest.json)
+          digest=$(jq -er .sha256 release-manifest.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$archive" =~ ^[a-f0-9]{40}$ && "$digest" =~ ^[a-f0-9]{64}$ ]]
+          grep -F "android:versionName=\"$version\"" android/src/main/AndroidManifest.xml >/dev/null
+          tag=android-v$version
           if gh release view "$tag" > /dev/null 2>&1; then
             echo "Release already exists; leave it unchanged."
             exit 0
           fi
           mkdir -p "$RUNNER_TEMP/switchyard-release"
-          apk="$RUNNER_TEMP/switchyard-release/Switchyard-0.1.0.apk"
-          curl -fsSL --retry 2 -o "$apk" 'https://raw.githubusercontent.com/jakubciszak/zwrotnica/50ff26620056a0175b0ff7063fd920876c90a2e6/artifacts/Switchyard-0.1.0.apk'
-          echo "010ae45069d9cf136a687e19dc97a89db5897860c3c9b0bb103287668ff00a96  $apk" | sha256sum -c
-          for file in index.html style.css i18n.js levels.js land.js art.js icons.js game.js; do
+          apk="$RUNNER_TEMP/switchyard-release/Switchyard-$version.apk"
+          curl -fsSL --retry 2 -o "$apk" "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$archive/artifacts/Switchyard-$version.apk"
+          echo "$digest  $apk" | sha256sum -c
+          for file in index.html style.css i18n.js levels.js land.js art.js icons.js game.js campaigns.js online.js online.css; do
             unzip -p "$apk" "assets/$file" | cmp - "$file"
           done
-          (cd "$(dirname "$apk")" && sha256sum "$(basename "$apk")" > Switchyard-0.1.0.apk.sha256)
+          (cd "$(dirname "$apk")" && sha256sum "$(basename "$apk")" > "Switchyard-$version.apk.sha256")
           gh release create "$tag" "$apk" "$apk.sha256" --target "$GITHUB_SHA" \
-            --title "Switchyard / Zwrotnica 0.1.0 (Android)" --prerelease \
-            --notes "Initial offline Android test release. Polski / English, 20 procedurally generated levels, persistent local progress. Android 8+. Controls tested in mobile-sized Chromium; native device installation still to be verified."
+            --title "Switchyard / Zwrotnica $version (Android)" --prerelease \
+            --notes-file RELEASE_NOTES.md

@@ -1,0 +1,62 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const source=['levels.js','campaigns.js'].map(x=>fs.readFileSync(path.join(__dirname,'..',x),'utf8')).join('\n');
+const {
+    campaignList,campaignBoard,campaignUnlocked,campaignTotals,awardCampaign,createCampaignProgress,campaignRoutes,campaignSkins
+}=vm.runInNewContext(source+'\n({campaignList,campaignBoard,campaignUnlocked,campaignTotals,awardCampaign,createCampaignProgress,campaignRoutes,campaignSkins})');
+test('24 ordered deterministic campaign boards are unique and have valid routes',()=>{
+    const boards=new Set(),seeds=new Set();
+    for(const campaign of campaignList){
+        assert.equal(campaign.tiers.length,8);
+        for(let stage=0;stage<8;stage++){
+            const {level,seed,board}=campaignBoard(campaign.id,stage);
+            assert.equal(level,campaign.tiers[stage]);
+            assert.ok(stage===0||level>campaign.tiers[stage-1]);
+            assert.deepEqual(board,campaignBoard(campaign.id,stage).board);
+            assert.equal(board.grid.length,board.w*board.h);
+            assert.ok(!boards.has(board.grid));boards.add(board.grid);
+            assert.ok(!seeds.has(seed));seeds.add(seed);
+            for(const service of board.services){
+                assert.equal(service.path[0],board.start*board.w);
+                assert.equal(service.path.at(-1),service.end*board.w+board.w-1);
+                assert.equal(service.path.length,service.turns.length);
+            }
+        }
+    }
+    assert.equal(boards.size,24);
+});
+test('campaign unlocks are independent, sequential, and preserve best stars and points',()=>{
+    const data=createCampaignProgress(null);
+    assert.equal(awardCampaign(data,'city',1,3,200),null);
+    assert.equal(awardCampaign(data,'port',7,3,200),null);
+    assert.equal(campaignUnlocked(data,'city'),0);
+    awardCampaign(data,'city',0,2,100);
+    awardCampaign(data,'city',0,1,120);
+    awardCampaign(data,'city',0,3,80);
+    assert.equal(campaignRoutes(data,'city')[0].stars,3);
+    assert.equal(campaignRoutes(data,'city')[0].points,120);
+    assert.equal(campaignUnlocked(data,'city'),1);
+    assert.equal(campaignUnlocked(data,'mountain'),0);
+    assert.equal(campaignTotals(data).completed,1);
+    assert.equal(campaignTotals(data).stars,3);
+    for(let i=1;i<4;i++)awardCampaign(data,'city',i,3,100);
+    assert.equal(campaignSkins[1].unlocked(data),true);
+    assert.equal(campaignSkins[2].unlocked(data),false);
+    for(let i=4;i<8;i++)awardCampaign(data,'city',i,1,100);
+    assert.equal(campaignSkins[2].unlocked(data),true);
+    assert.equal(campaignUnlocked(data,'city'),7);
+    data.skin='midnight';
+    const restored=createCampaignProgress(JSON.parse(JSON.stringify(data)));
+    assert.equal(restored.skin,'midnight');
+    assert.equal(campaignTotals(restored).completed,8);
+});
+test('malformed progression cannot unlock a locked stage or skin',()=>{
+    const data=createCampaignProgress({version:1,routes:{city:[{stars:1,points:5},null,{stars:3,points:999}]},last:{id:'city',stage:99},skin:'midnight'});
+    assert.equal(campaignRoutes(data,'city').length,1);
+    assert.equal(data.last.stage,1);
+    assert.equal(data.skin,'classic');
+});
