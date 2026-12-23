@@ -1,6 +1,8 @@
 package pl.zwrotnica.game;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -15,6 +17,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -50,6 +53,18 @@ public final class GameActivity extends Activity {
         game.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if (request.isForMainFrame() && request.hasGesture() && "GET".equals(request.getMethod()) && isGoogleLaunch(uri)) {
+                    // Google rejects embedded webviews. A direct user click may open
+                    // only our one-time HTTPS sign-in launch page in the system browser.
+                    try {
+                        Intent external = new Intent(Intent.ACTION_VIEW, uri);
+                        external.addCategory(Intent.CATEGORY_BROWSABLE);
+                        startActivity(external);
+                    } catch (ActivityNotFoundException e) {
+                        Toast.makeText(GameActivity.this, "Open a browser / Otwórz przeglądarkę", Toast.LENGTH_LONG).show();
+                    }
+                    return true;
+                }
                 return !isLocal(uri) || !"/assets/index.html".equals(uri.getPath());
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -99,6 +114,11 @@ public final class GameActivity extends Activity {
         return "https".equals(uri.getScheme()) && API_HOST.equals(uri.getHost()) &&
             uri.getPort() == -1 && uri.getUserInfo() == null && uri.getPath() != null &&
             uri.getPath().startsWith("/api/");
+    }
+    private static boolean isGoogleLaunch(Uri uri) {
+        return isApi(uri) && API_HOST.equals(uri.getEncodedAuthority()) && "/api/v1/auth/google/browser".equals(uri.getEncodedPath()) &&
+            uri.getEncodedFragment() == null && uri.getEncodedQuery() != null &&
+            uri.getEncodedQuery().matches("launch=[A-Za-z0-9_-]{43}");
     }
     private static WebResourceResponse missing() {
         return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",

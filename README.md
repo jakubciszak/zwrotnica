@@ -87,6 +87,15 @@ spalin i współczesnej kolei po ukończeniu odpowiednio 1, 8 i 24 tras.
 Odblokowane stroje są globalne; wygląd nie wpływa na mechanikę.
 Imię i awatar pozostają na urządzeniu, niezależnie od pseudonimu online.
 
+## Mechaniki kampanii (0.6)
+
+Miasto wprowadza klasyczne planowanie tras i rozjazdów. W Górach oznaczony
+objazd jest obowiązkowy: skład musi przejechać przez stację lub oznaczony
+punkt; skrót nie zalicza planszy. W Porcie samodzielnie wypuszczasz B i C
+po zwolnieniu wjazdu i upływie odstępu. Dotychczasowy postęp, trasy i ranking
+pozostają zachowane. Nowe modele, malowania i odznaki oznaczamy do czasu
+obejrzenia w kolekcji.
+
 ## Online
 
 Otwórz **Online** w menu wyboru tras. Włącz opcjonalny profil z losowym pseudonimem, aby:
@@ -96,6 +105,11 @@ Otwórz **Online** w menu wyboru tras. Włącz opcjonalny profil z losowym pseud
 - rozegrać rewanż z nowym kodem. Rozgrywka jest asynchroniczna, więc uczestnicy nie muszą być online w tej samej chwili.
 
 Serwer wylicza wynik z legalnego zapisu ruchów; porównuje punkty, potem liczbę ruchów. Nie gwarantuje wykrywania wszystkich botów. Lokalne wyniki z Klasyki nie są przenoszone do rankingu. Tryb online nie wymaga nazwiska, e-maila ani telefonu. Pseudonim i wyniki są zapisywane, rankingi widoczne dla uczestników, pojedynki tylko dla zaproszonych. Profil online można usunąć w tym samym menu; kampanie zostają na urządzeniu. Szczegóły [serwera](online-server/README.md).
+
+Opcjonalne logowanie Google pozwala odzyskać profil online oraz wyniki i
+pojedynki na innym urządzeniu. W trybie testowym dostęp zależy od konfiguracji
+odbiorców Google. Gra offline, imię i lokalny awatar nie wymagają logowania
+i nie synchronizują się przez Google. [Prywatność](privacy.html).
 
 ## Trening
 

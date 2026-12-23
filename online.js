@@ -6,8 +6,11 @@
     const txt=(pl,en)=>lang()?en:pl;
     function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
     function write(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
+    const validProfile=p=>!!p&&/^Rail-[0-9A-F]{12}$/.test(p.alias)&&/^[0-9a-f]{64}$/.test(p.token);
     let profile=read(profileKey,null);
-    if(!profile||!/^Rail-[0-9A-F]{12}$/.test(profile.alias)||!/^([0-9a-f]{64})$/.test(profile.token))profile=null;
+    if(!validProfile(profile))profile=null;
+    if(profile&&!validProfile(profile.previousGuest))delete profile.previousGuest;
+    let googleFlow=null,googleGeneration=0;
     let pending=read(pendingKey,[]);if(!Array.isArray(pending))pending=[];
     let current=null,proof=null,dialog,body,busy=false,flushing=null,lastStatus='',volatileProfile=false;
     const status=(pl,en)=>lastStatus=txt(pl,en);
@@ -21,10 +24,10 @@
     function leave(){current=null;proof=null;}
     function action(event){if(proof&&proof.actions.length<2049)proof.actions.push({tick:proof.ticks,...event});}
     function tick(){if(proof)proof.ticks++;}
-    async function request(path,method='GET',data){
+    async function request(path,method='GET',data,token=profile?.token){
         const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9000);
         try{
-            const headers={};if(profile)headers.Authorization='Bearer '+profile.token;
+            const headers={};if(token)headers.Authorization='Bearer '+token;
             if(data!==undefined)headers['Content-Type']='application/json';
             const res=await fetch(API+path,{method,headers,body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
             let response;try{response=await res.json()}catch{throw new Error('connection')}
@@ -40,7 +43,8 @@
             const owner=profile.token;
             for(const item of [...pending]){
                 if(!profile||profile.token!==owner)break;
-                if(!item||item.token!==owner||!item.proof){pending=pending.filter(p=>p!==item);queue();continue;}
+                if(!item||!item.proof){pending=pending.filter(p=>p!==item);queue();continue;}
+                if(item.token!==owner)continue;
                 try{
                     const response=await request('/v1/results','POST',{id:item.id,proof:item.proof});
                     if(!profile||profile.token!==owner)break;
@@ -64,7 +68,7 @@
         if(proof.ticks>24000||proof.actions.length>2048){status('Zbyt długa próba rankingowa.','Ranked attempt too long.');proof=null;return Promise.resolve()}
         pending.push({id:current.id,proof,token:profile.token});
         // Bound stored replay size even if the device stays offline.
-        pending=pending.slice(-8);queue();proof=null;
+        pending=[...pending.filter(p=>p?.token!==profile.token),...pending.filter(p=>p?.token===profile.token).slice(-8)].slice(-16);queue();proof=null;
         status('Weryfikuję wynik…','Verifying score…');
         return flush();
     }
@@ -73,7 +77,8 @@
     function section(title){const e=el('section');e.append(el('h3',title));body.append(e);return e;}
     function note(value,cls=''){return el('p',value,'sw-online-note '+cls);}
     function header(){body.replaceChildren();body.append(el('h2',txt('Rozgrywka online','Online play')));}
-    function close(starting=false){if(dialog?.open)dialog.close();if(!starting)window.SwitchyardGame?.resume();}
+    function clearGoogleFlow(){googleGeneration++;googleFlow=null;}
+    function close(starting=false){clearGoogleFlow();if(dialog?.open)dialog.close();if(!starting)window.SwitchyardGame?.resume();}
     function makeDialog(){
         dialog=el('dialog',undefined,'sw-online-dialog');dialog.id='switchyard-online-dialog';dialog.setAttribute('aria-label',txt('Rozgrywka online','Online play'));
         const x=button('×',()=>close());x.classList.add('sw-online-close');x.setAttribute('aria-label',txt('Zamknij','Close'));
@@ -96,8 +101,112 @@
     function showOptIn(){
         header();body.append(note(txt('Utwórz losowy pseudonim, aby zapisywać wyniki i grać ze znajomymi. Nie podajesz nazwiska, e-maila ani numeru telefonu. Wyniki dzienne i miesięczne są publiczne dla graczy. Pojedynki są dostępne tylko uczestnikom; kod zaproszenia udostępniasz samodzielnie.','Create a random alias to save scores and challenge friends. No name, email or phone number required. Daily and monthly standings are public to players. Duels are visible to participants only; you share the invitation code yourself.')));
         body.append(note(txt('Profil zapisuje się na tym urządzeniu. Pojedynki wygasają po 30 dniach, wyniki dzienne po 120 dniach. Możesz usunąć profil z panelu.','Your profile is stored on this device. Duels expire after 30 days and daily results after 120 days. Delete your profile in this panel at any time.')));
+        body.append(googleButton());
         body.append(button(txt('Włącz ranking i pojedynki','Enable rankings and duels'),()=>work(async()=>{profile=await request('/v1/players','POST',{});volatileProfile=!write(profileKey,profile);await load();}),true));
         body.append(button(txt('Graj offline','Play offline'),()=>close()));
+    }
+    function googleButton(){
+        return button(profile?txt('Połącz z Google','Link Google account'):txt('Zaloguj się przez Google','Sign in with Google'),()=>work(()=>googleStart(false)));
+    }
+    function googleLaunchURL(value){
+        try{
+            const url=new URL(value);
+            return url.origin===new URL(API).origin&&!url.username&&!url.password&&!url.hash&&url.pathname==='/api/v1/auth/google/browser'&&/^\?launch=[A-Za-z0-9_-]{43}$/.test(url.search)?url.href:null;
+        }catch{return null;}
+    }
+    function googleError(e){
+        if(e.status===429)return txt('Za dużo prób. Odczekaj chwilę.','Too many attempts. Please wait.');
+        if(e.status===410)return txt('Kod wygasł. Rozpocznij logowanie ponownie.','Code expired. Start sign-in again.');
+        if(e.status===404||e.status===503)return txt('Logowanie Google jest chwilowo niedostępne. Nadal możesz grać jako gość.','Google sign-in is currently unavailable. You can still play as a guest.');
+        if(e.status===401)return txt('Profil gościa wygasł. Zachowano lokalne dane; możesz wrócić i wybrać nowy profil.','The guest profile expired. Local data was kept; go back to choose a new profile.');
+        return txt('Logowanie nie powiodło się. Spróbuj ponownie; profil nie został zmieniony.','Sign-in failed. Try again; your profile was not changed.');
+    }
+    function googleBack(){clearGoogleFlow();if(profile)load();else showOptIn();}
+    function googleNotice(messageText){
+        header();body.append(note(messageText,'sw-online-error'));
+        body.append(button(txt('Spróbuj ponownie','Try again'),()=>work(()=>googleStart(false)),true));
+        body.append(button(txt('Wróć','Back'),googleBack));
+    }
+    async function googleStart(separate){
+        clearGoogleFlow();const generation=googleGeneration,original=profile;
+        header();
+        body.append(note(txt('Google służy wyłącznie do uwierzytelnienia profilu online. Gra nie prosi o e-mail, nazwisko ani dostęp do plików. Kampanie, imię i wygląd maszynisty pozostają na tym urządzeniu.','Google only authenticates your online profile. The game does not request your email, name or file access. Campaigns, driver name and appearance stay on this device.')));
+        body.append(button(txt('Anuluj','Cancel'),googleBack));
+        try{
+            const available=await request('/v1/auth/google/enabled','GET',undefined,null);
+            if(generation!==googleGeneration||!dialog.open)return;
+            if(available.enabled!==true)throw {status:503};
+            const data=await request('/v1/auth/google/start','POST',{},separate?null:original?.token||null);
+            if(generation!==googleGeneration||!dialog.open)return;
+            const url=googleLaunchURL(data.browserUrl);
+            if(!url||typeof data.verificationCode!=='string'||!/^\d{6}$/.test(data.verificationCode)||typeof data.pollSecret!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(data.pollSecret)||!Number.isInteger(data.expiresIn)||data.expiresIn<1||data.expiresIn>600)throw Error('invalid_google_flow');
+            googleFlow={url,code:data.verificationCode,pollSecret:data.pollSecret,expires:Date.now()+1000*data.expiresIn,original,separate,generation,opened:false};
+            showGoogleCode();
+        }catch(e){if(generation===googleGeneration&&dialog.open)googleNotice(googleError(e));}
+    }
+    function showGoogleCode(){
+        const flow=googleFlow;if(!flow)return;
+        header();
+        body.append(el('h3',txt('Logowanie przez Google','Google sign-in')));
+        body.append(note(txt('Google potwierdza tylko tożsamość konta online. Nie prosimy o e-mail, nazwisko ani dostęp do plików.','Google only verifies the online account identity. We do not request email, name or file access.')));
+        body.append(note(txt('Otwórz przeglądarkę przyciskiem poniżej. Wpisz ten kod wyłącznie na stronie Switchyard, potem wybierz konto Google. Wróć do gry i naciśnij „Sprawdź logowanie”.','Open your browser using the button below. Enter this code only on the Switchyard page, then choose your Google account. Return to the game and press “Check sign-in”.')));
+        const code=el('strong',flow.code,'sw-google-code');code.setAttribute('aria-label',txt('Kod weryfikacyjny','Verification code'));body.append(code);
+        body.append(note(txt('Nie udostępniaj kodu innym osobom. Kod jest jednorazowy. Profil i jego wyniki zmienią się dopiero po zakończeniu logowania.','Do not share this one-time code with anyone. Your profile and scores will not change until sign-in finishes.')));
+        const link=el('a',txt('Otwórz logowanie w przeglądarce','Open sign-in in browser'),'sw-online-button sw-online-primary sw-google-link');
+        link.href=flow.url;link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';
+        // Native WebView receives only a clicked, same-window trusted launch link.
+        // On the web, keep the game's tab open while the external browser flow runs.
+        if(location.hostname!=='appassets.androidplatform.net')link.target='_blank';
+        const check=button(txt('Sprawdź logowanie','Check sign-in'),()=>work(googleFinish),true);
+        check.disabled=!flow.opened;
+        link.onclick=e=>{if(googleFlow!==flow||flow.opened||Date.now()>flow.expires){e.preventDefault();return;}flow.opened=true;check.disabled=false;link.setAttribute('aria-disabled','true');};
+        body.append(link,check,button(txt('Anuluj','Cancel'),googleBack));
+    }
+    async function googleFinish(){
+        const flow=googleFlow;if(!flow||!flow.opened||!dialog.open)return;
+        try{
+            if(Date.now()>flow.expires)throw {status:410};
+            const done=await request('/v1/auth/google/finish','POST',{pollSecret:flow.pollSecret},null);
+            if(googleFlow!==flow||!dialog.open)return;
+            if(done.status==='pending'){body.querySelector('.sw-google-pending')?.remove();body.prepend(note(txt('Oczekiwanie na potwierdzenie w przeglądarce.','Waiting for confirmation in browser.'),'sw-online-status sw-google-pending'));return;}
+            if(done.status!=='complete'||!validProfile(done)||done.googleLinked!==true||typeof done.retainedGuest!=='boolean'||(flow.original&&!flow.separate&&(!done.retainedGuest||done.alias!==flow.original.alias)))throw Error('invalid_google_profile');
+            // A linked guest keeps the same server identity and can safely replay queued results.
+            // A distinct account never receives the prior guest's results or credential.
+            if(flushing)await flushing;
+            if(googleFlow!==flow||!dialog.open)return;
+            if(done.retainedGuest&&flow.original&&!flow.separate)pending=pending.map(item=>item?.token===flow.original.token?{...item,token:done.token}:item);
+            const previousGuest=flow.separate&&flow.original?{token:flow.original.token,alias:flow.original.alias}:null;
+            profile={token:done.token,alias:done.alias,googleLinked:true,googleSession:true,...(previousGuest?{previousGuest}:{})};
+            volatileProfile=!write(profileKey,profile);queue();
+            if(flow.separate){leave();window.SwitchyardGame?.exitChallenge?.();}
+            clearGoogleFlow();
+            status('Zalogowano przez Google.','Signed in with Google.');
+            await load();
+        }catch(e){
+            if(googleFlow!==flow||!dialog.open)return;
+            if(e.status===429){body.prepend(note(googleError(e),'sw-online-error'));return;}
+            clearGoogleFlow();
+            if(e.status===409&&e.message==='google_account_conflict'&&flow.original&&!flow.separate){
+                header();
+                body.append(note(txt('To konto Google jest już połączone z innym profilem online. Dotychczasowy profil gościa nie został zmieniony. Możesz zostać przy nim lub zalogować się oddzielnie. Wtedy profil gościa i jego wyniki zostaną zachowane na tym urządzeniu i wrócą po wylogowaniu z Google.','This Google account is already linked to a different online profile. Your guest profile is unchanged. Keep it, or sign in separately. Your guest profile and scores will be saved on this device and restored after Google sign-out.')));
+                body.append(button(txt('Zachowaj profil gościa','Keep guest profile'),googleBack,true));
+                body.append(button(txt('Zaloguj oddzielnie, zachowaj gościa','Sign in separately, keep guest'),()=>work(()=>googleStart(true))));
+            }else googleNotice(googleError(e));
+        }
+    }
+    function googleLogout(){
+        header();body.append(note(txt('Wylogowanie kończy tylko tę sesję Google. Nie usuwa konta, rankingów ani pojedynków. Lokalne kampanie i maszynista pozostaną.','Signing out ends only this Google session. It does not delete your account, rankings or duels. Local campaigns and driver remain.')));
+        body.append(button(txt('Wyloguj z Google','Sign out of Google'),()=>work(async()=>{
+            await flush();
+            if(pending.some(item=>item?.token===profile.token)){body.prepend(note(txt('Są niewysłane wyniki. Połącz się i odśwież je przed wylogowaniem.','There are unsent scores. Connect and refresh them before signing out.'),'sw-online-error'));return;}
+            const result=await request('/v1/auth/google/logout','POST',{});
+            if(result.loggedOut!==true)throw Error('logout');
+            const parked=profile.previousGuest;
+            profile=validProfile(parked)?parked:null;volatileProfile=!write(profileKey,profile);queue();leave();window.SwitchyardGame?.exitChallenge?.();
+            status('Wylogowano z Google.','Signed out of Google.');
+            if(profile)await load();else showOptIn();
+        }),true));
+        body.append(button(txt('Anuluj','Cancel'),()=>work(load)));
     }
     function scoreRows(target,rows,season=false){
         if(!rows.length){target.append(note(txt('Jeszcze nie ma wyników.','No scores yet.')));return;}
@@ -127,22 +236,34 @@
         if(duel.players.length===2&&duel.players.every(p=>p.result))card.append(button(txt('Rewanż (nowy kod)','Rematch (new code)'),()=>work(async()=>{await request('/v1/duels','POST',{level:cfg.level,difficulty:cfg.difficulty});await load();})));
         target.append(card);
     }
+    function resetCurrentProfile(){
+        const old=profile;
+        pending=pending.filter(item=>item?.token!==old?.token);
+        profile=validProfile(old?.previousGuest)?old.previousGuest:null;
+        write(profileKey,profile);queue();leave();window.SwitchyardGame?.exitChallenge?.();
+    }
+    async function showOptInOrLoad(){if(profile)await load();else showOptIn();}
     async function load(){
         header();body.append(note(txt('Ładuję ranking…','Loading rankings…')));
         let daily,duels;
         try{
             await flush();
             [daily,{duels}]=await Promise.all([request('/v1/daily'),request('/v1/duels')]);
+            const me=await request('/v1/me').catch(()=>null);
+            if(me?.alias===profile.alias){profile.googleLinked=me.googleLinked===true;profile.googleSession=me.googleSession===true;volatileProfile=!write(profileKey,profile);}
         }catch(e){
             header();body.append(note(message(e),'sw-online-error'));
-            if(e.status===401)body.append(button(txt('Utwórz nowy profil','Create new profile'),()=>{profile=null;pending=[];write(profileKey,null);queue();leave();window.SwitchyardGame?.exitChallenge?.();showOptIn();}));
+            if(e.status===401)body.append(button(txt('Utwórz nowy profil','Create new profile'),()=>{resetCurrentProfile();showOptInOrLoad();}));
             else body.append(button(txt('Połącz ponownie','Reconnect'),()=>work(load),true));
             if(lastStatus)body.append(note(lastStatus));body.append(button(txt('Wróć do gry','Return to game'),()=>close()));return;
         }
         header();body.append(note(txt('Twój pseudonim: ','Your alias: ')+profile.alias));
         if(lastStatus)body.append(note(lastStatus,'sw-online-status'));
         if(volatileProfile)body.append(note(txt('To urządzenie blokuje zapis profilu. Profil będzie dostępny tylko w tej sesji.','This device blocks profile storage. The profile only lasts for this session.'),'sw-online-error'));
-        if(pending.length)body.append(note(txt('Wyniki oczekujące: ','Pending scores: ')+pending.length));
+        const owned=pending.filter(item=>item?.token===profile.token).length;
+        if(owned)body.append(note(txt('Wyniki oczekujące: ','Pending scores: ')+owned));
+        if(profile.googleSession){body.append(note(txt('Zalogowano przez Google','Signed in with Google'),'sw-online-status'));body.append(button(txt('Wyloguj z Google','Sign out of Google'),googleLogout));}
+        else {if(profile.googleLinked)body.append(note(txt('Profil połączony z Google','Profile linked to Google'),'sw-online-status'));body.append(googleButton());}
         const d=section(txt('Wyzwanie dnia','Daily challenge'));
         d.append(note(daily.date+' UTC · '+txt('plansza ','board ')+(daily.config.level+1)+txt(' · normalny',' · normal')));
         d.append(button(txt('Zagraj wyzwanie dnia','Play daily challenge'),()=>start(daily.config),true));
@@ -166,7 +287,7 @@
         body.append(button(txt('Odśwież wyniki','Refresh scores'),()=>work(load)));
         body.append(button(txt('Usuń profil online','Delete online profile'),()=>{
             header();body.append(note(txt('Usuwasz swój pseudonim, wyniki rankingowe i pojedynki (również wyniki przeciwników z tych pojedynków). Postępy kampanii pozostaną.','This deletes your alias, ranked scores and duels (including opponents’ scores in those duels). Campaign progress stays intact.')));
-            body.append(button(txt('Tak, usuń profil','Yes, delete profile'),()=>work(async()=>{await request('/v1/me','DELETE');profile=null;pending=[];write(profileKey,null);queue();leave();window.SwitchyardGame?.exitChallenge?.();showOptIn();})));body.append(button(txt('Anuluj','Cancel'),()=>work(load),true));
+            body.append(button(txt('Tak, usuń profil','Yes, delete profile'),()=>work(async()=>{await request('/v1/me','DELETE');resetCurrentProfile();await showOptInOrLoad();})));body.append(button(txt('Anuluj','Cancel'),()=>work(load),true));
         }));
     }
     function open(){

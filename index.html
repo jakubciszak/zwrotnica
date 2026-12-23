@@ -10,8 +10,8 @@
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="campaign-map.css?v=1">
     <link rel="stylesheet" href="international-map.css?v=11">
-    <link rel="stylesheet" href="style.css?v=12">
-    <link rel="stylesheet" href="online.css?v=8">
+    <link rel="stylesheet" href="style.css?v=13">
+    <link rel="stylesheet" href="online.css?v=9">
 </head>
 <body>
     <canvas id="world" aria-hidden="true"></canvas>
@@ -39,11 +39,12 @@
                     <button class="home-card home-online" id="homeOnline"><span class="home-symbol" aria-hidden="true">◎</span><span><strong>Graj online</strong><small>Wyzwania i pojedynki</small></span><span class="home-arrow" aria-hidden="true">›</span></button>
                     <div class="home-tools">
                         <button class="home-tool" id="homeTutorial"><span aria-hidden="true">?</span> <b>Samouczek</b></button>
-                        <button class="home-tool" id="homeProfile"><span aria-hidden="true">★</span> <b>Kolekcja</b></button>
+                        <button class="home-tool" id="homeProfile"><span aria-hidden="true">★</span> <b>Kolekcja</b><span id="collectionUnread" aria-hidden="true" hidden></span></button>
                         <button class="home-tool" id="homeSettings"><span aria-hidden="true">⚙</span> <b>Ustawienia</b></button>
                     </div>
                 </div>
                 <p class="home-foot">Graj bez internetu lub zmierz się ze znajomymi.</p>
+                <a class="home-privacy" id="privacyLink" href="privacy.html">Polityka prywatności</a>
             </div>
         </div>
     </div>
@@ -108,6 +109,7 @@
         <section id="controls" aria-label="Sterowanie">
             <button class="key" id="retry" title="Zacznij poziom od nowa (R)" aria-label="Zacznij poziom od nowa"><canvas data-icon="restart"></canvas></button>
             <button class="key gold" id="go" title="Wyślij pociąg (spacja)" aria-label="Odjazd"><canvas data-icon="play"></canvas><canvas id="goText"></canvas></button>
+            <button class="key" id="portDispatch" type="button" hidden disabled aria-label="Wyślij pociąg B"><strong id="portDispatchLetter" aria-hidden="true">B ▶</strong><small id="portDispatchLabel" aria-hidden="true">Czekaj</small></button>
             <button class="key" id="fastForward" hidden disabled title="Tempo jazdy: 1×. Zmień na 2×" aria-label="Tempo jazdy: 1×. Zmień na 2×"><span aria-hidden="true">»</span><strong id="playbackRate" aria-hidden="true">1×</strong></button>
             <button class="key" id="hint" title="Ustaw kolejny tor (H)" aria-label="Podpowiedź"><canvas data-icon="bulb"></canvas><span id="left">3</span></button>
         </section>
@@ -117,21 +119,21 @@
         <button id="close" class="key small" aria-label="Zamknij"><canvas data-icon="close"></canvas></button>
         <div id="content"></div>
     </dialog>
-    <script src="i18n.js?v=12"></script>
+    <script src="i18n.js?v=13"></script>
     <script src="levels.js?v=5"></script>
     <script src="countries.js?v=11"></script>
     <script src="international-locomotives.js?v=11"></script>
     <script src="locomotives.js?v=11"></script>
-    <script src="campaigns.js?v=11"></script>
+    <script src="campaigns.js?v=13"></script>
     <script src="land.js?v=7"></script>
     <script src="art.js?v=11"></script>
     <script src="locomotive-art.js?v=11"></script>
     <script src="international-locomotive-art.js?v=11"></script>
     <script src="country-map.js?v=11"></script>
     <script src="icons.js?v=6"></script>
-    <script src="online.js?v=7"></script>
+    <script src="online.js?v=9"></script>
     <script src="driver.js?v=12"></script>
     <script src="driver-art.js?v=12"></script>
-    <script src="game.js?v=12"></script>
+    <script src="game.js?v=13"></script>
 </body>
 </html>

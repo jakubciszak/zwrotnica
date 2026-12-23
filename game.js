@@ -86,6 +86,7 @@ function showHome(){
     $('#homeRoutes').textContent=total.completed+'/'+total.total;
     $('#homeStars').textContent='★ '+total.stars+'/'+(total.total*3);
     $('#homeCollection').textContent=collectionCount(campaignProgress)+'/'+locomotiveCollection.length;
+    updateCollectionNotice();
     const country=countryById(gameCountry);
     $('#homeCountry').textContent=country.flag+' '+tr(country.name)+' ▾';
     $('#homeCountry').disabled=onlineActive();
@@ -282,6 +283,10 @@ function starLimit(){
     const d=l.detour;
     return l.m+(d&&fleet[d.train].passed.has(d.marker)?2:0);
 }
+// Mountains require the detour: the physical switch still determines the
+// route actually driven, while planning/hints prefer the required route.
+function mountainMission(){return campaignId==='mountain'&&!onlineActive()&&!practice&&!!l?.detour}
+function mountainDetourDone(){return mountainMission()&&fleet[l.detour.train].passed.has(l.detour.marker)&&(l.bonus===null||stationVisited)}
 function updateMission(){
     $('#points').textContent=points().total;
     const parts=[],g=l.gate;
@@ -289,7 +294,10 @@ function updateMission(){
         const label=bridgeOpen?tr('Most otwarty'):g.loop?tr('Pętla B'):tr('A otwiera most C');
         parts.push('<span class="'+(bridgeOpen?'done':'')+'">'+(bridgeOpen?'✓ ': '')+label+'</span>');
     }
-    if(l.bonus!==null){
+    if(mountainMission()){
+        parts.push('<span class="'+(mountainDetourDone()?'done':'prize')+'">'+
+            (mountainDetourDone()?'✓ ':'! ')+letters[l.detour.train]+' · '+tr(l.bonus===null?'Wymagany objazd':'Wymagana stacja')+(l.bonus!==null?' +'+stationPoints:'')+'</span>');
+    }else if(l.bonus!==null){
         parts.push('<span class="'+(stationVisited?'done':'prize')+'">'+
             (stationVisited?'✓':'★')+' '+(fleet.length>1?letters[l.detour.train]+' ':'')+'+'+stationPoints+'</span>');
     }else{
@@ -332,8 +340,10 @@ function missionDetails(){
     }else if(g){
         details.push(tr('<strong>Most dla C.</strong> Przestaw oba turkusowe rozjazdy, żeby skierować A przez klucz i z powrotem na główny tor. Przejazd przez klucz otwiera most dla C.'));
     }
+    if(portDispatchMode())details.push(tr('<strong>Dyspozytura portu.</strong> A rusza normalnie. Ustaw tory dla B i C, a następnie wypuszczaj je ręcznie przyciskiem odjazdu kolejnego składu. Przycisk odblokuje się po zwolnieniu toru wjazdowego i upływie odstępu od poprzedniego odjazdu.'))
     if(g)details.push(tr('Otwórz most przed wjazdem na czerwone pole. Za otwarcie dostaniesz <strong>100 pkt</strong>.'));
     if(d){
+        if(mountainMission())details.push('<strong>'+tr('Misja górska')+'</strong>: '+tr('Pociąg ')+letters[d.train]+tr(' musi przejechać przez oznaczony objazd; skrót kończy próbę niepowodzeniem.')+(l.bonus!==null?' '+tr('Odwiedź stację ze złotą gwiazdą.'):''));
         const train=fleet.length>1?tr(' dla ')+letters[d.train]:'';
         details.push(tr('<strong>Objazd')+train+tr('.</strong> Ustaw oba żółte rozjazdy na boczny tor. Dłuższy przejazd daje dodatkowe ')+extraPoints()+tr(' pkt')+
             (l.bonus!==null?tr(' i <strong>150 pkt</strong> za stację ze złotą gwiazdą.'):'.')+tr(' Na trzy gwiazdki masz wtedy o dwa ruchy więcej.'));
@@ -399,11 +409,18 @@ function defaultTip(){
     if(l.gate&&!bridgeOpen)s=l.gate.loop?tr('Skieruj B w pętlę po klucz. Przestaw oba rozjazdy po przejeździe.'):tr('Skieruj A przez turkusowy klucz, by otworzyć most dla C.');
     if(l.gate?.loop&&bridgeOpen&&!fleet[l.gate.from].exiting)s=tr('Wyprowadź B z pętli na wprost do mostu.');
     if(l.gate&&!l.gate.loop&&bridgeOpen)s=tr('Most otwarty. Doprowadź wszystkie składy do ich stacji.');
+    if(mountainMission()&&!mountainDetourDone()&&['ready','count','run'].includes(mode))s=tr('Pociąg ')+letters[l.detour.train]+tr(l.bonus===null?' musi przejechać przez oznaczony objazd.':' musi odwiedzić stację ze złotą gwiazdą.')+(l.gate&&!bridgeOpen?' '+tr('Pamiętaj o kluczu do mostu.'):'');
+    if(portDispatchMode()&&['ready','count','run'].includes(mode)){
+        const next=nextPortDispatch();
+        if(mode!=='run')s=tr('W porcie kolejne składy wypuszczasz ręcznie. Ustaw trasę A i rozpocznij jazdę.');
+        else if(next&&(!l.gate||bridgeOpen||portDispatchStatus(next).ready))s=tr('Przestaw zwolnione rozjazdy i wypuść kolejny skład przyciskiem z jego literą.');
+    }
     if(mode==='won')s=fleet.length>1?tr('Wszystkie składy na miejscu!'):tr('Pociąg dotarł do stacji!');
     if(mode==='lost')s=reasonText();
     showMessage(s);
 }
 function reasonText(){
+    if(issue==='mountain-detour')return tr('Pociąg ')+letters[culprit]+tr(' ominął obowiązkowy objazd. Wróć i poprowadź go przez oznaczoną stację.');
     if(issue==='bridge')return l.gate.loop?tr('Skład B musi najpierw przejechać przez klucz w pętli.'):tr('Skład A musi przejechać przez klucz, zanim C dotrze do mostu.');
     if(issue==='station')return tr('Pociąg ')+letters[culprit]+tr(' wjechał na tor do stacji ')+letters[fleet.find(f=>f.route.end===fleet[culprit].next.wrong).id]+'.';
     if(issue==='collision')return tr('Pociąg ')+letters[culprit]+tr(' wjechał na zajęty tor.');
@@ -466,6 +483,7 @@ function updateNumbers(){
     $('#hint').setAttribute('aria-label',tr('Ustaw kolejny tor. Pozostałe podpowiedzi: ')+hints);
 }
 function syncPlayback(){
+    syncPortDispatch();
     const control=$('#fastForward'),available=mode==='run'&&!paused&&!onlineActive();
     control.hidden=!available;control.disabled=!available;
     control.dataset.rate=String(playbackRate);
@@ -634,7 +652,7 @@ function nameCell(i){
     if(!c)return;
     const dir=[tr('góra'),tr('prawo'),tr('dół'),tr('lewo')],a=(tiles[i]+Number(portrait))%4,b=(a+(tiles[i]<4?1:2))%4;
     c.disabled=occupied.has(i)||i===l.gate?.bridge;
-    const label=i===l.gate?.left||i===l.gate?.right?tr('Rozjazd przy kluczu. '):i===l.bonus?tr('Stacja premiowa. '):i===l.gate?.key?tr('Klucz do mostu. '):
+    const label=i===l.gate?.left||i===l.gate?.right?tr('Rozjazd przy kluczu. '):mountainMission()&&i===l.detour.marker?tr('Wymagany przystanek pociągu ')+letters[l.detour.train]+'. ':i===l.bonus?tr('Stacja premiowa. '):i===l.gate?.key?tr('Klucz do mostu. '):
         i===l.gate?.bridge?(bridgeOpen?tr('Most otwarty. '):tr('Most zamknięty. ')):'';
     c.setAttribute('aria-label',label+tr('Rząd ')+c.style.gridRowStart+tr(', kolumna ')+c.style.gridColumnStart+(l.sw?.[i]?tr('. Rozjazd: '):tr('. Tor: '))+dir[a]+', '+dir[b]);
 }
@@ -665,6 +683,45 @@ const fleetColors=[
     ['#8938cd','#512985','#ec99f5']
 ];
 const letters='ABC';
+// The port is a dispatcher campaign. Ordinary/offline classic and ranked
+// runs keep the original automatic departure schedule and replay rules.
+function portDispatchMode(){
+    return campaignId==='port'&&!practice&&!onlineActive()&&!!fleet&&fleet.length>1;
+}
+function nextPortDispatch(){return portDispatchMode()?fleet.find(f=>!f.launched):null}
+function portDispatchStatus(f=nextPortDispatch()){
+    if(!f)return {ready:false,wait:0,state:'complete'};
+    const previous=fleet[f.id-1],spacing=timetable(level,difficulty).spacing;
+    if(!previous.launched||mode!=='run')return {ready:false,wait:Math.ceil(spacing),state:'queued'};
+    const wait=Math.max(0,Math.ceil(previous.release+spacing-elapsed-1e-8));
+    // The full preceding consist must clear the shared entrance block.
+    // Checking only occupied would briefly permit release before it enters.
+    const entrance=previous.log[0],cleared=previous.arrived||!!entrance&&previous.pos>=entrance.start+entrance.length+.99;
+    if(!cleared||occupied.has(l.start*l.w))return {ready:false,wait,state:'blocked'};
+    if(wait>0)return {ready:false,wait,state:'spacing'};
+    return {ready:!paused,wait:0,state:paused?'paused':'ready'};
+}
+function syncPortDispatch(){
+    const control=$('#portDispatch'),active=portDispatchMode()&&mode!=='lost'&&mode!=='won'&&!homeVisible();
+    control.hidden=!active;control.disabled=true;
+    if(!active)return;
+    const next=nextPortDispatch(),status=portDispatchStatus(next);
+    control.disabled=!status.ready;control.classList.toggle('gold',status.ready);
+    $('#portDispatchLetter').textContent=next?next.letter+' ▶':'✓';
+    $('#portDispatchLabel').textContent=status.ready?tr('Wyślij'):!next?tr('Gotowe'):status.state==='spacing'?status.wait+'s':tr('Czekaj');
+    const label=next?(status.ready?tr('Wyślij pociąg ')+next.letter:tr('Pociąg ')+next.letter+' · '+(status.state==='spacing'?tr('Odstęp: ')+status.wait+'s':status.state==='blocked'?tr('Tor wjazdowy zajęty'):status.state==='paused'?tr('Pauza'):tr('Czeka na odjazd'))):tr('Wszystkie składy wypuszczone');
+    if(control.getAttribute('aria-label')!==label){control.setAttribute('aria-label',label);control.title=label}
+}
+function manualDispatch(){
+    const f=nextPortDispatch();
+    if(!f||!portDispatchStatus(f).ready)return false;
+    f.release=elapsed;
+    f.launched=true;
+    tone(620,.29,.04,'triangle',0,710);
+    updateQueue();syncPortDispatch();
+    showMessage(tr('Wypuszczono pociąg ')+f.letter,1800);
+    return true;
+}
 function makeFleet(spacing){
     return l.services.map((s,id)=>({
         id,letter:letters[id],route:s,release:spacing*id,launched:id===0,
@@ -688,7 +745,7 @@ function plan(){
         if(f.arrived||f.exiting)continue;
         // A loop revisits its switches. Only skip completed steps, not
         // every tile ever visited. Honour a chosen detour at both endpoints.
-        const route=routeFor(f);
+        const route=f.chosen||(mountainMission()&&f.id===l.detour.train?f.route.alternative:routeFor(f));
         for(let j=f.cursor;j<route.path.length;j++){
             const i=route.path[j];
             if(expected.has(i))continue;
@@ -731,6 +788,7 @@ function progress(dt){
     for(const f of fleet){
         if(f.arrived||elapsed<f.release)continue;
         if(!f.launched){
+            if(portDispatchMode())continue;
             f.launched=true;
             tone(620,.29,.04,'triangle',0,710);
         }
@@ -779,6 +837,9 @@ function progress(dt){
             tone(93,.078,.024,'triangle',.1,60);
             const x=i%l.w+dx[out],y=floor(i/l.w)+dy[out];
             if(x===l.w&&y===f.route.end){
+                if(mountainMission()&&f.id===l.detour.train&&!mountainDetourDone()){
+                    incident(f,'mountain-detour');return;
+                }
                 f.exiting=true;
             }else if(x===l.w&&fleet.some(other=>other.route.end===y)){
                 f.next={i:-2,from:3,wrong:y};
@@ -803,16 +864,18 @@ function progress(dt){
     updateQueue();timer();
 }
 function updateQueue(){
+    syncPortDispatch();
     if(fleet.length<2)return;
     for(const f of fleet){
         const e=$('#car'+f.id);
         const status=f.arrived?'done':!f.launched?'waiting':'active';
-        const label=f.arrived?'✓':!f.launched?Math.ceil(f.release-elapsed)+'s':'';
+        const manual=portDispatchMode()&&!f.launched,dispatch=manual?portDispatchStatus(f):null;
+        const label=f.arrived?'✓':manual?(dispatch.ready?'▶':dispatch.state==='spacing'?dispatch.wait+'s':'·'):!f.launched?Math.ceil(f.release-elapsed)+'s':'';
         if(e.dataset.state===status+label)continue;
         e.className='car '+status;
         e.dataset.state=status+label;
         e.innerHTML=f.letter+(label?'<small>'+label+'</small>':'');
-        e.setAttribute('aria-label',tr('Pociąg ')+f.letter+(f.arrived?tr(' na stacji'):f.launched?tr(' w trasie'):tr(' odjazd po ')+label));
+        e.setAttribute('aria-label',tr('Pociąg ')+f.letter+(f.arrived?tr(' na stacji'):f.launched?tr(' w trasie'):manual?(dispatch.ready?tr(' gotowy do ręcznego odjazdu'):tr(' czeka na ręczny odjazd')):tr(' odjazd po ')+label));
     }
 }
 function advance(dt){
@@ -1028,7 +1091,8 @@ function paint(){
             g.rotate(-motion.sign*(1-time/.12)**2*PI/2);
             g.drawImage(track(t),-half,-half);g.restore();
         }else g.drawImage(track(t,occupied.has(i)),x,y);
-        if(i===l.bonus)landmark(g,x,y,false,stationVisited);
+        if(mountainMission()&&i===l.detour.marker)landmark(g,x,y,false,mountainDetourDone());
+        else if(i===l.bonus)landmark(g,x,y,false,stationVisited);
         if(i===l.gate?.key)landmark(g,x,y,true,bridgeOpen);
         if(i===l.gate?.bridge)drawBridge(g,x,y);
         if(time>=1.25&&motion)rotated.delete(i);
@@ -1287,9 +1351,52 @@ function modelSpecs(model){
         '</div><p class="collection-source">'+tr('Siła pociągowa nie jest jednoznaczna z maksymalną masą składu.')+'</p>'+
         (sources.length?'<p class="collection-source">'+tr('Źródła techniczne: ')+(location.hostname==='appassets.androidplatform.net'?sources.map(url=>new URL(url).hostname).join(' · '):sources.map((url,i)=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+(i+1)+' · '+new URL(url).hostname+'</a>').join(' · '))+'</p>':'');
 }
+const collectionSeenKey='zwrotnica:collection-seen:v1';
+let collectionSeen={};
+try{const saved=JSON.parse(localStorage.getItem(collectionSeenKey));if(saved&&typeof saved==='object'&&!Array.isArray(saved))collectionSeen=saved}catch{}
+function badgeList(){
+    const total=campaignTotals(campaignProgress);
+    return [
+        ['first','Pierwszy odjazd','Ukończ pierwszą trasę w kampanii',total.completed>=1],
+        ['perfect','Mistrz manewrów','Zdobądź 3 gwiazdki na jednej trasie',total.perfect>=1],
+        ['stars','Dyspozytor','Zdobądź 12 gwiazdek w kampaniach',total.stars>=12],
+        ['campaign','Ostatnia stacja','Ukończ wszystkie trasy dowolnej kampanii',total.campaigns>=1],
+        ['all','Kolejowy globtroter','Ukończ wszystkie trzy kampanie',total.campaigns===3]
+    ];
+}
+function earnedCollectionKeys(){
+    return [
+        ...locomotiveCollection.filter(m=>locomotiveProgress(m,campaignProgress).unlocked).map(m=>'model:'+m.id),
+        ...campaignSkins.filter(s=>s.id!=='classic'&&!locomotiveById(s.id)&&s.unlocked(campaignProgress)).map(s=>'skin:'+s.id),
+        ...badgeList().filter(b=>b[3]).map(b=>'badge:'+b[0])
+    ];
+}
+function saveCollectionSeen(){try{localStorage.setItem(collectionSeenKey,JSON.stringify(collectionSeen))}catch{}}
+function collectionUnread(){
+    const earned=earnedCollectionKeys();
+    if(!Array.isArray(collectionSeen[gameCountry])){
+        // On the first visit after upgrading, pre-existing rewards are not
+        // retroactively labelled new. Later unlocks stay new until inspected.
+        collectionSeen[gameCountry]=earned;
+        saveCollectionSeen();
+    }
+    return earned.filter(id=>!collectionSeen[gameCountry].includes(id));
+}
+function updateCollectionNotice(){
+    const count=collectionUnread().length,button=$('#homeProfile'),badge=$('#collectionUnread');
+    button.classList.toggle('has-unread',count>0);badge.hidden=!count;badge.textContent=String(count);
+    button.setAttribute('aria-label',tr('Kolekcja')+(count?' · '+tr('Nowe nagrody: ')+count:''));
+}
+function seeCollection(ids){
+    collectionUnread();
+    const earned=new Set(earnedCollectionKeys()),seen=new Set(collectionSeen[gameCountry]);
+    ids.filter(id=>earned.has(id)).forEach(id=>seen.add(id));collectionSeen[gameCountry]=[...seen];
+    saveCollectionSeen();updateCollectionNotice();
+}
 function modelDetail(id){
     const model=locomotiveById(id);if(!model)return;
     const earned=locomotiveProgress(model,campaignProgress),selected=campaignProgress.skin===id;
+    if(earned.unlocked)seeCollection(['model:'+id]);
     const source=model.source.name;
     const researchLink=location.hostname==='appassets.androidplatform.net'?source:'<a href="'+model.source.url+'" target="_blank" rel="noopener noreferrer">'+source+'</a>';
     show(model.name,'<div class="collection-detail '+(!earned.unlocked?'locked':'')+'"><canvas data-train="'+id+'" aria-hidden="true"></canvas></div>'+
@@ -1302,27 +1409,25 @@ function modelDetail(id){
     $('#back-collection').onclick=profilePicker;
 }
 function profilePicker(){
-    const total=campaignTotals(campaignProgress);
-    const badges=[
-        ['Pierwszy odjazd','Ukończ pierwszą trasę w kampanii',total.completed>=1],
-        ['Mistrz manewrów','Zdobądź 3 gwiazdki na jednej trasie',total.perfect>=1],
-        ['Dyspozytor','Zdobądź 12 gwiazdek w kampaniach',total.stars>=12],
-        ['Ostatnia stacja','Ukończ wszystkie trasy dowolnej kampanii',total.campaigns>=1],
-        ['Kolejowy globtroter','Ukończ wszystkie trzy kampanie',total.campaigns===3]
-    ];
+    const badges=badgeList(),unread=collectionUnread();
     const cards=locomotiveCollection.map(model=>{
-        const p=locomotiveProgress(model,campaignProgress),selected=campaignProgress.skin===model.id;
-        return '<button class="collection-card '+(p.unlocked?'unlocked':'locked')+(selected?' selected':'')+'" data-model="'+model.id+'" aria-label="'+model.name+', '+tr(p.unlocked?'Odblokowana':'Zablokowana')+'"><div class="collection-art"><canvas data-train="'+model.id+'" aria-hidden="true"></canvas><span class="collection-state" aria-hidden="true">'+(selected?'✓':p.unlocked?'★':'🔒')+'</span></div><strong>'+model.name+'</strong><small>'+collectionType(model)+' · '+model.year+'</small><span class="collection-goal-mini">'+(selected?tr('Wybrana'):p.unlocked?tr('Zobacz model'):collectionGoal(model))+'</span></button>';
+        const p=locomotiveProgress(model,campaignProgress),selected=campaignProgress.skin===model.id,fresh=unread.includes('model:'+model.id);
+        return '<button class="collection-card '+(p.unlocked?'unlocked':'locked')+(selected?' selected':'')+(fresh?' unseen':'')+'" data-model="'+model.id+'" aria-label="'+model.name+', '+tr(p.unlocked?'Odblokowana':'Zablokowana')+'"><div class="collection-art"><canvas data-train="'+model.id+'" aria-hidden="true"></canvas><span class="collection-state" aria-hidden="true">'+(selected?'✓':p.unlocked?'★':'🔒')+'</span>'+(fresh?'<span class="collection-new">'+tr('Nowe')+'</span>':'')+'</div><strong>'+model.name+'</strong><small>'+collectionType(model)+' · '+model.year+'</small><span class="collection-goal-mini">'+(selected?tr('Wybrana'):p.unlocked?tr('Zobacz model'):collectionGoal(model))+'</span></button>';
     }).join('');
     const legacy=campaignSkins.filter(s=>!locomotiveById(s.id));
-    show(tr('Kolekcja lokomotyw'),'<div class="collection-banner"><span>'+tr('Zebrane modele')+'</span><strong>'+collectionCount(campaignProgress)+' / '+locomotiveCollection.length+'</strong><span>'+tr('Prawdziwe lokomotywy za postępy w grze')+'</span></div><div class="collection-grid">'+cards+'</div><p class="collection-note">'+tr('Każdy odblokowany model możesz wybrać do jazdy. Wygląd nie zmienia zasad ani punktacji.')+'</p><details class="collection-extras"><summary>'+tr('Klasyczne malowania')+'</summary><div class="skin-list">'+legacy.map(s=>{
+    show(tr('Kolekcja lokomotyw'),'<div class="collection-banner"><span>'+tr('Zebrane modele')+'</span><strong>'+collectionCount(campaignProgress)+' / '+locomotiveCollection.length+'</strong><span>'+tr('Prawdziwe lokomotywy za postępy w grze')+'</span></div><div class="collection-grid">'+cards+'</div><p class="collection-note">'+tr('Każdy odblokowany model możesz wybrać do jazdy. Wygląd nie zmienia zasad ani punktacji.')+'</p><details class="collection-extras" data-extra="skin"><summary>'+tr('Klasyczne malowania')+(unread.some(id=>id.startsWith('skin:'))?' <span class="extra-new">'+tr('Nowe')+'</span>':'')+'</summary><div class="skin-list">'+legacy.map(s=>{
         const unlocked=s.unlocked(campaignProgress);
         return '<button data-skin="'+s.id+'" class="campaign-card skin-card" '+(unlocked?'':'disabled')+' aria-pressed="'+(s.id===campaignProgress.skin)+'"><canvas class="skin-art" data-train="'+s.id+'"></canvas><span class="campaign-info"><strong>'+tr(s.name)+'</strong><small>'+tr(unlocked?(s.id===campaignProgress.skin?'Wybrana':'Wybierz'):s.description)+'</small></span><span aria-hidden="true">'+(unlocked?s.id===campaignProgress.skin?'✓':'❯':'🔒')+'</span></button>';
-    }).join('')+'</div></details><details class="collection-extras"><summary>'+tr('Odznaki')+'</summary><div class="badge-list">'+badges.map(([name,desc,earned])=>
+    }).join('')+'</div></details><details class="collection-extras" data-extra="badge"><summary>'+tr('Odznaki')+(unread.some(id=>id.startsWith('badge:'))?' <span class="extra-new">'+tr('Nowe')+'</span>':'')+'</summary><div class="badge-list">'+badges.map(([key,name,desc,earned])=>
         '<div class="achievement '+(earned?'earned':'')+'"><span class="achievement-icon">'+(earned?'★':'☆')+'</span><span><strong>'+tr(name)+'</strong><small>'+tr(desc)+'</small></span></div>').join('')+'</div></details>'+
         choice('go-map',tr('Mapa kampanii'),false),homeVisible()||mode!=='won'&&mode!=='lost');
     drawCollectionArt();
     modal.querySelectorAll('[data-model]').forEach(button=>button.onclick=()=>modelDetail(button.dataset.model));
+    modal.querySelectorAll('[data-extra]').forEach(details=>details.addEventListener('toggle',()=>{
+        if(!details.open||!details.isConnected)return;
+        seeCollection(collectionUnread().filter(id=>id.startsWith(details.dataset.extra+':')));
+        details.querySelector('.extra-new')?.remove();
+    }));
     modal.querySelectorAll('[data-skin]').forEach(button=>button.onclick=()=>{
         if(button.disabled)return;
         selectLocomotive(button.dataset.skin);profilePicker();
@@ -1358,6 +1463,7 @@ function result(){
     const stars=[1,2,3].map(n=>'<canvas data-icon="star" class="'+(n>ratingNow?'off':'')+'"></canvas>').join('');
     const stats=tally()+(newRecord?tr('<b class="doneText">Nowy rekord poziomu!</b>'):'')+tr('<p>Ruchy <strong>')+moves+tr('</strong> &nbsp; Podpowiedzi <strong>')+(3-hints)+'</strong></p>';
     let body=win?tr('<div class="starbox" aria-label="Gwiazdki: ')+ratingNow+tr(' z 3">')+stars+'</div>'+stats:'<canvas class="art" id="engine"></canvas><p>'+reasonText()+' '+(issue==='gap'?tr('Sprawdź połączenie przy wykrzykniku.'):tr('Przestaw rozjazd, gdy zwolni go poprzedni skład.'))+'</p>';
+    if(issue==='mountain-detour')body='<canvas class="art" id="engine"></canvas><p>'+reasonText()+'</p><p>'+tr('Ustaw oba żółte rozjazdy na objazd.')+'</p>';
     if(issue==='bridge')body='<p>'+reasonText()+tr('</p><p>Kliknij pasek punktów, aby sprawdzić, jak otworzyć most.</p>');
     if(win&&l.bonus!==null&&!stationVisited)body+=tr('<p>Przez stację z gwiazdą możesz zdobyć dodatkowe <strong>')+stationPoints+tr(' pkt</strong>.</p>');
     if(final){
@@ -1372,7 +1478,7 @@ function result(){
     if(onlineActive())body+='<p>'+tr(win?'Wynik wyzwania jest rozliczany online.':'Powtórz tę samą trasę, aby poprawić wynik.')+'</p>';
     if(win&&ratingNow<3)body+=tr('<p>Zdobądź 3 gwiazdki w maksymalnie ')+starLimit()+tr(' ruchach bez podpowiedzi.</p>');
     if(practice)body+=tr('<p>Trening nie zmienia wyniku kampanii.</p>');
-    const failure=issue==='bridge'?tr('Most zamknięty!'):issue==='collision'?tr('Tor zajęty!'):issue==='station'?tr('Nie ta stacja!'):tr('Koniec toru!');
+    const failure=issue==='mountain-detour'?tr('Pominięto obowiązkowy objazd!'):issue==='bridge'?tr('Most zamknięty!'):issue==='collision'?tr('Tor zajęty!'):issue==='station'?tr('Nie ta stacja!'):tr('Koniec toru!');
     show(final?tr('Kampania ukończona!'):win?(fleet.length===1?tr('Pociąg na stacji!'):tr('Wszystkie na miejscu!')):failure,body+
         (onlineActive()?choice('online-done',tr('Ranking i pojedynki')):win&&practice?choice('browse',tr('Wróć do kampanii')):nextRegionAvailable?choice('next-campaign',tr('Następna kampania: ')+tr(nextRegion.name)):final||win&&!nextAllowed?choice('browse',tr('Kampanie i trening')):win?choice('next',tr('Następny poziom')):choice('again',tr('Spróbuj ponownie')))+
         (win||onlineActive()?choice('again',tr('Powtórz trasę'),false):choice('browse',tr('Kampanie i trening'),false))+
@@ -1404,6 +1510,7 @@ function help(){
         row('turn',tr('Możesz obracać tory przed i za pociągiem. Poczekaj tylko, aż cały skład zjedzie z pola.'))+
         row('play',tr('Podczas jazdy poza rankingiem przycisk 1× pozwala przełączać tempo na 2×, 4× i z powrotem. Uważaj na rozjazdy!'))+
         row('restart',tr('Strzałka powtarza trasę. W kampanii układ jest stały; kostka losuje w trybie klasycznym i treningu. Przyciskiem z nazwą trudności zmienisz czas i prędkość.'))+
+        row('flag',tr('W kampanii górskiej oznaczona stacja na objazdzie jest obowiązkowa dla wskazanego pociągu. W innych trybach objazd pozostaje opcjonalny.'))+
         row('flag',tr('<strong>Od poziomu 5</strong> przełączaj żółte rozjazdy. Dwie turkusowe kropki pokazują, którędy pojedzie pociąg.'))+
         row('clock',tr('<strong>Od poziomu 8</strong> jadą dwa składy, a od 14 trzy. Każdy ma własną stację z tą samą literą. Poczekaj, aż pociąg zjedzie z rozjazdu, i przestaw go dla następnego. Na zajęty tor nie wolno wjechać.'))+
         row('star',tr('Każde nowe pole daje 10 pkt za skład. Od poziomu 5 są dwie trasy, od 7 objazd przez stację z gwiazdą daje 150 pkt premii. Za dodatkowe dwa przełączenia dostajesz dwa ruchy więcej na trzy gwiazdki.'))+
@@ -1432,6 +1539,7 @@ $('#homeDriver').onclick=driverPicker;
 $('#homeOnline').onclick=challengePanel;
 $('#homeTutorial').onclick=openTutorial;
 $('#homeProfile').onclick=profilePicker;
+$('#privacyLink').hidden=location.hostname==='appassets.androidplatform.net';
 $('#homeSettings').onclick=homeSettings;
 
 $('#language').textContent=gameLanguage.toUpperCase();
@@ -1454,6 +1562,7 @@ $('#levels').onclick=picker;
 $('#difficulty').onclick=chooseDifficulty;
 $('#shuffle').onclick=newBoard;
 $('#go').onclick=drive;
+$('#portDispatch').onclick=manualDispatch;
 $('#fastForward').onclick=changePlayback;
 $('#retry').onclick=retry;
 $('#hint').onclick=hint;

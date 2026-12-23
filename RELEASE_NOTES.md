@@ -1,17 +1,24 @@
-# Switchyard / Zwrotnica 0.5.0
+# Switchyard / Zwrotnica 0.6.0
 
-**PL:** Stwórz swojego maszynistę. Wybierz imię, kształt twarzy, karnację,
-fryzurę i strój, a następnie zapisz wygląd. Dziewięć nowych strojów
-inspirowanych polskimi, brytyjskimi i amerykańskimi epokami kolei odblokowuje
-się za ukończenie 1, 8 i 24 tras w danym kraju. Zdobyte stroje możesz nosić
-w dowolnym kraju. Imię i awatar pozostają lokalne, nie zmieniają publicznego
-pseudonimu rankingowego ani wyniku. Nie trzeba się logować.
+**PL:** Kampanie mają teraz różne zasady, nie tylko tła. Miasto wprowadza
+planowanie, Góry wymagają przejazdu przez oznaczony objazd (lub stację
+premiową), a Port pozwala ręcznie wypuszczać kolejne składy B i C po
+zwolnieniu wjazdu. Dotychczasowe plansze, punkty i odblokowania pozostają.
+Kolekcja pulsuje i pokazuje liczbę nieobejrzanych nowych nagród, a ich
+oznaczenia znikają po obejrzeniu. Animację można ograniczyć ustawieniami
+systemu. Dodano opcjonalne logowanie Google do profilu online poprzez
+systemową przeglądarkę oraz kod potwierdzający. Logowanie zależy od
+dostępności serwera i konfiguracji odbiorców Google; gra offline i profil
+gościa nadal działają. Awatar, imię i postępy kampanii są lokalne.
 
-**EN:** Create your driver with a name, face shape, skin tone, hairstyle and
-outfit. Unlock nine railway-era-inspired outfits for Poland, Britain and
-the United States by completing 1, 8 and 24 routes in each country. Wear
-earned outfits anywhere. Your driver's name and avatar stay on your device;
-they do not alter your public leaderboard alias or scoring. No sign-in required.
+**EN:** Each campaign has its own rules, not just a new background. The
+City teaches routing; Mountains require the marked detour or bonus
+station, and Harbor makes you manually dispatch trains B and C after
+the entry track clears. Existing boards, scores and unlocks are
+preserved. The collection button highlights unseen rewards until
+viewed. Optional Google sign-in uses an external browser and verification
+code; availability depends on server and Google audience settings.
+Guest and offline play remain available. Driver and campaign progress
+stay on your device.
 
-Same signer as 0.2.1–0.4.0; normal updates preserve app data. Android 8+.
-Signed test release.
+Android 8+. Same signer as 0.2.1–0.5.0. Signed test release.

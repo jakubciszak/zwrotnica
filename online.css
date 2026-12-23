@@ -17,3 +17,6 @@
 .sw-online-dialog table th:nth-child(3),.sw-online-dialog table th:nth-child(4){width:22%}
 .sw-online-dialog th,.sw-online-dialog td{overflow-wrap:anywhere;white-space:normal;min-width:0}
 .sw-online-dialog .sw-online-duel{width:100%;max-width:100%;min-width:0}
+.sw-online-dialog .sw-google-code{display:block;width:100%;margin:12px 0;padding:14px 6px;border:2px solid #292033;border-radius:8px;background:#ffdf75;font-size:clamp(25px,9vw,38px);letter-spacing:.14em;text-align:center;user-select:all;-webkit-user-select:all}
+.sw-online-dialog .sw-google-link{display:inline-block;text-decoration:none;color:#292033;padding:9px 11px;border:2px solid #292033;border-radius:6px;min-height:44px}
+.sw-online-dialog .sw-google-link[aria-disabled=true],.sw-online-dialog button:disabled{opacity:.6;cursor:not-allowed}
