@@ -128,7 +128,7 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             assert.equal(await page.locator('[data-campaign="mountain"]').isEnabled(),true);
             assert.equal(await page.locator('[data-campaign="port"]').isDisabled(),true);
             assert.equal(await page.locator('[data-campaign="city"]').getAttribute('data-map-state'),'complete');
-            assert.equal(await page.locator('.map-track-open').count(),1);
+            assert.equal(await page.locator('.map-track-open').count(),2);
             await page.evaluate(()=>{
                 for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,'mountain',stage,1,200);
                 campaignProgress.last={id:'mountain',stage:7};
@@ -136,7 +136,7 @@ test('offline game UI, native-size layouts, controls, translations and persisted
                 picker();
             });
             assert.equal(await page.locator('[data-campaign="port"]').isEnabled(),true);
-            assert.equal(await page.locator('.map-track-open').count(),2);
+            assert.equal(await page.locator('.map-track-open').count(),3);
             await page.reload();
             await page.locator('#home:not([hidden])').waitFor();
             await page.locator('#homePlay').tap();
