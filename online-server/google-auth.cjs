@@ -69,6 +69,10 @@ function createGoogleAuth({db,options,clock,body,auth,limited}){
         CREATE TABLE IF NOT EXISTS google_flows(poll_hash TEXT PRIMARY KEY,launch_hash TEXT UNIQUE NOT NULL,state TEXT UNIQUE NOT NULL,nonce TEXT NOT NULL,verifier TEXT NOT NULL,
             browser_hash TEXT,code_hash TEXT NOT NULL,player INTEGER REFERENCES players(id) ON DELETE CASCADE,created INTEGER NOT NULL,expires INTEGER NOT NULL,status TEXT NOT NULL,sub TEXT);
         CREATE INDEX IF NOT EXISTS google_flows_expiry ON google_flows(expires);`);
+    // Additive migration; existing web flows retain their manual-proof contract.
+    if(!st('PRAGMA table_info(google_flows)').all().some(column=>column.name==='native')){
+        db.exec('ALTER TABLE google_flows ADD COLUMN native INTEGER NOT NULL DEFAULT 0');
+    }
     const config=googleConfig(options),google=config&&provider(config);
     function page(res,status,message){
         res.statusCode=status;
@@ -108,20 +112,22 @@ function createGoogleAuth({db,options,clock,body,auth,limited}){
                 send(200,{loggedOut:true});return true;
             }
             if(!config)throw error(503,'google_disabled');
-            if(path===PREFIX+'/start'&&req.method==='POST'){
+            if([PREFIX+'/start',PREFIX+'/native-start'].includes(path)&&req.method==='POST'){
+                const native=path===PREFIX+'/native-start';
                 if(limited('google-start:'+ip,8,now,600000))throw error(429,'rate_limited');
                 await body(req);
                 const player=req.headers.authorization!==undefined?auth(req,now).id:null;
                 const launch=secret(),pollSecret=secret(),state=secret(),verificationCode=String(randomInt(1000000)).padStart(6,'0');
-                st("INSERT INTO google_flows(poll_hash,launch_hash,state,nonce,verifier,code_hash,player,created,expires,status) VALUES (?,?,?,?,?,?,?,?,?,'new')").run(hash(pollSecret),hash(launch),state,secret(),secret(),hash(state+':'+verificationCode),player,time,time+TTL);
-                send(200,{browserUrl:config.origin+'/api'+PREFIX+'/browser?launch='+launch,pollSecret,verificationCode,expiresIn:TTL/1000});return true;
+                st("INSERT INTO google_flows(poll_hash,launch_hash,state,nonce,verifier,code_hash,player,created,expires,status,native) VALUES (?,?,?,?,?,?,?,?,?,'new',?)").run(hash(pollSecret),hash(launch),state,secret(),secret(),native?'':hash(state+':'+verificationCode),player,time,time+TTL,native?1:0);
+                send(200,{browserUrl:config.origin+'/api'+PREFIX+'/browser?launch='+launch,pollSecret,...(native?{}:{verificationCode}),expiresIn:TTL/1000});return true;
             }
             if(path===PREFIX+'/browser'&&req.method==='GET'){
                 const launch=url.searchParams.get('launch'),flow=isSecret(launch)&&st("SELECT * FROM google_flows WHERE launch_hash=? AND status='new' AND expires>?").get(hash(launch),time);
                 if(!flow){page(res,400,'Link expired or invalid. Return to Switchyard. / Link wygasł lub jest nieprawidłowy. Wróć do Zwrotnicy.');return true;}
                 const browser=secret();
-                st("UPDATE google_flows SET status='confirm',browser_hash=? WHERE poll_hash=?").run(hash(browser),flow.poll_hash);
+                st("UPDATE google_flows SET status=?,browser_hash=? WHERE poll_hash=?").run(flow.native?'browser':'confirm',hash(browser),flow.poll_hash);
                 cookie(res,browser,TTL/1000);
+                if(flow.native){res.statusCode=303;res.setHeader('location',google.authorization(flow));res.end();return true;}
                 confirmationPage(res,flow.state);return true;
             }
             if(path===PREFIX+'/confirm'&&req.method==='POST'){
@@ -157,11 +163,26 @@ function createGoogleAuth({db,options,clock,body,auth,limited}){
                     if(url.searchParams.has('error')||typeof code!=='string'||!code.length||code.length>4096)throw error(400,'google_cancelled');
                     const sub=await google.exchange(code,flow,time);
                     if(flow.expires<=clock().getTime())throw error(410,'google_expired');
-                    const changed=st("UPDATE google_flows SET status='verified',sub=?,nonce='',verifier='' WHERE poll_hash=? AND expires>? AND status='exchanging'").run(sub,flow.poll_hash,clock().getTime()).changes;
+                    // Browser proof must travel back to the device which holds the separate poll secret.
+                    // A stolen launch URL alone can never link an account.
+                    const proof=flow.native?secret():null;
+                    const changed=st("UPDATE google_flows SET status='verified',sub=?,nonce='',verifier='',code_hash=? WHERE poll_hash=? AND expires>? AND status='exchanging'").run(sub,proof?hash(proof):'',flow.poll_hash,clock().getTime()).changes;
                     if(changed!==1)throw error(410,'google_expired');
+                    if(proof){res.statusCode=303;res.setHeader('location',config.origin+'/api'+PREFIX+'/app-return?proof='+proof);res.end();return true;}
                     page(res,200,'Sign-in verified. Return to Switchyard to finish. / Logowanie zweryfikowane. Wróć do Zwrotnicy.');
                 }catch{fail(flow);page(res,400,'Sign-in failed or cancelled. Return to Switchyard. / Logowanie nie powiodło się lub zostało anulowane. Wróć do Zwrotnicy.');}
                 return true;
+            }
+            if(path===PREFIX+'/app-return'&&req.method==='GET'){
+                const proof=url.searchParams.get('proof');
+                if(!isSecret(proof)||!st("SELECT 1 FROM google_flows WHERE code_hash=? AND native=1 AND status='verified' AND expires>?").get(hash(proof),time)){page(res,400,'Link expired / Link wygasł');return true;}
+                res.statusCode=200;res.setHeader('content-type','text/html; charset=utf-8');
+                res.setHeader('content-security-policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+                res.setHeader('x-frame-options','DENY');
+                // Chrome can suppress redirect-launched apps. A user tap on the validated HTTPS
+                // destination provides the fallback; Android still verifies the domain association.
+                const link=config.origin+'/api'+PREFIX+'/app-return?proof='+proof;
+                res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Switchyard</title><style>body{font:18px system-ui;background:#122031;color:white;padding:2rem}a{display:inline-block;background:#d6b66f;color:#122031;padding:1rem;border-radius:10px;font-weight:bold}</style><h1>Switchyard / Zwrotnica</h1><p>Google verified your account. / Google potwierdziło konto.</p><a href="'+link+'">Return to game / Wróć do gry</a><p>If the app does not open, allow supported links for Switchyard in Android settings. / Jeśli gra się nie otwiera, zezwól na otwieranie obsługiwanych linków w ustawieniach aplikacji Android.</p>');return true;
             }
             if(path===PREFIX+'/finish'&&req.method==='POST'){
                 const b=await body(req);
@@ -172,6 +193,7 @@ function createGoogleAuth({db,options,clock,body,auth,limited}){
                     const flow=st('SELECT * FROM google_flows WHERE poll_hash=?').get(pollHash);
                     if(!flow||flow.expires<=time)return [410,{error:'google_expired'}];
                     if(['new','confirm','browser','exchanging'].includes(flow.status))return [202,{status:'pending'}];
+                    if(flow.native&&flow.status==='verified'&&(!isSecret(b.proof)||hash(b.proof)!==flow.code_hash))return [403,{error:'google_invalid_return'}];
                     st('DELETE FROM google_flows WHERE poll_hash=?').run(pollHash);
                     if(flow.status!=='verified')return [400,{error:'google_sign_in_failed'}];
                     const existing=st('SELECT player FROM google_identities WHERE sub=?').get(flow.sub);

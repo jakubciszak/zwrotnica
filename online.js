@@ -10,7 +10,19 @@
     let profile=read(profileKey,null);
     if(!validProfile(profile))profile=null;
     if(profile&&!validProfile(profile.previousGuest))delete profile.previousGuest;
-    let googleFlow=null,googleGeneration=0;
+    let googleFlow=null,googleGeneration=0,nativePort=null;
+    const nativeKey='switchyard:online:google-native:1';
+    const secretOK=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s);
+    window.addEventListener('message',event=>{
+        if(location.hostname!=='appassets.androidplatform.net'||event.data!=='switchyard-native-google'||event.ports.length!==1)return;
+        if(nativePort)nativePort.close();
+        nativePort=event.ports[0];
+        nativePort.onmessage=({data})=>{
+            if(data==='unavailable'&&googleFlow?.native){clearGoogleFlow();googleNotice(googleError({status:503}));}
+            if(typeof data==='string'&&data.startsWith('proof:')&&secretOK(data.slice(6)))nativeReturn(data.slice(6));
+        };
+        nativePort.postMessage('ready');
+    });
     let pending=read(pendingKey,[]);if(!Array.isArray(pending))pending=[];
     let current=null,proof=null,dialog,body,busy=false,flushing=null,lastStatus='',volatileProfile=false;
     const status=(pl,en)=>lastStatus=txt(pl,en);
@@ -77,7 +89,7 @@
     function section(title){const e=el('section');e.append(el('h3',title));body.append(e);return e;}
     function note(value,cls=''){return el('p',value,'sw-online-note '+cls);}
     function header(){body.replaceChildren();body.append(el('h2',txt('Rozgrywka online','Online play')));}
-    function clearGoogleFlow(){googleGeneration++;googleFlow=null;}
+    function clearGoogleFlow(){googleGeneration++;googleFlow=null;try{localStorage.removeItem(nativeKey)}catch{}}
     function close(starting=false){clearGoogleFlow();if(dialog?.open)dialog.close();if(!starting)window.SwitchyardGame?.resume();}
     function makeDialog(){
         dialog=el('dialog',undefined,'sw-online-dialog');dialog.id='switchyard-online-dialog';dialog.setAttribute('aria-label',txt('Rozgrywka online','Online play'));
@@ -106,7 +118,16 @@
         body.append(button(txt('Graj offline','Play offline'),()=>close()));
     }
     function googleButton(){
-        return button(profile?txt('Połącz z Google','Link Google account'):txt('Zaloguj się przez Google','Sign in with Google'),()=>work(()=>googleStart(false)));
+        const b=button(nativePort?txt('Kontynuuj przez Google','Continue with Google'):(profile?txt('Połącz z Google','Link Google account'):txt('Zaloguj się przez Google','Sign in with Google')),()=>work(()=>googleStart(false)));
+        b.classList.add('sw-google-button');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 48 48');svg.setAttribute('aria-hidden','true');svg.classList.add('sw-google-brand');
+        // Google's four-color G, separate from the button text.
+        for(const [color,d] of [
+            ['#4285F4','M43.61 24.46c0-1.36-.12-2.67-.34-3.93H24v7.43h11.02a9.42 9.42 0 0 1-4.09 6.18v5.14h6.62c3.87-3.57 6.06-8.83 6.06-14.82z'],
+            ['#34A853','M24 44c5.51 0 10.13-1.83 13.51-4.72l-6.62-5.14c-1.83 1.23-4.17 1.96-6.89 1.96-5.32 0-9.83-3.6-11.45-8.44H5.72v5.3A20 20 0 0 0 24 44z'],
+            ['#FBBC05','M12.55 27.66a12.02 12.02 0 0 1 0-7.32v-5.3H5.72a20 20 0 0 0 0 17.92l6.83-5.3z'],
+            ['#EA4335','M24 11.9c3 0 5.69 1.03 7.81 3.06l5.86-5.85A19.63 19.63 0 0 0 24 4 20 20 0 0 0 5.72 15.04l6.83 5.3C14.17 15.5 18.68 11.9 24 11.9z']]){
+            const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('fill',color);path.setAttribute('d',d);svg.append(path);
+        }b.prepend(svg);return b;
     }
     function googleLaunchURL(value){
         try{
@@ -116,7 +137,7 @@
     }
     function googleError(e){
         if(e.status===429)return txt('Za dużo prób. Odczekaj chwilę.','Too many attempts. Please wait.');
-        if(e.status===410)return txt('Kod wygasł. Rozpocznij logowanie ponownie.','Code expired. Start sign-in again.');
+        if(e.status===410)return txt('Logowanie wygasło. Rozpocznij ponownie.','Sign-in expired. Start again.');
         if(e.status===404||e.status===503)return txt('Logowanie Google jest chwilowo niedostępne. Nadal możesz grać jako gość.','Google sign-in is currently unavailable. You can still play as a guest.');
         if(e.status===401)return txt('Profil gościa wygasł. Zachowano lokalne dane; możesz wrócić i wybrać nowy profil.','The guest profile expired. Local data was kept; go back to choose a new profile.');
         return txt('Logowanie nie powiodło się. Spróbuj ponownie; profil nie został zmieniony.','Sign-in failed. Try again; your profile was not changed.');
@@ -125,9 +146,10 @@
     function googleNotice(messageText){
         header();body.append(note(messageText,'sw-online-error'));
         body.append(button(txt('Spróbuj ponownie','Try again'),()=>work(()=>googleStart(false)),true));
+        if(nativePort)body.append(button(txt('Zapasowe logowanie w przeglądarce','Backup browser sign-in'),()=>work(()=>googleStart(false,true))));
         body.append(button(txt('Wróć','Back'),googleBack));
     }
-    async function googleStart(separate){
+    async function googleStart(separate,browserFallback=false){
         clearGoogleFlow();const generation=googleGeneration,original=profile;
         header();
         body.append(note(txt('Google służy wyłącznie do uwierzytelnienia profilu online. Gra nie prosi o e-mail, nazwisko ani dostęp do plików. Kampanie, imię i wygląd maszynisty pozostają na tym urządzeniu.','Google only authenticates your online profile. The game does not request your email, name or file access. Campaigns, driver name and appearance stay on this device.')));
@@ -136,12 +158,20 @@
             const available=await request('/v1/auth/google/enabled','GET',undefined,null);
             if(generation!==googleGeneration||!dialog.open)return;
             if(available.enabled!==true)throw {status:503};
-            const data=await request('/v1/auth/google/start','POST',{},separate?null:original?.token||null);
+            const native=!!nativePort&&!browserFallback;
+            const data=await request('/v1/auth/google/'+(native?'native-start':'start'),'POST',{},separate?null:original?.token||null);
             if(generation!==googleGeneration||!dialog.open)return;
             const url=googleLaunchURL(data.browserUrl);
-            if(!url||typeof data.verificationCode!=='string'||!/^\d{6}$/.test(data.verificationCode)||typeof data.pollSecret!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(data.pollSecret)||!Number.isInteger(data.expiresIn)||data.expiresIn<1||data.expiresIn>600)throw Error('invalid_google_flow');
-            googleFlow={url,code:data.verificationCode,pollSecret:data.pollSecret,expires:Date.now()+1000*data.expiresIn,original,separate,generation,opened:false};
-            showGoogleCode();
+            if(!url||(!native&&(typeof data.verificationCode!=='string'||!/^\d{6}$/.test(data.verificationCode)))||!secretOK(data.pollSecret)||!Number.isInteger(data.expiresIn)||data.expiresIn<1||data.expiresIn>600)throw Error('invalid_google_flow');
+            googleFlow={url,code:data.verificationCode,pollSecret:data.pollSecret,expires:Date.now()+1000*data.expiresIn,original,separate,generation,opened:false,native};
+            if(native){
+                googleFlow.opened=true;
+                write(nativeKey,{pollSecret:googleFlow.pollSecret,expires:googleFlow.expires,originalToken:original?.token||null,separate});
+                header();body.append(note(txt('Wybierz konto Google w przeglądarce. Gra wróci automatycznie po potwierdzeniu.','Choose your Google account in the browser. The game returns automatically after confirmation.')));
+                body.append(button(txt('Anuluj','Cancel'),googleBack));
+                body.append(button(txt('Nie wróciło do gry? Użyj zapasowego logowania w przeglądarce','Did not return to the game? Use backup browser sign-in'),()=>work(()=>googleStart(separate,true))));
+                nativePort.postMessage('launch:'+url);
+            }else showGoogleCode();
         }catch(e){if(generation===googleGeneration&&dialog.open)googleNotice(googleError(e));}
     }
     function showGoogleCode(){
@@ -162,11 +192,25 @@
         link.onclick=e=>{if(googleFlow!==flow||flow.opened||Date.now()>flow.expires){e.preventDefault();return;}flow.opened=true;check.disabled=false;link.setAttribute('aria-disabled','true');};
         body.append(link,check,button(txt('Anuluj','Cancel'),googleBack));
     }
+    function nativeReturn(proof){
+        // Android may recreate the Activity while Google is open. Resume only a
+        // pending, unexpired attempt belonging to the very same local profile.
+        if(busy){setTimeout(()=>nativeReturn(proof),100);return;}
+        if(!googleFlow){
+            const saved=read(nativeKey,null);
+            if(!saved||!secretOK(saved.pollSecret)||!Number.isFinite(saved.expires)||saved.expires<Date.now()||saved.originalToken!==(profile?.token||null)||typeof saved.separate!=='boolean')return;
+            googleFlow={...saved,original:profile,opened:true,native:true,generation:googleGeneration};
+            if(!dialog)makeDialog();if(!dialog.open){window.SwitchyardGame?.pause();dialog.showModal();}header();
+        }
+        if(!googleFlow.native||!dialog?.open)return;
+        googleFlow.returnProof=proof;
+        work(googleFinish);
+    }
     async function googleFinish(){
         const flow=googleFlow;if(!flow||!flow.opened||!dialog.open)return;
         try{
             if(Date.now()>flow.expires)throw {status:410};
-            const done=await request('/v1/auth/google/finish','POST',{pollSecret:flow.pollSecret},null);
+            const done=await request('/v1/auth/google/finish','POST',{pollSecret:flow.pollSecret,...(flow.native?{proof:flow.returnProof}:{})},null);
             if(googleFlow!==flow||!dialog.open)return;
             if(done.status==='pending'){body.querySelector('.sw-google-pending')?.remove();body.prepend(note(txt('Oczekiwanie na potwierdzenie w przeglądarce.','Waiting for confirmation in browser.'),'sw-online-status sw-google-pending'));return;}
             if(done.status!=='complete'||!validProfile(done)||done.googleLinked!==true||typeof done.retainedGuest!=='boolean'||(flow.original&&!flow.separate&&(!done.retainedGuest||done.alias!==flow.original.alias)))throw Error('invalid_google_profile');
@@ -185,6 +229,9 @@
         }catch(e){
             if(googleFlow!==flow||!dialog.open)return;
             if(e.status===429){body.prepend(note(googleError(e),'sw-online-error'));return;}
+            // Android can receive an unsolicited explicit intent. A mismatched proof
+            // must not destroy an otherwise valid pending sign-in.
+            if(flow.native&&e.status===403&&e.message==='google_invalid_return'){delete flow.returnProof;return;}
             clearGoogleFlow();
             if(e.status===409&&e.message==='google_account_conflict'&&flow.original&&!flow.separate){
                 header();

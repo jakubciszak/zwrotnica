@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "pl.zwrotnica.game",
+      "sha256_cert_fingerprints": [
+        "9C:01:A4:7A:BC:89:8D:90:E5:6F:63:44:64:F8:AA:B7:CE:EC:AE:36:C4:06:12:51:18:7B:A1:92:B7:E0:4F:62",
+        "F8:CF:C8:BC:88:3D:EF:99:AE:6E:53:48:82:0F:40:82:69:02:29:C8:58:8B:56:06:B7:6E:FC:AB:01:B8:8E:15"
+      ]
+    }
+  }
+]

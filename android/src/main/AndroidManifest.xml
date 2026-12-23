@@ -1,17 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="pl.zwrotnica.game" android:versionCode="8" android:versionName="0.6.0">
+    package="pl.zwrotnica.game" android:versionCode="10" android:versionName="0.6.1">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
     <application android:label="@string/app_name" android:icon="@drawable/ic_train"
         android:theme="@style/GameTheme" android:allowBackup="false"
         android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true"
         android:supportsRtl="true">
-        <activity android:name=".GameActivity" android:exported="true"
+        <activity android:name=".GameActivity" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="switchyard.srv1201847.hstgr.cloud"
+                    android:path="/api/v1/auth/google/app-return" />
             </intent-filter>
         </activity>
     </application>
