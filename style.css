@@ -385,3 +385,9 @@ canvas{width:auto}
 .home-hero:not(.home-still) .home-tagline{animation:station-title-in .5s ease-out .42s both}
 @keyframes station-title-in{from{transform:translateY(-10px) scale(.96);opacity:0}to{transform:translateY(0) scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){.home-hero:not(.home-still) .home-title,.home-hero:not(.home-still) .home-tagline{animation:none!important}}
+
+/* Feedback for an intentional hold gesture; no selection/callout on a track. */
+#grid button,.tutorial-button{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#grid button.touch-hold:after,.tutorial-button.touch-hold:after{content:'';position:absolute;inset:2px;border:3px solid #ffdc72;border-radius:4px;box-shadow:0 0 0 1px #675023;pointer-events:none;animation:hold-track-mark .46s linear both}
+@keyframes hold-track-mark{from{opacity:.15}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#grid button.touch-hold:after,.tutorial-button.touch-hold:after{animation:none}}

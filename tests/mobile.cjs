@@ -59,6 +59,28 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             assert.equal(await page.locator('[data-stage]:enabled').count(),1);
             await page.locator('[data-stage="0"]').tap();
             assert.equal(await page.evaluate(()=>l.grid),initial);
+            // Real mobile touch: tap left, hold right once, moving finger cancels.
+            const turnTile=await page.evaluate(()=>tiles.findIndex((v,i)=>v>=0&&v<4&&!document.querySelector('[data-i="'+i+'"]')?.disabled));
+            assert.ok(turnTile>=0);
+            const turnButton=page.locator('[data-i="'+turnTile+'"]');
+            const beforeTurn=await page.evaluate(i=>({tile:tiles[i],moves}),turnTile);
+            await turnButton.tap();
+            assert.equal(await page.evaluate(i=>tiles[i],turnTile),(beforeTurn.tile+3)%4);
+            assert.equal(await page.evaluate(()=>moves),beforeTurn.moves+1);
+            const cdp=await context.newCDPSession(page),pos=await turnButton.boundingBox();
+            const x=pos.x+pos.width/2,y=pos.y+pos.height/2;
+            await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+            await page.waitForTimeout(570);
+            await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+            await page.waitForTimeout(130);
+            assert.equal(await page.evaluate(i=>tiles[i],turnTile),beforeTurn.tile);
+            assert.equal(await page.evaluate(()=>moves),beforeTurn.moves+2,'holding must rotate exactly once');
+            await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+            await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+23,y}]});
+            await page.waitForTimeout(570);
+            await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+            assert.equal(await page.evaluate(()=>moves),beforeTurn.moves+2,'touch movement must not rotate');
+            await cdp.detach();
             // Complete the train route through real track and depart controls.
             // Accelerate the simulation in this test after dispatch, not the result.
             for(let attempts=0;attempts<30&&await page.evaluate(()=>corrections().length);attempts++){
@@ -111,6 +133,9 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             await page.locator('#help').tap();
             assert.equal(await page.locator('#modalName').innerText(),language==='pl'?'Jak grać?':'How to play?');
             assert.ok((await page.locator('#content').innerText()).includes(language==='pl'?'parowozu':'engine'));
+            const mobileHelp=await page.locator('#content').innerText();
+            assert.ok(mobileHelp.includes(language==='pl'?'Przytrzymanie':'Hold'));
+            assert.ok(!mobileHelp.includes(language==='pl'?'Prawy przycisk myszy':'Right-click'));
             await page.locator('#close').tap();
             await page.locator('#levels').tap();
             await page.locator('[data-try="19"]').tap();
@@ -153,6 +178,16 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             assert.deepEqual(external,[]);
             await context.close();
         }
-        assert.deepEqual(errors,[]);
+        const desktop=await browser.newContext({locale:'en-US',viewport:{width:1100,height:800},reducedMotion:'reduce'});
+        const page=await desktop.newPage();page.on('pageerror',err=>errors.push(String(err)));
+        await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
+        assert.equal(await page.locator('.home-engine').evaluate(el=>getComputedStyle(el).animationName),'none');
+        await page.locator('#homeTutorial').click();await page.locator('#tutorialSkip').click();
+        const i=await page.evaluate(()=>tiles.findIndex((v,i)=>v>=0&&v<4&&!document.querySelector('[data-i="'+i+'"]')?.disabled));
+        const desktopBefore=await page.evaluate(i=>tiles[i],i),tile=page.locator('[data-i="'+i+'"]');
+        await tile.click();assert.equal(await page.evaluate(i=>tiles[i],i),(desktopBefore+1)%4);
+        await tile.click({button:'right'});assert.equal(await page.evaluate(i=>tiles[i],i),desktopBefore);
+        await page.locator('#help').click();const helpText=await page.locator('#content').innerText();assert.ok(helpText.includes('Right-click')&&!helpText.includes('Tap briefly'));
+        await desktop.close();assert.deepEqual(errors,[]);
     } finally {if(browser)await browser.close();await new Promise(resolve=>server.close(resolve))}
 });

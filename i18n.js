@@ -1,6 +1,11 @@
 'use strict';
 const english = Object.freeze({
     "Menu główne": "Main menu",
+    "Dotknij krótko, aby obrócić w lewo. Przytrzymaj tor, aby obrócić w prawo.": "Tap briefly to rotate left. Hold the track to rotate right.",
+    "Kliknij lewym przyciskiem, aby obrócić w prawo, prawym w lewo.": "Left-click to rotate right, right-click to rotate left.",
+    "Dotknij: obrót w lewo. Przytrzymaj: obrót w prawo. Pierwszy ruch włącza zegar.": "Tap: rotate left. Hold: rotate right. Your first move starts the timer.",
+    "<strong>Krótkie dotknięcie</strong> obraca tor w lewo. <strong>Przytrzymanie</strong> obraca go w prawo.": "<strong>Tap briefly</strong> to rotate a track left. <strong>Hold</strong> to rotate it right.",
+    "<strong>Lewy przycisk myszy</strong> obraca tor w prawo. <strong>Prawy przycisk myszy</strong> obraca go w lewo.": "<strong>Left-click</strong> to rotate a track right. <strong>Right-click</strong> to rotate it left.",
     "Każdy tor to nowa przygoda.": "Every track is a new adventure.",
     "Postęp kampanii": "Campaign progress",
     "Zagraj": "Play",

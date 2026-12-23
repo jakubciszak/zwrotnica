@@ -46,7 +46,7 @@ Na poziomach 17, 19 i 20 skład B musi wrócić z kluczem na te same tory. Na pi
 
 ## Sterowanie
 
-- Kliknięcie lub dotknięcie obraca tor w prawo. Prawy przycisk myszy obraca go w lewo.
+- Na telefonie krótkie dotknięcie obraca tor w lewo, a przytrzymanie w prawo. Przy powiększeniu przesuwanie planszy nie obraca torów. Na komputerze lewy przycisk myszy obraca w prawo, prawy w lewo.
 - Kliknięcie rozjazdu zmienia połączenie. Nie można przełączać rozjazdu pod jadącym składem.
 - Spacja uruchamia pociąg lub wstrzymuje jazdę. P włącza pauzę, H daje podpowiedź, a R zaczyna poziom od nowa.
 - Jeśli pola są małe, wybierz lupę i przeciągaj planszę palcem lub myszą. Przy odjeździe pociągu zobaczysz ponownie całą trasę.

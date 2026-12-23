@@ -2,6 +2,8 @@
 const game=$('#game'),board=$('#grid'),modal=$('#modal');
 const dx=[0,1,0,-1],dy=[-1,0,1,0],flip=d=>(d+2)%4;
 const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const touchControls=location.hostname==='appassets.androidplatform.net'||matchMedia('(pointer:coarse)').matches;
+const holdDelay=460;
 const pad=n=>String(n).padStart(2,'0');
 let level=0,l,tiles,terrain,mode,moves,hints,remaining,limit,speed,elapsed,stageT=0;
 let difficulty='normal',occupied,fleet,issue,culprit,finished,practice=false,tipTimeout,timerIcon='',portrait=false;
@@ -11,6 +13,39 @@ let records=[],stationVisited=false,bridgeOpen=false,newRecord=false;
 let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null,newUnlocks=[];
 let campaignProgress=loadCampaignProgress();
 let onlineAccumulator=0;
+// Touch controls rotate once per gesture: tap counterclockwise, hold clockwise.
+// A moved/cancelled finger never rotates, so zoomed board panning stays distinct.
+function bindTurnGesture(cell,turn){
+    let contact=null,lastTouch=-Infinity;
+    function clear(){if(contact){clearTimeout(contact.timer);contact=null;}cell.classList.remove('touch-hold');}
+    cell.addEventListener('pointerdown',e=>{
+        if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;
+        clear();lastTouch=performance.now();
+        if(!e.isPrimary||cell.disabled)return;
+        const c=contact={id:e.pointerId,x:e.clientX,y:e.clientY,held:false,cancelled:false};
+        cell.classList.add('touch-hold');
+        c.timer=setTimeout(()=>{
+            if(contact!==c||c.cancelled||!cell.isConnected||cell.disabled)return;
+            c.held=true;cell.classList.remove('touch-hold');turn(1);
+        },holdDelay);
+    });
+    cell.addEventListener('pointermove',e=>{
+        if(!contact||contact.id!==e.pointerId)return;
+        if(Math.hypot(e.clientX-contact.x,e.clientY-contact.y)>10){contact.cancelled=true;clearTimeout(contact.timer);cell.classList.remove('touch-hold');}
+    });
+    cell.addEventListener('pointerup',e=>{
+        if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;
+        lastTouch=performance.now();
+        if(contact&&contact.id===e.pointerId&&!contact.held&&!contact.cancelled&&!cell.disabled)turn(-1);
+        clear();
+    });
+    cell.addEventListener('pointercancel',e=>{if(contact?.id===e.pointerId){lastTouch=performance.now();clear();}});
+    cell.onclick=e=>{
+        if(e.pointerType==='touch'||e.pointerType==='pen'||(e.detail&&performance.now()-lastTouch<900)){e.preventDefault();return;}
+        if(e.detail)cell.blur();turn(1);
+    };
+    cell.oncontextmenu=e=>{e.preventDefault();if(e.pointerType==='touch'||e.pointerType==='pen'||performance.now()-lastTouch<900)return;turn(-1);};
+}
 const homeScreen=$('#home'),gameScreen=$('main');
 let homeVisits=0;
 const homeVisible=()=>!homeScreen.hidden;
@@ -64,15 +99,15 @@ function resumeCurrent(){
 function openTutorial(){
     show(tr('Pierwszy odjazd'),'<div class="tutorial-steps">1 / 2</div><p id="tutorialHint" aria-live="polite">'+tr('Doprowadź pociąg do stacji. Dotknij środkowego toru, aby go obrócić.')+'</p>'+
         '<div class="tutorial-demo" id="tutorialDemo"><div class="tutorial-tile"><span class="tutorial-track"></span></div><button id="tutorialRotate" class="tutorial-tile tutorial-button tutorial-wrong" aria-label="'+tr('Obróć tor')+'"><span class="tutorial-track"></span></button><div class="tutorial-tile"><span class="tutorial-track"></span></div><div class="tutorial-station" aria-hidden="true">★</div><div class="tutorial-loco" aria-hidden="true"><canvas id="tutorialTrain"></canvas></div></div>'+
-        '<p>'+tr('Uwaga, w normalnej grze pierwszy obrót uruchamia zegar.')+'</p><button id="tutorialDepart" class="key gold" disabled>'+tr('Odjazd')+'</button><button id="tutorialStart" class="key gold" hidden>'+tr('Ruszajmy!')+'</button>'+choice('tutorialSkip',tr('Pomiń samouczek'),false)+choice('tutorialRules',tr('Szczegółowe zasady'),false));
+        '<p>'+tr(touchControls?'Dotknij krótko, aby obrócić w lewo. Przytrzymaj tor, aby obrócić w prawo.':'Kliknij lewym przyciskiem, aby obrócić w prawo, prawym w lewo.')+'</p><p>'+tr('Uwaga, w normalnej grze pierwszy obrót uruchamia zegar.')+'</p><button id="tutorialDepart" class="key gold" disabled>'+tr('Odjazd')+'</button><button id="tutorialStart" class="key gold" hidden>'+tr('Ruszajmy!')+'</button>'+choice('tutorialSkip',tr('Pomiń samouczek'),false)+choice('tutorialRules',tr('Szczegółowe zasady'),false));
     const art=$('#tutorialTrain');art.width=60;art.height=40;ctx(art).drawImage(trainSprite(0,0,campaignProgress.skin),0,0);
     let aligned=false;
-    $('#tutorialRotate').onclick=()=>{
+    bindTurnGesture($('#tutorialRotate'),()=>{
         aligned=!aligned;$('#tutorialRotate').classList.toggle('tutorial-wrong',!aligned);$('#tutorialRotate').setAttribute('aria-pressed',String(aligned));
         $('#tutorialDepart').disabled=!aligned;
         $('#tutorialHint').textContent=tr(aligned?'Świetnie! Tory połączone. Naciśnij Odjazd.':'Doprowadź pociąg do stacji. Dotknij środkowego toru, aby go obrócić.');
         $('.tutorial-steps').textContent=aligned?'2 / 2':'1 / 2';
-    };
+    });
     $('#tutorialDepart').onclick=()=>{
         if(!aligned)return;
         $('#tutorialRotate').disabled=true;$('#tutorialDemo').classList.add('departed');$('#tutorialDepart').hidden=true;
@@ -281,7 +316,7 @@ function showMessage(s,delay=0){
     if(delay)tipTimeout=setTimeout(defaultTip,delay);
 }
 function defaultTip(){
-    let s=portrait?tr('Dotknij toru, by go obrócić. Pierwszy ruch włącza zegar.'):tr('Kliknij tor, aby go obrócić. Pierwszy ruch włącza zegar.');
+    let s=touchControls?tr('Dotknij: obrót w lewo. Przytrzymaj: obrót w prawo. Pierwszy ruch włącza zegar.'):tr('Kliknij tor, aby go obrócić. Pierwszy ruch włącza zegar.');
     if(mode==='count')s=tr('Połącz tory od parowozu do stacji.');
     if(l.sw)s=tr('Żółty rozjazd ma dwa ustawienia. Turkusowe kropki wskazują czynny tor.');
     if(mode==='run')s=tr('Gdy pociąg zjedzie z pola, możesz znów obrócić tor.');
@@ -473,8 +508,7 @@ function layout(){
         const col=portrait?l.h-1-y:x,row=portrait?x:y;
         cell.style.gridColumn=col+1;cell.style.gridRow=row+1;
         cell.dataset.i=i;
-        cell.onclick=e=>{if(e.detail)cell.blur();rotate(i)};
-        cell.oncontextmenu=e=>{e.preventDefault();rotate(i,-1)};
+        bindTurnGesture(cell,sign=>rotate(i,sign));
         cell.onfocus=()=>{focused=i};
         board.append(cell);
         nameCell(i);
@@ -1170,7 +1204,7 @@ function result(){
 function help(){
     const row=(n,s)=>'<div class="row"><canvas data-icon="'+n+'"></canvas><p>'+s+'</p></div>';
     show(tr('Jak grać?'),row('flag',tr('Połącz tory od parowozu do stacji. Boczne tory mogą zostać niepołączone.'))+
-        row('hand',tr('<strong>Dotknięcie lub kliknięcie</strong> obraca tor w prawo. Prawy przycisk myszy obraca go w lewo.'))+
+        row('hand',tr(touchControls?'<strong>Krótkie dotknięcie</strong> obraca tor w lewo. <strong>Przytrzymanie</strong> obraca go w prawo.':'<strong>Lewy przycisk myszy</strong> obraca tor w prawo. <strong>Prawy przycisk myszy</strong> obraca go w lewo.'))+
         row('zoom',tr('Plansza rośnie co poziom. Na małych polach dostępna jest lupa. Po powiększeniu przesuwaj planszę palcem lub myszą. Przy odjeździe znów zobaczysz całą trasę.'))+
         row('clock',tr('Pierwszy ruch włącza zegar. Po odliczaniu pociąg ruszy sam. Przycisk <strong>Odjazd</strong> uruchamia go wcześniej.'))+
         row('turn',tr('Możesz obracać tory przed i za pociągiem. Poczekaj tylko, aż cały skład zjedzie z pola.'))+
@@ -1181,7 +1215,7 @@ function help(){
         row('flag',tr('Od poziomu 14 turkusowy klucz otwiera most. Na poziomach 17, 19 i 20 przejedź pętlę składem B i przestaw oba rozjazdy przed jego powrotem. Kliknij pasek punktów, aby zobaczyć cele trasy.'))+
         row('bulb',tr(onlineActive()?'W wyzwaniu rankingowym podpowiedzi są wyłączone.':'Żarówka ustawia pierwszy błędny tor. Masz 3 podpowiedzi na próbę.'))+
         row('star',tr('Jedną gwiazdkę daje ukończenie trasy, dwie jazda bez podpowiedzi, a trzy dodatkowo zmieszczenie się w limicie ruchów. Teraz masz na to <strong>')+starLimit()+'</strong>.')+
-        (portrait?'':tr('<p>Spacja - odjazd lub pauza<br>P - pauza &nbsp; R - od nowa &nbsp; H - podpowiedź</p>'))+
+        (touchControls?'':tr('<p>Spacja - odjazd lub pauza<br>P - pauza &nbsp; R - od nowa &nbsp; H - podpowiedź</p>'))+
         choice('understood',tr('Gram!')));
     $('#understood').onclick=dismiss;
     modal.scrollTop=0;
