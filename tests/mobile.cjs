@@ -33,7 +33,19 @@ test('offline game UI, native-size layouts, controls, translations and persisted
                 return route.continue();
             });
             await page.goto(url);
+            await page.locator('#home:not([hidden])').waitFor();
+            assert.equal(await page.locator('main').isHidden(),true);
+            assert.equal(await page.locator('#homePlay').isVisible(),true);
+            assert.equal(await page.locator('#homeOnline').isVisible(),true);
+            assert.equal(await page.locator('.home-engine').evaluate(el=>getComputedStyle(el).animationName),'station-arrival');
+            await page.locator('#homePlay').tap();
+            assert.equal(await page.locator('#tutorialDepart').isDisabled(),true);
+            await page.locator('#tutorialRotate').tap();
+            assert.equal(await page.locator('#tutorialDepart').isEnabled(),true);
+            await page.locator('#tutorialDepart').tap();
+            await page.locator('#tutorialStart').tap();
             await page.locator('#grid button').first().waitFor();
+            assert.equal(await page.locator('#home').isHidden(),true);
             assert.equal(await page.locator('html').getAttribute('lang'),language);
             assert.equal(await page.locator('h1').getAttribute('aria-label'),title);
             assert.equal(await page.locator('#levelLabel').textContent(),language==='pl'?'Miasto':'City');
@@ -61,7 +73,10 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             await page.locator('#next').tap();
             assert.equal(await page.evaluate(()=>campaignStage),1);
             await page.reload();
+            await page.locator('#home:not([hidden])').waitFor();
             assert.equal(await page.evaluate(()=>campaignStage),1);
+            assert.equal(await page.locator('#homePlayLabel').innerText(),language==='pl'?'Kontynuuj':'Continue');
+            await page.locator('#homePlay').tap();
             await page.locator('#levels').tap();
             await page.locator('[data-campaign="city"]').tap();
             assert.equal(await page.locator('[data-stage]:enabled').count(),2);
@@ -79,6 +94,15 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             assert.ok(go.y+go.height<=873 && go.height>=44);
             await page.locator('#grid button:enabled').first().tap();
             assert.ok(await page.evaluate(()=>mode==='count'));
+            const before=await page.evaluate(()=>({moves,remaining}));
+            await page.locator('#gameHome').tap();
+            assert.equal(await page.locator('main').isHidden(),true);
+            assert.equal(await page.evaluate(()=>paused),true);
+            await page.waitForTimeout(100);
+            assert.equal(await page.evaluate(()=>moves),before.moves);
+            await page.locator('#homePlay').tap();
+            assert.equal(await page.evaluate(()=>paused),false);
+            assert.equal(await page.evaluate(()=>moves),before.moves);
             await page.locator('.count').tap();
             assert.equal(await page.locator('#modalName').innerText(),language==='pl'?'Pauza':'Pause');
             await page.locator('#continue').tap();
@@ -104,6 +128,10 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             await page.waitForTimeout(100);
             go=await page.locator('#go').boundingBox();
             assert.ok(go.y>=0&&go.y+go.height<=393);
+            await page.locator('#gameHome').tap();
+            const homeBox=await page.locator('#homePlay').boundingBox();
+            assert.ok(homeBox.x>=0&&homeBox.x+homeBox.width<=873&&homeBox.y>=0&&homeBox.y+homeBox.height<=393);
+            await page.locator('#homePlay').tap();
             await page.setViewportSize({width:393,height:873});
             await page.locator('#mobileMenu').tap();
             await page.locator('#language').tap();
@@ -118,6 +146,10 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             assert.equal(await page.locator('html').getAttribute('lang'),switched);
             await page.goto(url);
             assert.equal(await page.locator('html').getAttribute('lang'),switched);
+            await page.goto(url+'#trening-5');
+            await page.locator('#grid button').first().waitFor();
+            assert.equal(await page.locator('#home').isHidden(),true);
+            assert.equal(await page.evaluate(()=>practice),true);
             assert.deepEqual(external,[]);
             await context.close();
         }

@@ -11,6 +11,89 @@ let records=[],stationVisited=false,bridgeOpen=false,newRecord=false;
 let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null,newUnlocks=[];
 let campaignProgress=loadCampaignProgress();
 let onlineAccumulator=0;
+const homeScreen=$('#home'),gameScreen=$('main');
+let homeVisits=0;
+const homeVisible=()=>!homeScreen.hidden;
+const tutorialKey='zwrotnica:tutorial:v1';
+let tutorialDone=false;
+try{tutorialDone=localStorage.getItem(tutorialKey)==='done'}catch{}
+function rememberTutorial(){tutorialDone=true;try{localStorage.setItem(tutorialKey,'done')}catch{}}
+function hasProgress(){return tutorialDone||campaignTotals(campaignProgress).completed>0||stamps.length>0||onlineActive()||moves>0;}
+function paintHomeTrain(angle=0){
+    const engine=$('#homeTrain');const g=ctx(engine);g.clearRect(0,0,engine.width,engine.height);g.drawImage(trainSprite(angle,0,campaignProgress.skin),0,0);
+}
+function animateHomeTrain(){
+    if(quiet)return;
+    const began=performance.now();let previous=-1;
+    function frame(now){
+        if(!homeVisible()||homeVisits!==1)return;
+        const t=Math.min(1,(now-began)/1150),index=Math.floor(t*28);
+        if(index!==previous){paintHomeTrain(22*(1-Math.pow(1-t,2)));previous=index;}
+        if(t<1)requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+}
+function showHome(){
+    clearPracticeLink();
+    if(modal.open)modal.close();
+    showMobileMenu(false);paused=true;onlineAccumulator=0;
+    gameScreen.hidden=true;homeScreen.hidden=false;
+    if(homeVisits++)$('.home-hero').classList.add('home-still');
+    const total=campaignTotals(campaignProgress);
+    $('#homeRoutes').textContent=total.completed+'/'+total.total;
+    $('#homeStars').textContent='★ '+total.stars+'/'+(total.total*3);
+    $('#homePlayLabel').textContent=tr(hasProgress()?'Kontynuuj':'Zagraj');
+    const last=campaignProgress.last;
+    $('#homePlayHint').textContent=onlineActive()?tr('Wróć do wyzwania'):hasProgress()&&last?.id&&last.id!=='classic'&&campaignById(last.id)?tr(campaignById(last.id).name)+' '+(last.stage+1)+' / 8':tr(hasProgress()?'Wróć na swoją trasę':'Twój pierwszy odjazd');
+    homeScreen.scrollTop=0;
+    paintHomeTrain();if(homeVisits===1)animateHomeTrain();
+    $('#homePlay').focus({preventScroll:true});
+}
+function enterGame(){homeScreen.hidden=true;gameScreen.hidden=false;}
+function resumeCurrent(){
+    enterGame();
+    if(mode==='won'&&!onlineActive()&&!practice){
+        const last=campaignProgress.last;
+        if(last?.id==='classic')startClassic(Math.min(last.stage,levels.length-1));
+        else if(last&&campaignById(last.id))startCampaign(last.id,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)));
+        else retry();
+    }else if(mode==='lost')retry();
+    else if(mode==='won')result();
+    else {dismiss();resize();}
+}
+function openTutorial(){
+    show(tr('Pierwszy odjazd'),'<div class="tutorial-steps">1 / 2</div><p id="tutorialHint" aria-live="polite">'+tr('Doprowadź pociąg do stacji. Dotknij środkowego toru, aby go obrócić.')+'</p>'+
+        '<div class="tutorial-demo" id="tutorialDemo"><div class="tutorial-tile"><span class="tutorial-track"></span></div><button id="tutorialRotate" class="tutorial-tile tutorial-button tutorial-wrong" aria-label="'+tr('Obróć tor')+'"><span class="tutorial-track"></span></button><div class="tutorial-tile"><span class="tutorial-track"></span></div><div class="tutorial-station" aria-hidden="true">★</div><div class="tutorial-loco" aria-hidden="true"><canvas id="tutorialTrain"></canvas></div></div>'+
+        '<p>'+tr('Uwaga, w normalnej grze pierwszy obrót uruchamia zegar.')+'</p><button id="tutorialDepart" class="key gold" disabled>'+tr('Odjazd')+'</button><button id="tutorialStart" class="key gold" hidden>'+tr('Ruszajmy!')+'</button>'+choice('tutorialSkip',tr('Pomiń samouczek'),false)+choice('tutorialRules',tr('Szczegółowe zasady'),false));
+    const art=$('#tutorialTrain');art.width=60;art.height=40;ctx(art).drawImage(trainSprite(0,0,campaignProgress.skin),0,0);
+    let aligned=false;
+    $('#tutorialRotate').onclick=()=>{
+        aligned=!aligned;$('#tutorialRotate').classList.toggle('tutorial-wrong',!aligned);$('#tutorialRotate').setAttribute('aria-pressed',String(aligned));
+        $('#tutorialDepart').disabled=!aligned;
+        $('#tutorialHint').textContent=tr(aligned?'Świetnie! Tory połączone. Naciśnij Odjazd.':'Doprowadź pociąg do stacji. Dotknij środkowego toru, aby go obrócić.');
+        $('.tutorial-steps').textContent=aligned?'2 / 2':'1 / 2';
+    };
+    $('#tutorialDepart').onclick=()=>{
+        if(!aligned)return;
+        $('#tutorialRotate').disabled=true;$('#tutorialDemo').classList.add('departed');$('#tutorialDepart').hidden=true;
+        $('#tutorialHint').textContent=tr('Pociąg dotarł do stacji! W grze zbierasz punkty i gwiazdki, a na trudniejszych planszach także obsługujesz rozjazdy.');$('#tutorialHint').classList.add('done');
+        rememberTutorial();$('#tutorialStart').hidden=false;$('#tutorialStart').focus({preventScroll:true});
+    };
+    $('#tutorialStart').onclick=()=>{rememberTutorial();resumeCurrent()};
+    $('#tutorialSkip').onclick=()=>{rememberTutorial();resumeCurrent()};
+    $('#tutorialRules').onclick=help;
+}
+function homeSettings(){
+    show(tr('Ustawienia'),'<p>'+tr('Dźwięk')+': '+tr(sound?'Włączony':'Wyłączony')+'</p>'+choice('homeSound',tr(sound?'Wyłącz dźwięk':'Włącz dźwięk'),false)+
+        '<p>'+tr('Trudność')+': '+tr(difficulties[difficulty].name)+'</p>'+choice('homeDifficulty',tr('Poziom trudności'),false)+
+        '<p>'+tr('Wybierz język')+'</p>'+choice('homeLanguage','PL / EN',false)+choice('homeSettingsBack',tr('Wróć do menu'),false));
+    $('#homeSound').onclick=()=>{$('#sound').click();homeSettings()};
+    $('#homeDifficulty').disabled=onlineActive();
+    $('#homeDifficulty').onclick=chooseDifficulty;
+    $('#homeLanguage').onclick=()=>$('#language').click();
+    $('#homeSettingsBack').onclick=dismiss;
+}
+
 const onlineActive=()=>challengeConfig!==null;
 const currentTheme=()=>campaignId||'mountain';
 const stageIndex=()=>campaignId?campaignStage:level;
@@ -73,15 +156,15 @@ function challengePanel(){
 window.SwitchyardGame={
     startChallenge,showCampaigns:picker,
     exitChallenge:()=>{
-        if(!onlineActive())return;
+        if(!onlineActive())return;const wasHome=homeVisible();
         const last=campaignProgress.last;
         if(last?.id==='classic')startClassic(Math.min(last.stage,stamps.length,19));
         else if(last&&campaignById(last.id))startCampaign(last.id,last.stage);
         else startCampaign('city',0);
-        paused=true;
+        if(wasHome)showHome();else paused=true;
     },
     pause:()=>{paused=true},
-    resume:()=>{if(mode==='won'||mode==='lost')result();else dismiss()},
+    resume:()=>{if(homeVisible())dismiss();else if(mode==='won'||mode==='lost')result();else dismiss()},
     getRun:()=>onlineActive()?{...challengeConfig}:campaignId?{campaign:campaignId,stage:campaignStage}:null
 };
 
@@ -226,6 +309,7 @@ let zoomed=false;
 const view=$('#view'),zoomControl=$('#zoom');
 // Retry and difficulty changes reuse the board. The picker and die generate a new one.
 function reset(n=level,training=practice,boardData=null){
+    enterGame();
     zoomed=false;
     practice=training;
     dismiss();
@@ -896,7 +980,7 @@ function drawTrain(g,f){
 }
 
 function dismiss(){
-    modal.close();paused=false;last=performance.now();onlineAccumulator=0;
+    modal.close();paused=homeVisible();last=performance.now();onlineAccumulator=0;
 }
 function show(title,html,closable=true){
     paused=true;
@@ -927,9 +1011,11 @@ function chooseDifficulty(){
     for(const button of modal.querySelectorAll('[data-pace]')){
         button.onclick=()=>{
             if(difficulty===button.dataset.pace){dismiss();return}
+            const fromHome=homeVisible();
             difficulty=button.dataset.pace;
             save();
             retry();
+            if(fromHome)showHome();
         };
     }
     $('#back').onclick=dismiss;
@@ -947,10 +1033,10 @@ function newBoard(){
 }
 function pauseGame(){
     if(paused||mode==='lost'||mode==='won')return;
-    show(tr('Pauza'),tally()+'<p>'+stageName()+' '+(stageIndex()+1)+' / '+stageCount()+' · '+tr(difficulties[difficulty].name)+'</p>'+choice('continue',tr('Wznów grę'))+choice('again',tr('Od początku'),false)+choice('browse',tr('Wybierz poziom'),false));
-    $('#continue').onclick=dismiss;$('#again').onclick=retry;$('#browse').onclick=picker;
+    show(tr('Pauza'),tally()+'<p>'+stageName()+' '+(stageIndex()+1)+' / '+stageCount()+' · '+tr(difficulties[difficulty].name)+'</p>'+choice('continue',tr('Wznów grę'))+choice('again',tr('Od początku'),false)+choice('browse',tr('Wybierz poziom'),false)+choice('pause-home',tr('Menu główne'),false));
+    $('#continue').onclick=dismiss;$('#again').onclick=retry;$('#browse').onclick=picker;$('#pause-home').onclick=showHome;
 }
-function exitPicker(){if(mode==='won'||mode==='lost')result();else dismiss()}
+function exitPicker(){if(homeVisible())dismiss();else if(mode==='won'||mode==='lost')result();else dismiss()}
 function campaignCard(c){
     const routes=campaignRoutes(campaignProgress,c.id);
     const stars=routes.reduce((n,r)=>n+r.stars,0),total=c.tiers.length;
@@ -974,8 +1060,8 @@ function picker(){
         (window.SwitchyardOnline?.open?'<button class="campaign-card campaign-online" id="online"><span class="campaign-mark" aria-hidden="true">◎</span><span class="campaign-info"><strong>'+tr('Graj online')+'</strong><span>'+tr('Wyzwanie dnia, ranking i pojedynki ze znajomymi')+'</span></span><span aria-hidden="true">❯</span></button>':'')+
         '<div class="campaign-list">'+campaignList.map(campaignCard).join('')+'</div>'+
         choice('profile',tr('Lokomotywy i odznaki'),false)+choice('classic',tr('Klasyczne 20 poziomów'),false)+
-        practiceHtml()+choice('back',tr('Wróć do gry'),false),
-        mode!=='won'&&mode!=='lost');
+        practiceHtml()+choice('back',tr(homeVisible()?'Wróć do menu':'Wróć do gry'),false),
+        homeVisible()||mode!=='won'&&mode!=='lost');
     modal.querySelectorAll('[data-campaign]').forEach(button=>button.onclick=()=>campaignPicker(button.dataset.campaign));
     if($('#online'))$('#online').onclick=challengePanel;
     $('#classic').onclick=classicPicker;
@@ -1078,6 +1164,8 @@ function result(){
     if($('#next'))$('#next').onclick=()=>campaignId?startCampaign(campaignId,campaignStage+1):startClassic(level+1);
     if($('#browse'))$('#browse').onclick=picker;
     if($('#again'))$('#again').onclick=retry;
+    $('#content').insertAdjacentHTML('beforeend',choice('result-home',tr('Menu główne'),false));
+    $('#result-home').onclick=showHome;
 }
 function help(){
     const row=(n,s)=>'<div class="row"><canvas data-icon="'+n+'"></canvas><p>'+s+'</p></div>';
@@ -1107,6 +1195,14 @@ $('#sound').onclick=()=>{
     sound=!sound;enableAudio();soundState();save();tone(655,.14);
 };
 $('#help').onclick=help;
+$('#gameHome').onclick=showHome;
+$('#homePlay').onclick=()=>hasProgress()?resumeCurrent():openTutorial();
+$('#homeCampaigns').onclick=picker;
+$('#homeOnline').onclick=challengePanel;
+$('#homeTutorial').onclick=openTutorial;
+$('#homeProfile').onclick=profilePicker;
+$('#homeSettings').onclick=homeSettings;
+
 $('#language').textContent=gameLanguage.toUpperCase();
 $('#language').onclick=()=>{
     show(tr('Język'),'<p>'+tr('Zmiana języka kończy bieżącą próbę. Ukończone poziomy i wyniki pozostają zapisane.')+'</p>'+
@@ -1176,7 +1272,7 @@ document.addEventListener('visibilitychange',()=>{
     if(document.hidden&&['count','run'].includes(mode))pauseGame();
     last=performance.now();
 });
-function resize(){landscape();layout();paint()}
+function resize(){landscape();if(!homeVisible()){layout();paint()}}
 window.addEventListener('resize',resize);
 function tick(now){
     const dt=Math.max(0,Math.min(.15,(now-last)/1000));
@@ -1198,6 +1294,9 @@ function tick(now){
 }
 $('.count').onclick=pauseGame;
 drawIcons();soundState();landscape();
+lettering($('#homeLogo'),gameLanguage==='pl'?'ZWROTNICA':'SWITCHYARD','#fff3d3',true);
+const homeEngine=$('#homeTrain');homeEngine.width=60;homeEngine.height=40;ctx(homeEngine).drawImage(trainSprite(0,0,campaignProgress.skin),0,0);
+
 function loadGame(){
     const sample=typeof location==='undefined'?NaN:Number(location.hash.match(/^#trening-(\d+)$/)?.[1]);
     if(Number.isInteger(sample)&&sample>=1&&sample<=levels.length)startTraining(sample-1);
@@ -1206,6 +1305,8 @@ function loadGame(){
         if(last?.id==='classic'||(!last&&stamps.length))startClassic(last?.stage??Math.min(stamps.length,19));
         else if(last&&campaignById(last.id))startCampaign(last.id,last.stage);
         else startCampaign('city',0);
+        showHome();
+        if(/^[a-f0-9]{16}$/.test(new URL(location.href).searchParams.get('duel')??''))challengePanel();
     }
 }
 loadGame();

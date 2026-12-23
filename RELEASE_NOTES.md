@@ -1,9 +1,7 @@
-## Zwrotnica / Switchyard 0.2.1
+## Zwrotnica / Switchyard 0.2.2
 
-**PL:** Poprawiony układ panelu online na ekranach telefonów, czytelne rankingi i kontrolki pojedynków także w poziomie. Wszystkie funkcje 0.2.0 (24 trasy, kampanie, progresja, rankingi i pojedynki) pozostają dostępne.
+**PL:** Nowy ekran powitalny: animowany parowóz wjeżdża na stację, pojawia się logo i menu. Kampanie, online, odznaki, samouczek i ustawienia dostępne bez wchodzenia na planszę. Krótki, interaktywny samouczek uczy obrotu torów i odprawiania pociągu bez zegara. Powrót do menu wstrzymuje bieżącą próbę, którą można wznowić. PL/EN, poprawione układy pionowy i poziomy, szanowana preferencja ograniczenia animacji.
 
-**Ważne:** To wydanie używa nowego, zatwierdzonego klucza podpisu. Jeśli masz zainstalowaną wersję 0.1.0 lub 0.2.0, Android odrzuci aktualizację. Zachowaj poprzednią aplikację, jeśli potrzebujesz lokalnych postępów; odinstalowanie usunie jej dane. Zainstaluj 0.2.1 od nowa tylko po świadomej decyzji. Kolejne wydania będą używać nowego stałego klucza.
+**EN:** New title screen featuring a pixel-art train arrival, logo and main menu. Campaigns, online play, badges, tutorial and settings are available before starting a board. Interactive untimed tutorial teaches track rotation and dispatch. Returning to the menu pauses the run, which can be resumed. PL/EN, portrait and landscape layouts, reduced-motion support.
 
-**EN:** Fixed the mobile online dashboard layout, readable rankings and duel controls in portrait and landscape. All 0.2.0 features are retained. The approved new signing key means older Android versions cannot be upgraded in-place; uninstalling removes local data. Install 0.2.1 afresh only if you accept losing old app data. Future versions will use the new key.
-
-Android 8+. Signed test release, not a Google Play distribution.
+Uses the same signing key as 0.2.1; upgrades preserve app data. Older 0.1.0/0.2.0 installations still require a fresh install due to the prior approved signing transition. Android 8+.

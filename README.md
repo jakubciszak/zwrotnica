@@ -54,6 +54,10 @@ Na poziomach 17, 19 i 20 skład B musi wrócić z kluczem na te same tory. Na pi
 
 W Klasyce odblokowane poziomy i najlepsze wyniki są wspólne dla wszystkich trybów trudności. Zapisują się lokalnie w przeglądarce. Trening nie zmienia postępu. Kampanie mają własne zapisy postępu i stałe plansze.
 
+## Menu główne (0.2.2)
+
+Ekran stacji pojawia się po uruchomieniu, z krótką animacją wjeżdżającego parowozu. **Zagraj** uruchamia interaktywny samouczek u nowych graczy lub wznawia trasę. **Kampanie**, **Graj online**, **Samouczek**, **Moje odznaki** i **Ustawienia** są dostępne bez wchodzenia na planszę. Kliknij logo na planszy, by wstrzymać grę i wrócić do menu. Samouczek nie wpływa na wyniki.
+
 ## Kampanie i postępy (0.2)
 
 Wybierz poziom i otwórz **Kampanie**. Miasto, Góry i Port zawierają po osiem stałych tras generowanych deterministycznie; ukończenie trasy odblokowuje następną. Gwiazdki, najlepsze wyniki, odznaki i nowe wyglądy lokomotyw zachęcają do udoskonalania rozwiązań. Klasyka i trening pozostają dostępne; poprzednie zapisy lokalne są zachowane.
