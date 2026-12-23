@@ -444,3 +444,12 @@ canvas{width:auto}
 .collection-new,.extra-new{background:#ffca53;color:#192034;font-size:11px;font-weight:900;border-radius:5px;padding:4px 6px}
 .collection-new{position:absolute;left:4px;top:4px}
 @media(prefers-reduced-motion:reduce){#homeProfile.has-unread{animation:none}}
+/* Manual cargo dispatch sits beside travel controls, not on the puzzle. */
+#portDispatch{flex-direction:column;gap:2px;line-height:1;font-family:inherit;font-weight:900;min-width:52px;min-height:44px}
+#portDispatch strong{font-size:clamp(13px,calc(19 * var(--unit)),20px)}
+#portDispatch small{font-size:clamp(9px,calc(13 * var(--unit)),14px)}
+@media(max-width:600px) and (orientation:portrait){
+    #controls:has(#portDispatch:not([hidden])){gap:clamp(5px,1.8vw,10px)}
+    #controls:has(#portDispatch:not([hidden])) #go{width:clamp(88px,30vw,160px)}
+    #controls:has(#portDispatch:not([hidden])) #go{padding-inline:3px;gap:3px}
+}
