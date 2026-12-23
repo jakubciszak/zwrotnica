@@ -1,7 +1,7 @@
 FROM node:24-alpine
 WORKDIR /app
 COPY levels.js ./levels.js
-COPY online-server/replay.cjs online-server/server.cjs ./online-server/
+COPY online-server/replay.cjs online-server/server.cjs online-server/google-auth.cjs ./online-server/
 RUN mkdir /data && chown node:node /data
 USER node
 ENV NODE_ENV=production DB_PATH=/data/switchyard.db PORT=8080

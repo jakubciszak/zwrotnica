@@ -3,6 +3,7 @@ const http=require('node:http');
 const {DatabaseSync}=require('node:sqlite');
 const {createHash,randomBytes,randomInt}=require('node:crypto');
 const {replay}=require('./replay.cjs');
+const {createGoogleAuth}=require('./google-auth.cjs');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const day=(date=new Date())=>date.toISOString().slice(0,10);
 const DAY=86400000;
@@ -11,7 +12,7 @@ const dailyConfig=date=>{
     const seed=parseInt(hash('switchyard-v1:'+date).slice(0,8),16)>>>0;
     return {id:'d:'+date,kind:'daily',level:seed%20,seed,difficulty:'normal'};
 };
-function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.github.io','https://appassets.androidplatform.net'],trustProxy=false,clock=()=>new Date()}={}){
+function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.github.io','https://appassets.androidplatform.net'],trustProxy=false,clock=()=>new Date(),googleOptions={}}={}){
     const db=new DatabaseSync(dbPath);
     db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
         CREATE TABLE IF NOT EXISTS players(id INTEGER PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL, alias TEXT UNIQUE NOT NULL, created TEXT NOT NULL, last_seen TEXT NOT NULL);
@@ -39,7 +40,8 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
             st("DELETE FROM results WHERE challenge LIKE 'd:%' AND challenge < ?").run('d:'+oldDate);
             st("DELETE FROM results WHERE challenge LIKE 'f:%' AND challenge IN (SELECT 'f:'||code FROM duels WHERE created < ?)").run(expires(now));
             st('DELETE FROM duels WHERE created < ?').run(expires(now));
-            st('DELETE FROM players WHERE last_seen < ? AND id NOT IN (SELECT player FROM results)').run(new Date(t-120*DAY).toISOString());
+            st('DELETE FROM players WHERE last_seen < ? AND id NOT IN (SELECT player FROM results) AND id NOT IN (SELECT player FROM google_identities)').run(new Date(t-120*DAY).toISOString());
+            google.prune(now);
             db.exec('COMMIT');
         }catch(e){db.exec('ROLLBACK');throw e;}
     }
@@ -59,7 +61,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
     }
     function auth(req,now){
         const token=String(req.headers.authorization||'').match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-        const p=token&&st('SELECT id,alias FROM players WHERE token_hash=?').get(hash(token));
+        const p=token&&st('SELECT id,alias,EXISTS(SELECT 1 FROM google_identities WHERE player=players.id) AS googleLinked,EXISTS(SELECT 1 FROM player_sessions WHERE player=players.id AND token_hash=?) AS googleSession FROM players WHERE token_hash=? OR id=(SELECT player FROM player_sessions WHERE token_hash=?)').get(hash(token),hash(token),hash(token));
         if(!p)throw error(401,'unauthorized');
         st('UPDATE players SET last_seen=? WHERE id=?').run(now.toISOString(),p.id);return p;
     }
@@ -73,22 +75,24 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
         if(d&&(p.id===d.host||p.id===d.guest)&&d.created>=expires(now))return duelConfig(d);
         throw error(404,'challenge_unavailable');
     }
+    const google=createGoogleAuth({db,options:googleOptions,clock,body,auth,limited});
     const server=http.createServer(async(req,res)=>{
         res.setHeader('content-type','application/json; charset=utf-8');res.setHeader('cache-control','no-store');res.setHeader('x-content-type-options','nosniff');res.setHeader('referrer-policy','no-referrer');res.setHeader('vary','Origin');
         const origin=req.headers.origin;
         const send=(status,value)=>{res.statusCode=status;res.end(JSON.stringify(value));};
-        if(origin){if(!allowedOrigins.includes(origin))return send(403,{error:'origin_not_allowed'});res.setHeader('access-control-allow-origin',origin);}
+        if(origin){const ownConfirm=origin===google.confirmOrigin&&req.method==='POST'&&req.url==='/api/v1/auth/google/confirm';if(!allowedOrigins.includes(origin)&&!ownConfirm)return send(403,{error:'origin_not_allowed'});if(allowedOrigins.includes(origin))res.setHeader('access-control-allow-origin',origin);}
         if(req.method==='OPTIONS'){
             res.setHeader('access-control-allow-methods','GET,POST,DELETE,OPTIONS');res.setHeader('access-control-allow-headers','Authorization,Content-Type');res.setHeader('access-control-max-age','600');res.statusCode=204;return res.end();
         }
         const now=clock(),ip=trustProxy?String(req.headers['x-forwarded-for']||req.socket.remoteAddress).split(',').at(-1).trim().slice(0,80):req.socket.remoteAddress;
         try{
-            const urlPath=new URL(req.url,'http://localhost').pathname;
+            const url=new URL(req.url,'http://localhost'),urlPath=url.pathname;
             if(!urlPath.startsWith('/api/'))throw error(404,'not_found');
             const path=urlPath.slice(4);
             if(path==='/health'&&req.method==='GET')return send(200,{ok:true,rules:1});
             if(limited('ip:'+ip,120,now))throw error(429,'rate_limited');
             prune(now);
+            if(await google.route({req,res,url,path,send,now,ip}))return;
             if(path==='/v1/players'&&req.method==='POST'){
                 if(limited('new:'+ip,8,now,3600000))throw error(429,'rate_limited');
                 await body(req);
@@ -98,7 +102,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
             }
             const p=auth(req,now);
             if(limited('player:'+p.id,60,now))throw error(429,'rate_limited');
-            if(path==='/v1/me'&&req.method==='GET')return send(200,{alias:p.alias});
+            if(path==='/v1/me'&&req.method==='GET')return send(200,{alias:p.alias,googleLinked:!!p.googleLinked,googleSession:!!p.googleSession});
             if(path==='/v1/me'&&req.method==='DELETE'){
                 // Remove the deleted player's private matches, including their opponent's round.
                 db.exec('BEGIN');
@@ -168,7 +172,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
 }
 if(require.main===module){
     const allowedOrigins=(process.env.ALLOWED_ORIGINS||'https://jakubciszak.github.io,https://appassets.androidplatform.net').split(',').filter(Boolean);
-    const server=createServer({dbPath:process.env.DB_PATH||'/data/switchyard.db',allowedOrigins,trustProxy:process.env.TRUST_PROXY==='1'});
+    const server=createServer({dbPath:process.env.DB_PATH||'/data/switchyard.db',allowedOrigins,trustProxy:process.env.TRUST_PROXY==='1',googleOptions:{clientId:process.env.GOOGLE_CLIENT_ID,clientSecret:process.env.GOOGLE_CLIENT_SECRET,publicBaseUrl:process.env.GOOGLE_PUBLIC_BASE_URL}});
     server.listen(Number(process.env.PORT||8080),process.env.HOST||'0.0.0.0',()=>console.log('Switchyard service ready'));
 }
 module.exports={createServer,dailyConfig};
