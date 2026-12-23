@@ -10,8 +10,9 @@ let difficulty='normal',occupied,fleet,issue,culprit,finished,practice=false,tip
 let rotated=new Map(),paused=false,focused=0,last=0,stamps=[],effect=0,audio,sound=true;
 const fieldPoints=10, stationPoints=150, bridgePoints=100;
 let records=[],stationVisited=false,bridgeOpen=false,newRecord=false;
-let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null,newUnlocks=[];
+let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null,newUnlocks=[],newOutfits=[];
 let campaignProgress=loadCampaignProgress();
+let driverProfile=loadDriver();
 let onlineAccumulator=0;
 let playbackRate=1;
 const playbackRates=[1,2,4];
@@ -88,6 +89,7 @@ function showHome(){
     const country=countryById(gameCountry);
     $('#homeCountry').textContent=country.flag+' '+tr(country.name)+' ▾';
     $('#homeCountry').disabled=onlineActive();
+    paintDriverHome();
     $('#homeCampaignHint').textContent=country.cities.map(tr).join(' → ');
     $('#homePlayLabel').textContent=tr(hasProgress()?'Kontynuuj':'Zagraj');
     const last=campaignProgress.last;
@@ -149,6 +151,40 @@ function countryPicker(back=showHome){
         back();
     });
     $('#country-back').onclick=back;
+}
+function paintDriverHome(){
+    const canvas=$('#homeDriverArt');
+    canvas.width=64;canvas.height=64;
+    ctx(canvas).drawImage(driverAvatarSprite(driverProfile),0,0);
+    $('#homeDriverName').textContent=driverName(driverProfile);
+}
+function driverPicker(){
+    const draft={...driverProfile};
+    const names={face:['Okrągła','Kwadratowa','Owalna'],hair:['Krótkie','Zaczesane','Kręcone','Długie','Bez włosów'],skin:['Jasna','Ciepła','Opalona','Brązowa','Ciemna']};
+    const options=(key,label)=>'<fieldset class="driver-options"><legend>'+tr(label)+'</legend><div>'+driverAppearance[key].map((id,i)=>'<button type="button" class="driver-option" data-driver-key="'+key+'" data-driver-value="'+id+'" aria-pressed="'+(draft[key]===id)+'">'+(key==='skin'?'<span class="skin-dot skin-'+id+'" aria-hidden="true"></span>':'')+tr(names[key][i])+'</button>').join('')+'</div></fieldset>';
+    const uniforms=driverUniforms.map(uniform=>{
+        const progress=driverUniformProgress(uniform),country=countryById(uniform.country);
+        return '<button class="driver-uniform '+(progress.unlocked?'':'locked')+'" data-uniform="'+uniform.id+'" aria-pressed="'+(draft.uniform===uniform.id)+'" '+(progress.unlocked?'':'disabled')+'><canvas width="64" height="64" aria-hidden="true"></canvas><strong>'+(country?country.flag+' ':'')+tr(uniform.name)+'</strong><small>'+(uniform.goal?progress.value+'/'+uniform.goal+' '+tr('tras'):tr('Dostępny'))+'</small></button>';
+    }).join('');
+    show(tr('Twój maszynista'),'<div class="driver-hero"><canvas id="driverPreview" width="64" height="64" aria-hidden="true"></canvas><div><label for="driverName">'+tr('Imię maszynisty')+'</label><input id="driverName" maxlength="24" autocomplete="off" placeholder="'+tr('Maszynista')+'"><small>'+tr('Imię i awatar pozostają na tym urządzeniu.')+'</small></div></div>'+
+        options('face','Kształt twarzy')+options('skin','Karnacja')+options('hair','Włosy')+
+        '<h3>'+tr('Garderoba maszynisty')+'</h3><p>'+tr('Zdobywaj stroje z epok kolejowych w każdym kraju. Odblokowane stroje możesz nosić wszędzie.')+'</p><div class="driver-wardrobe">'+uniforms+'</div>'+
+        choice('saveDriver',tr('Zapisz maszynistę'))+choice('driverBack',tr('Wróć do menu'),false));
+    $('#driverName').value=draft.name;
+    function draw(){
+        ctx($('#driverPreview')).clearRect(0,0,64,64);
+        ctx($('#driverPreview')).drawImage(driverAvatarSprite(draft),0,0);
+        modal.querySelectorAll('[data-driver-key]').forEach(button=>button.setAttribute('aria-pressed',String(draft[button.dataset.driverKey]===button.dataset.driverValue)));
+        modal.querySelectorAll('[data-uniform]').forEach(button=>{
+            button.setAttribute('aria-pressed',String(draft.uniform===button.dataset.uniform));
+            const c=button.querySelector('canvas'),g=ctx(c);g.clearRect(0,0,64,64);g.drawImage(driverAvatarSprite({...draft,uniform:button.dataset.uniform}),0,0);
+        });
+    }
+    modal.querySelectorAll('[data-driver-key]').forEach(button=>button.onclick=()=>{draft[button.dataset.driverKey]=button.dataset.driverValue;draw()});
+    modal.querySelectorAll('[data-uniform]:enabled').forEach(button=>button.onclick=()=>{draft.uniform=button.dataset.uniform;draw()});
+    $('#saveDriver').onclick=()=>{draft.name=$('#driverName').value;driverProfile=saveDriver(draft);showHome()};
+    $('#driverBack').onclick=showHome;
+    draw();
 }
 function homeSettings(){
     show(tr('Ustawienia'),'<p>'+tr('Dźwięk')+': '+tr(sound?'Włączony':'Wyłączony')+'</p>'+choice('homeSound',tr(sound?'Wyłącz dźwięk':'Włącz dźwięk'),false)+
@@ -385,7 +421,7 @@ function reset(n=level,training=practice,boardData=null){
     level=n;
     l=boardData??(onlineActive()?window.SwitchyardOnline.board(challengeConfig):campaignId?campaignBoard(campaignId,campaignStage).board:generateLevel(n));
     onlineAccumulator=0;
-    newUnlocks=[];
+    newUnlocks=[];newOutfits=[];
     if(onlineActive())window.SwitchyardOnline?.begin(challengeConfig);
     $('#difficulty').disabled=onlineActive();
     $('#shuffle').disabled=onlineActive()||!!campaignId;
@@ -821,7 +857,9 @@ function endGame(win){
         if(onlineActive()){
             window.SwitchyardOnline?.finish();
         }else if(campaignId){
+            const oldOutfits=new Set(driverUniforms.filter(u=>driverUniformProgress(u).unlocked).map(u=>u.id));
             const result=awardCampaign(campaignProgress,campaignId,campaignStage,rating(),points().total);
+            newOutfits=driverUniforms.filter(u=>driverUniformProgress(u).unlocked&&!oldOutfits.has(u.id));
             newRecord=result?.newRecord||false;
             newUnlocks=result?.unlocks||[];
             saveCampaignProgress(campaignProgress);
@@ -1350,6 +1388,10 @@ function result(){
     if($('#next'))$('#next').onclick=()=>campaignId?startCampaign(campaignId,campaignStage+1):startClassic(level+1);
     if($('#browse'))$('#browse').onclick=picker;
     if($('#again'))$('#again').onclick=retry;
+    if(newOutfits.length){
+        $('#content').insertAdjacentHTML('beforeend','<div class="reward">'+tr('Nowy strój maszynisty!')+' '+newOutfits.map(u=>countryById(u.country).flag+' '+tr(u.name)).join(', ')+choice('reward-driver',tr('Otwórz garderobę'),false)+'</div>');
+        $('#reward-driver').onclick=driverPicker;
+    }
     $('#content').insertAdjacentHTML('beforeend',choice('result-home',tr('Menu główne'),false));
     $('#result-home').onclick=showHome;
 }
@@ -1386,6 +1428,7 @@ $('#gameHome').onclick=showHome;
 $('#homePlay').onclick=()=>hasProgress()?resumeCurrent():openTutorial();
 $('#homeCampaigns').onclick=picker;
 $('#homeCountry').onclick=()=>countryPicker();
+$('#homeDriver').onclick=driverPicker;
 $('#homeOnline').onclick=challengePanel;
 $('#homeTutorial').onclick=openTutorial;
 $('#homeProfile').onclick=profilePicker;

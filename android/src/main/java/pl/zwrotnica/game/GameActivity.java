@@ -64,7 +64,7 @@ public final class GameActivity extends Activity {
                     || "/assets/land.js".equals(path) || "/assets/art.js".equals(path)
                     || "/assets/icons.js".equals(path) || "/assets/game.js".equals(path)
                     || "/assets/campaigns.js".equals(path) || "/assets/locomotives.js".equals(path)
-                    || "/assets/locomotive-art.js".equals(path) || "/assets/countries.js".equals(path) || "/assets/international-locomotives.js".equals(path) || "/assets/international-locomotive-art.js".equals(path) || "/assets/country-map.js".equals(path) || "/assets/online.js".equals(path)) mime = "application/javascript";
+                    || "/assets/locomotive-art.js".equals(path) || "/assets/countries.js".equals(path) || "/assets/international-locomotives.js".equals(path) || "/assets/international-locomotive-art.js".equals(path) || "/assets/country-map.js".equals(path) || "/assets/driver.js".equals(path) || "/assets/driver-art.js".equals(path) || "/assets/online.js".equals(path)) mime = "application/javascript";
                 else return missing();
                 try {
                     InputStream data = getAssets().open(path.substring("/assets/".length()));

@@ -79,6 +79,14 @@ Mapy są stylizowane i nie odwzorowują dokładnych rzeczywistych tras kolejowyc
 Podczas jazdy offline możesz zmienić prędkość 1×/2×/4×. Odliczanie przed
 odjazdem i zasady wyzwań online pozostają bez zmian.
 
+## Maszynista (0.5)
+
+W menu wybierz profil maszynisty. Nadaj mu imię i ustaw twarz, karnację,
+włosy oraz strój. Każdy kraj odblokowuje trzy stroje inspirowane epoką pary,
+spalin i współczesnej kolei po ukończeniu odpowiednio 1, 8 i 24 tras.
+Odblokowane stroje są globalne; wygląd nie wpływa na mechanikę.
+Imię i awatar pozostają na urządzeniu, niezależnie od pseudonimu online.
+
 ## Online
 
 Otwórz **Online** w menu wyboru tras. Włącz opcjonalny profil z losowym pseudonimem, aby:

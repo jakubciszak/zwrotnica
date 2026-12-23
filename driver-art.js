@@ -1,0 +1,157 @@
+'use strict';
+// Original 64×64 layered pixel-art driver portraits. Era-inspired clothing, not exact
+// historical issue or corporate uniforms. No logos. All choices are interchangeable.
+function driverAvatarSprite(options={}){
+    const c=document.createElement('canvas');c.width=64;c.height=64;
+    const g=c.getContext('2d');g.imageSmoothingEnabled=false;
+    const ink='#222638';
+    const skinPalettes={
+        light:['#f5d7b4','#dca985','#b87d66','#fff0d4'],
+        warm:['#ddae85','#b98262','#945d50','#f4cba3'],
+        tan:['#bc8657','#92643f','#714638','#d9aa77'],
+        brown:['#996443','#724631','#53312b','#c08a5f'],
+        deep:['#694539','#50322c','#39252a','#8e6350']
+    };
+    const hairPalettes={
+        short:['#49352f','#8a6251'],swept:['#7a4d2e','#bf8d52'],
+        curly:['#24242e','#535460'],long:['#3b2a34','#7e5567'],bald:null
+    };
+    // Body, highlight, shadow, trim, cap, cap-highlight, cut.
+    const uniforms={
+        classic:['#5f6e86','#8994a6','#46536d','#d5aa62','#607087','#a0a9b2','work'],
+        'pl-steam':['#444a55','#696d78','#2e3442','#c9a05f','#343b47','#717887','steam'],
+        'pl-diesel':['#405748','#698670','#33483c','#e0bc60','#4a644a','#829e70','utility'],
+        'pl-modern':['#53647b','#829aa7','#34465b','#ffca45','#546f87','#9bb6c3','safety'],
+        'gb-steam':['#324e42','#60806a','#243b34','#daa66a','#345a49','#70917b','heritage'],
+        'gb-diesel':['#314d6c','#59779a','#23384f','#ddb758','#3b5877','#728dad','formal'],
+        'gb-modern':['#383f56','#686d92','#283042','#f2ca56','#4a526b','#8b92b2','vest'],
+        'us-steam':['#4d6c86','#809bb5','#354e64','#f0d7b0','#537b9e','#abc2d7','overalls'],
+        'us-diesel':['#7b624a','#ab8c68','#584532','#d8b27b','#76644f','#bca183','engineer'],
+        'us-modern':['#445468','#8293a5','#334453','#ef833c','#3d5060','#8098a5','highvis']
+    };
+    const own=(object,key,fallback)=>Object.prototype.hasOwnProperty.call(object,key)?key:fallback;
+    const face=['round','square','oval'].includes(options?.face)?options.face:'round';
+    const hair=own(hairPalettes,options?.hair,'short'),skin=own(skinPalettes,options?.skin,'warm');
+    const uniform=own(uniforms,options?.uniform,'classic');
+    const [sk,shade,deep,lit]=skinPalettes[skin],[body,hi,lo,trim,hat,hatHi,cut]=uniforms[uniform];
+    const hp=hairPalettes[hair];
+    function B(col,x,y,w=1,h=1){g.fillStyle=col;g.fillRect(x,y,w,h)}
+    function row(col,y,left,right){B(col,left,y,right-left+1)}
+    // Shoulders and torso; transparent corners, broad grounded silhouette.
+    for(let y=43;y<64;y++){
+        const side=Math.max(2,15-Math.floor((y-43)*1.3));
+        row(ink,y,side,63-side);
+        if(y>43)row(body,y,side+2,61-side);
+        if(y>=50)B(lo,side+2,y,3);
+        if(y>=49)B(lo,59-side,y,3);
+    }
+    B(hi,14,47,10,2);B(hi,40,47,10,2);
+    // Neck, collar, garment construction.
+    B(ink,24,37,16,10);B(sk,26,38,12,10);B(shade,26,38,12,4);
+    B(lit,27,42,6,2);B(lo,16,46,5,4);B(lo,43,46,5,4);
+    if(cut==='steam'||cut==='heritage'||cut==='formal'||cut==='classic'||cut==='work'){
+        B(ink,25,48,14,16);B('#e6dcc3',27,47,10,17);
+        B(ink,30,49,4,14);B(cut==='formal'?'#9b453d':trim,31,49,2,12);
+        // Lapels from collar to shoulders.
+        for(let i=0;i<8;i++){
+            B(lo,16+i,47+i,10-i);B(hi,16+i,47+i,2);
+            B(lo,38+i,47+i,10-i);B(hi,46-i,47+i,2);
+        }
+        B(ink,31,60,2,4);B(trim,32,60);
+        B(lo,11,54,10,5);B(hi,12,54,8);B(trim,16,57,2,1);
+        B(lo,43,54,10,5);B(hi,44,54,8);B(trim,46,57,2,1);
+        if(cut==='heritage'){B(trim,10,48,7,2);B(trim,47,48,7,2);}
+        if(cut==='steam'){B(trim,24,58,2,2);B(trim,38,58,2,2);}
+        if(cut==='formal'){B(trim,20,47,3,2);B(trim,41,47,3,2);B(trim,45,53,4,1);}
+    }else if(cut==='overalls'){
+        B('#c5a17e',20,44,24,20);B('#e9c8a9',22,45,20,2);
+        B(ink,20,48,7,16);B(hi,21,48,5,16);B(ink,37,48,7,16);B(hi,38,48,5,16);
+        B(ink,23,55,18,9);B(body,24,56,16,8);B(hi,26,58,12,3);
+        B(trim,22,55,3,2);B(trim,39,55,3,2);
+    }else if(cut==='vest'||cut==='highvis'||cut==='safety'){
+        const safety=cut==='safety'?'#e1c451':cut==='highvis'?'#e78945':'#b8c44e';
+        B(lo,19,45,26,19);B(ink,29,48,6,16);B(hi,30,48,1,16);
+        B(safety,13,48,14,16);B(safety,37,48,14,16);
+        B('#e5e3d5',13,56,14,3);B('#e5e3d5',37,56,14,3);
+        B(lo,16,49,3,7);B(lo,45,49,3,7);
+        B('#f0e2c4',17,49,8,2);B(trim,41,49,7,2);
+        if(cut==='safety'){B(hi,12,48,2,8);B(hi,50,48,2,8);}
+    }else{
+        B(lo,27,47,10,17);B(hi,28,47,8,3);B(ink,31,51,2,13);
+        B(hi,32,53,1,2);B(hi,32,60,1,2);
+        B(lo,12,53,11,9);B(hi,13,53,9,2);B(trim,17,56,2,2);
+        B(lo,41,53,11,9);B(hi,42,53,9,2);B(trim,46,56,2,2);
+        if(cut==='utility'){B(hi,11,48,11,2);B(hi,42,48,11,2);}
+    }
+    // Long and curly styles can show beneath every cap.
+    if(hp&&hair==='long'){
+        B(ink,12,21,40,17);B(ink,12,37,11,12);B(ink,41,37,11,12);
+        B(hp[0],14,22,8,25);B(hp[0],42,22,8,25);
+        B(hp[1],15,29,2,15);B(hp[1],47,29,2,15);
+    }
+    // Head shape drawn as pixel scanlines. Skin palette independent of face shape.
+    const edges=face==='square'?[20,18,16,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,16,16,17,18,19,21,24,27]:
+        face==='oval'?[23,20,18,17,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,17,17,18,18,19,20,21,23,25,28]:
+        [23,20,18,17,16,15,15,15,15,15,15,15,15,15,15,15,15,15,15,16,16,17,18,19,20,21,23,25,27,29];
+    for(let i=0;i<edges.length;i++){
+        const x=edges[i],y=13+i;row(ink,y,x,63-x);
+        if(i>0&&i<edges.length-1){
+            row(sk,y,x+1,62-x);B(shade,61-x,y);
+            if(i<18)B(lit,x+1,y);
+        }
+    }
+    // Ears, highlights and small facial features follow the same proportions for all palettes.
+    B(ink,12,26,5,9);B(shade,13,27,4,7);B(sk,13,27,2,5);
+    B(ink,47,26,5,9);B(shade,47,27,4,7);B(sk,48,27,2,5);
+    B(lit,19,20,25,2);B(lit,20,23,3,3);
+    if(hp){
+        if(hair==='curly'){
+            for(const x of [14,18,22,26,30,34,38,42,46]){
+                B(ink,x,17,5,6);B(hp[0],x+1,18,3,4);B(hp[1],x+1,18,2);
+            }
+            B(hp[0],15,22,3,5);B(hp[0],46,22,3,5);
+        }else if(hair==='swept'){
+            for(let i=0;i<6;i++)B(hp[0],16+i,18+i,15-i,1);
+            B(hp[1],18,19,11,2);B(hp[0],45,17,4,9);
+        }else{
+            B(hp[0],16,18,32,4);B(hp[1],18,19,26);
+            B(hp[0],15,22,3,5);B(hp[0],46,22,3,5);
+        }
+    }
+    // Eyes, brow, nose and relaxed neutral expression.
+    const eyebrow=hp?hp[0]:deep;
+    B(eyebrow,21,26,8,2);B(eyebrow,35,26,8,2);
+    B(ink,22,29,6,3);B('#f2e5ce',23,30,4);B('#374958',25,29,2,3);
+    B(ink,36,29,6,3);B('#f2e5ce',37,30,4);B('#374958',39,29,2,3);
+    B(lit,31,28,2,5);B(shade,33,30,2,5);B(deep,31,34,4);
+    B(shade,20,35,3,1);B(shade,41,35,3,1);
+    B(deep,27,37,10);B(lit,28,38,8);B(shade,30,40,4);
+    // Distinct headwear; the cap provides the strongest at-a-glance era silhouette.
+    if(cut==='steam'||cut==='heritage'||cut==='formal'){
+        const brim=cut==='heritage'?'#19282a':'#26313e';
+        B(ink,14,8,36,12);B(ink,17,5,30,4);B(ink,11,12,42,8);
+        B(hat,15,9,34,7);B(hatHi,18,6,28,2);B(hat,18,8,28,3);
+        B(hat,12,13,40,3);B(hatHi,13,13,38);B(trim,15,16,34,2);
+        B(ink,18,18,28,5);B(brim,19,19,26,3);B(hatHi,21,19,22);
+        if(cut==='formal'){B(trim,29,10,6,4);B(ink,30,11,4,2);}
+        else if(cut==='heritage'){B(trim,28,10,8,2);}
+    }else if(cut==='overalls'||cut==='engineer'){
+        B(ink,15,7,34,13);B(ink,20,4,24,5);B(ink,13,12,38,8);
+        B(hat,16,8,32,11);B(hat,21,5,22,4);B(hatHi,21,5,22);
+        for(let x=19;x<48;x+=5)B(hatHi,x,8,1,9);
+        if(cut==='overalls'){B('#e3d3bd',18,12,28,2);}
+        B(ink,17,18,33,5);B(hatHi,18,18,30,1);B(lo,18,19,30,3);
+    }else if(cut==='utility'||cut==='work'){
+        B(ink,14,9,36,10);B(ink,18,6,28,4);
+        B(hat,15,10,34,8);B(hat,19,7,26,4);B(hatHi,19,7,26);
+        B(hatHi,17,11,30);B(ink,30,10,1,8);
+        B(ink,19,17,34,5);B(hat,20,18,32,3);B(hatHi,20,18,32);
+    }else{
+        // Contemporary soft caps.
+        B(ink,15,9,34,11);B(ink,19,5,26,5);B(ink,23,3,18,3);
+        B(hat,16,10,32,9);B(hat,20,6,24,4);B(hat,24,4,16,3);
+        B(hatHi,24,4,16);B(hatHi,20,7,24,1);B(hatHi,18,11,2,6);
+        B(trim,27,10,10,3);B(ink,19,18,36,5);B(lo,20,19,34,3);B(hatHi,20,19,34);
+    }
+    return c;
+}

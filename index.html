@@ -10,7 +10,7 @@
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="campaign-map.css?v=1">
     <link rel="stylesheet" href="international-map.css?v=11">
-    <link rel="stylesheet" href="style.css?v=11">
+    <link rel="stylesheet" href="style.css?v=12">
     <link rel="stylesheet" href="online.css?v=8">
 </head>
 <body>
@@ -28,7 +28,10 @@
                 </div>
             </div>
             <div class="home-hub">
-                <button class="key country-select" id="homeCountry" aria-label="Wybierz kraj">🇵🇱 Polska ▾</button>
+                <div class="home-identity">
+                    <button class="key country-select" id="homeCountry" aria-label="Wybierz kraj">🇵🇱 Polska ▾</button>
+                    <button class="key driver-home" id="homeDriver" aria-label="Twój maszynista"><canvas id="homeDriverArt" aria-hidden="true"></canvas><span id="homeDriverName">Maszynista</span> <span aria-hidden="true">›</span></button>
+                </div>
                 <div class="home-progress" aria-label="Postęp kampanii"><span><b id="homeRoutes">0/24</b> <span>Trasy</span></span><span><b id="homeStars">★ 0/72</b> <span>Gwiazdki</span></span><span><b id="homeCollection">0/9</b> <span>Lokomotywy</span></span></div>
                 <div class="home-actions" role="group" aria-label="Menu główne">
                     <button class="home-card home-primary" id="homePlay"><span class="home-symbol" aria-hidden="true">▶</span><span><strong id="homePlayLabel">Zagraj</strong><small id="homePlayHint">Twój pierwszy odjazd</small></span><span class="home-arrow" aria-hidden="true">›</span></button>
@@ -114,7 +117,7 @@
         <button id="close" class="key small" aria-label="Zamknij"><canvas data-icon="close"></canvas></button>
         <div id="content"></div>
     </dialog>
-    <script src="i18n.js?v=11"></script>
+    <script src="i18n.js?v=12"></script>
     <script src="levels.js?v=5"></script>
     <script src="countries.js?v=11"></script>
     <script src="international-locomotives.js?v=11"></script>
@@ -127,6 +130,8 @@
     <script src="country-map.js?v=11"></script>
     <script src="icons.js?v=6"></script>
     <script src="online.js?v=7"></script>
-    <script src="game.js?v=11"></script>
+    <script src="driver.js?v=12"></script>
+    <script src="driver-art.js?v=12"></script>
+    <script src="game.js?v=12"></script>
 </body>
 </html>
