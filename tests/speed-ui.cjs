@@ -44,6 +44,8 @@ test('Playback speed is a travel-only offline control; mobile layout, pause, tim
             // All four controls remain reachable in a narrow portrait and landscape.
             for(const view of [{width:320,height:700},{width:873,height:393},{width:393,height:873}]){
                 await page.setViewportSize(view);
+                // Resize/orientation events are asynchronous in some Chromium builds.
+                await page.waitForFunction(()=>[...document.querySelectorAll('#controls button:not([hidden])')].every(n=>{const r=n.getBoundingClientRect();return r.top>=-1&&r.bottom<=innerHeight+1&&r.left>=-1&&r.right<=innerWidth+1;}));
                 const bounds=await page.locator('#controls button:visible').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom,r.width,r.height];}));
                 assert.equal(bounds.length,4);bounds.forEach(b=>assert.ok(b[0]>=-1&&b[1]>=-1&&b[2]<=view.width+1&&b[3]<=view.height+1&&b[4]>=34&&b[5]>=34,JSON.stringify({view,b})));
             }

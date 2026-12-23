@@ -56,4 +56,9 @@ test('72 unique seeds, solvable generated boards, sequential gates and local loc
         return [seeds.size,routes,models.size];
     })()`);
     assert.deepEqual(Array.from(result),[72,72,25]);
+    assert.equal(run('Object.keys(locomotiveSpecs).length'),25);
+    assert.ok(run('Object.values(locomotiveSpecs).every(s=>s.sources?.length&&s.sources.every(url=>url.startsWith("https://")))'));
+    assert.equal(run("locomotiveSpecs.eu160.speed"),160);
+    assert.equal(run("locomotiveSpecs['us-bigboy'].effort"),602.2);
+    assert.equal(run("locomotiveSpecs['gb-mallard'].speedType"),'Rekord historyczny');
 });

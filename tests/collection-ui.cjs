@@ -20,9 +20,24 @@ test('collection: earn a real locomotive, preview its facts, equip and preserve 
         }
         assert.equal(await page.evaluate(()=>corrections().length),0);await page.locator('#go').tap();await page.evaluate(()=>{for(let i=0;i<2000&&mode==='run';i++)advance(.025);advance(1.05)});
         await page.locator('#reward-collection').waitFor();assert.ok((await page.locator('.reward').innerText()).includes('Pt47'));await page.locator('#reward-collection').tap();
-        assert.equal(await page.locator('.collection-card.unlocked').count(),1);await page.locator('[data-model="pt47"]').tap();assert.ok((await page.locator('.collection-facts').innerText()).includes('1948–1951'));assert.ok((await page.locator('.collection-story').innerText()).includes('180'));
+        assert.equal(await page.locator('.collection-card.unlocked').count(),1);await page.locator('[data-model="pt47"]').tap();assert.ok((await page.locator('.collection-facts').innerText()).includes('1948–1951'));assert.ok((await page.locator('.collection-story').innerText()).includes('180'));assert.ok((await page.locator('.technical-specs').innerText()).includes('110 km/h'));assert.ok((await page.locator('.technical-specs').innerText()).includes('127 kN'));
         await page.locator('#equip-model').tap();assert.equal(await page.evaluate(()=>campaignProgress.skin),'pt47');assert.equal(await page.locator('[data-model="pt47"].selected').count(),1);
         await page.reload();await page.locator('#home:not([hidden])').waitFor();assert.equal(await page.locator('#homeCollection').textContent(),'1/9');assert.equal(await page.evaluate(()=>campaignProgress.skin),'pt47');
-        await page.locator('#homeProfile').tap();assert.equal(await page.locator('[data-model="pt47"].selected').count(),1);await context.close();assert.deepEqual(external,[]);
+        await page.locator('#homeProfile').tap();assert.equal(await page.locator('[data-model="pt47"].selected').count(),1);
+        // Fixture progress grants an electric locomotive; both home and in-game steam depend on traction.
+        const steamChecks=await page.evaluate(()=>{
+            for(let stage=1;stage<8;stage++)awardCampaign(campaignProgress,'city',stage,3,200);
+            selectLocomotive('eu07');
+            const electricHome=document.querySelector('.home-engine').classList.contains('no-steam');
+            const ctx2=ctx(game),f=fleet[0],original=oval;let smoke=0;
+            oval=(...args)=>{if(args[1]==='#d7e4ea')smoke++;return original(...args)};
+            try {
+                drawTrain(ctx2,f);const electricSmoke=smoke;
+                selectLocomotive('pt47');drawTrain(ctx2,f);
+                return {electricHome,electricSmoke,steamSmoke:smoke,steamHome:!document.querySelector('.home-engine').classList.contains('no-steam'),hybrid:engineHasSteam('eu07')};
+            } finally {oval=original;}
+        });
+        assert.deepEqual(steamChecks,{electricHome:true,electricSmoke:0,steamSmoke:6,steamHome:true,hybrid:false});
+        await context.close();assert.deepEqual(external,[]);
     }assert.deepEqual(errors,[]);}finally{await b.close();await new Promise(r=>server.close(r));}
 });
