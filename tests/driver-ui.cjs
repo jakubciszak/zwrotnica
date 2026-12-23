@@ -14,7 +14,19 @@ test('driver creator, independent progression-unlocked outfits, local name and a
         await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
         const homeButtons=await page.locator('.home-identity button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width));assert.ok(homeButtons.every(w=>w>120),JSON.stringify(homeButtons));
         await page.locator('#homeDriver').tap();assert.equal(await page.locator('[data-uniform]').count(),10);assert.equal(await page.locator('[data-uniform]:enabled').count(),1);
+        assert.equal(await page.locator('[data-driver-key=title][data-driver-value=neutral]').getAttribute('aria-pressed'),'true');
         const initial=await page.locator('#driverPreview').evaluate(c=>c.toDataURL());
+        // A title is optional and never controls appearance or wardrobe availability.
+        await page.locator('[data-driver-key=title][data-driver-value=female]').tap();
+        assert.equal(await page.locator('#driverPreview').evaluate(c=>c.toDataURL()),initial);
+        assert.equal(await page.locator('[data-uniform]:enabled').count(),1);
+        await page.locator('[data-driver-key=hair][data-driver-value=braids]').tap();
+        const braids=await page.locator('#driverPreview').evaluate(c=>c.toDataURL());
+        assert.notEqual(braids,initial);
+        await page.locator('[data-driver-key=title][data-driver-value=male]').tap();
+        assert.equal(await page.locator('#driverPreview').evaluate(c=>c.toDataURL()),braids);
+        await page.locator('[data-driver-key=title][data-driver-value=female]').tap();
+        await page.locator('[data-driver-key=accessory][data-driver-value=glasses]').tap();
         await page.locator('#driverName').fill('  Kuba <b>  ');
         await page.locator('[data-driver-key=skin][data-driver-value=deep]').tap();
         await page.locator('[data-driver-key=hair][data-driver-value=curly]').tap();
@@ -26,6 +38,8 @@ test('driver creator, independent progression-unlocked outfits, local name and a
         await page.reload();await page.locator('#home:not([hidden])').waitFor();
         assert.equal(await page.locator('#homeDriverName').textContent(),'Kuba <b>');
         await page.locator('#homeDriver').tap();assert.equal(await page.locator('[data-driver-value=deep]').getAttribute('aria-pressed'),'true');
+        assert.equal(await page.locator('[data-driver-value=female]').getAttribute('aria-pressed'),'true');
+        assert.equal(await page.locator('[data-driver-value=glasses]').getAttribute('aria-pressed'),'true');
         await page.locator('#driverBack').tap();
         // Actually beat the first Polish route and verify new steam outfit reward.
         await page.locator('#homePlay').tap();await page.locator('#tutorialSkip').tap();
@@ -43,7 +57,16 @@ test('driver creator, independent progression-unlocked outfits, local name and a
         assert.equal(await page.locator('[data-uniform=us-steam]').isEnabled(),false);
         await page.locator('#driverBack').tap();
         await page.goto(url+'/?lang=en');assert.equal(await page.locator('#homeDriverName').textContent(),'Kuba <b>');
-        await page.locator('#homeDriver').tap();assert.equal(await page.locator('#modalName').textContent(),'Your driver');
+        await page.locator('#homeDriver').tap();assert.equal(await page.locator('#modalName').textContent(),'Your profile');
+        assert.equal(await page.locator('[data-uniform=pl-steam]').getAttribute('aria-pressed'),'true');
+        assert.equal(await page.locator('[data-driver-value=female]').textContent(),'Train driver (she/her)');
+        assert.equal(await page.locator('[data-driver-value=male]').textContent(),'Train driver (he/him)');
+        await page.evaluate(()=>localStorage.setItem('zwrotnica:driver:v1',JSON.stringify({version:1,name:'Dawny profil',face:'oval',skin:'deep',hair:'long',uniform:'pl-steam'})));
+        await page.reload();await page.locator('#home:not([hidden])').waitFor();
+        assert.equal(await page.locator('#homeDriverName').textContent(),'Dawny profil');
+        await page.locator('#homeDriver').tap();
+        assert.equal(await page.locator('[data-driver-value=neutral]').getAttribute('aria-pressed'),'true');
+        assert.equal(await page.locator('[data-driver-value=long]').getAttribute('aria-pressed'),'true');
         assert.equal(await page.locator('[data-uniform=pl-steam]').getAttribute('aria-pressed'),'true');
         assert.deepEqual(errors,[]);
         await context.close();

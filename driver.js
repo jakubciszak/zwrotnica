@@ -1,12 +1,14 @@
 'use strict';
 const driverKey='zwrotnica:driver:v1';
 const driverAppearance=Object.freeze({
-    face:Object.freeze(['round','square','oval']),
+    title:Object.freeze(['neutral','female','male']),
+    face:Object.freeze(['round','square','oval','heart']),
     skin:Object.freeze(['light','warm','tan','brown','deep']),
-    hair:Object.freeze(['short','swept','curly','long','bald'])
+    hair:Object.freeze(['short','swept','curly','long','bald','bob','braids','ponytail']),
+    accessory:Object.freeze(['none','glasses','freckles','beard'])
 });
 const driverUniforms=Object.freeze([
-    {id:'classic',name:'Klasyczny maszynista',country:null,goal:0},
+    {id:'classic',name:'Klasyczny mundur',country:null,goal:0},
     ...countryList.flatMap(country=>[
         {id:country.id+'-steam',name:'Epoka pary',country:country.id,goal:1},
         {id:country.id+'-diesel',name:'Epoka spalinowa',country:country.id,goal:8},
@@ -34,7 +36,7 @@ function normalizedDriverName(value){
     return typeof value==='string'?Array.from(value.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,'').trim().replace(/\s+/g,' ')).slice(0,24).join(''):'';
 }
 function normalizeDriver(saved){
-    const profile={version:1,name:normalizedDriverName(saved?.name),face:'round',skin:'warm',hair:'short',uniform:'classic'};
+    const profile={version:1,name:normalizedDriverName(saved?.name),title:'neutral',face:'round',skin:'warm',hair:'short',accessory:'none',uniform:'classic'};
     for(const [key,allowed] of Object.entries(driverAppearance))if(allowed.includes(saved?.[key]))profile[key]=saved[key];
     const uniform=driverUniforms.find(u=>u.id===saved?.uniform);
     if(uniform&&driverUniformProgress(uniform).unlocked)profile.uniform=uniform.id;
@@ -48,4 +50,5 @@ function saveDriver(profile){
     try{localStorage.setItem(driverKey,JSON.stringify(clean))}catch{}
     return clean;
 }
-function driverName(profile){return profile.name||tr('Maszynista')}
+function driverTitle(profile){return tr(profile.title==='female'?'Maszynistka':profile.title==='male'?'Maszynista':'Twój profil')}
+function driverName(profile){return profile.name||driverTitle(profile)}
