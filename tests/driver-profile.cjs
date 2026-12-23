@@ -1,0 +1,42 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+test('optional title and all portrait features are independent, legacy profile is preserved',()=>{
+    const pixels=[];
+    const context=vm.createContext({
+        countryList:[{id:'pl'},{id:'gb'},{id:'us'}],gameCountry:'pl',
+        campaignTotals:()=>({completed:24}),campaignProgress:{},
+        campaignStorageKey:()=>'',localStorage:{getItem:()=>null},tr:s=>s,
+        document:{createElement:()=>({getContext:()=>({set fillStyle(value){this.color=value},fillRect(...coords){pixels.push([this.color,...coords])}})})}
+    });
+    for(const file of ['driver.js','driver-art.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),context);
+    const get=code=>JSON.parse(JSON.stringify(vm.runInContext(code,context)));
+    const legacy={version:1,name:'Kasia',face:'oval',skin:'deep',hair:'long',uniform:'pl-steam'};
+    context.legacy=legacy;
+    const migrated=get('normalizeDriver(legacy)');
+    for(const key of Object.keys(legacy))assert.equal(migrated[key],legacy[key]);
+    assert.equal(migrated.title,'neutral');
+    assert.equal(migrated.accessory,'none');
+    assert.equal(get("driverName(normalizeDriver({title:'female'}))"),'Maszynistka');
+    assert.equal(get("driverName(normalizeDriver({title:'male'}))"),'Maszynista');
+    assert.equal(get('driverName(normalizeDriver({}))'),'Twój profil');
+    for(const uniform of ['classic','pl-steam','pl-diesel','pl-modern','gb-steam','gb-diesel','gb-modern','us-steam','us-diesel','us-modern']){
+        const render=(title,hair,accessory)=>{
+            pixels.length=0;
+            vm.runInContext('driverAvatarSprite('+JSON.stringify({title,hair,accessory,uniform})+')',context);
+            return JSON.stringify(pixels);
+        };
+        const unique=new Set();
+        for(const hair of ['short','swept','curly','long','bald','bob','braids','ponytail']){
+            const portrait=render('female',hair,'glasses');
+            assert.equal(portrait,render('male',hair,'glasses'));
+            assert.equal(portrait,render('neutral',hair,'glasses'));
+            unique.add(portrait);
+        }
+        assert.equal(unique.size,8);
+        assert.notEqual(render('female','braids','none'),render('female','braids','freckles'));
+    }
+});
