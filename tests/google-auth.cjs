@@ -51,8 +51,11 @@ async function fixture(t,{disabled=false,dbPath=':memory:'}={}){
         return req(prefix+'/confirm',{method:'POST',cookie,requestOrigin:origin,form:new URLSearchParams({state,code})});
     }
     async function verifyFlow(b,sub='google-user-1',overrides={},invalidSignature=false){
-        const browser=await launch(b);
-        const r=await confirm(b,browser);assert.equal(r.status,303);
+        let browser,r;
+        if(b.verificationCode===undefined){
+            r=await req(new URL(b.browserUrl).pathname+new URL(b.browserUrl).search);assert.equal(r.status,303);
+            browser={cookie:r.headers.get('set-cookie').split(';')[0],state:new URL(r.headers.get('location')).searchParams.get('state')};
+        }else{browser=await launch(b);r=await confirm(b,browser);assert.equal(r.status,303);}
         const url=new URL(r.headers.get('location')),q=url.searchParams;
         assert.equal(url.origin,'https://accounts.google.com');assert.equal(q.get('scope'),'openid');assert.equal(q.get('code_challenge_method'),'S256');assert.equal(q.get('state'),browser.state);
         const code='code-'+codes.size;
@@ -135,4 +138,38 @@ test('Reject signed wrong issuer, audience, nonce, expired ID tokens and invalid
         assert.equal(valid.status,400);
         assert.equal((await f.post('/finish',{pollSecret:a.pollSecret})).status,400);
     }
+});
+
+test('Native verified return proof is required in addition to original device secret; no code or session token in URL',async t=>{
+    const f=await fixture(t);
+    const guest=await(await f.req('/api/v1/players',{method:'POST',data:{}})).json();
+    const start=async(token)=>{
+        const r=await f.post('/native-start',{},token);assert.equal(r.status,200);const b=await r.json();
+        assert.equal(b.verificationCode,undefined);assert.match(b.pollSecret,/^[A-Za-z0-9_-]{43}$/);assert.ok(!b.browserUrl.includes(b.pollSecret));return b;
+    };
+    const a=await start(guest.token),b=await start();
+    const first=await f.verifyFlow(a,'native-user'),second=await f.verifyFlow(b,'native-user-two');
+    const returned=first.valid.headers.get('location');assert.equal(first.valid.status,303);
+    const url=new URL(returned),proof=url.searchParams.get('proof'),otherProof=new URL(second.valid.headers.get('location')).searchParams.get('proof');
+    assert.equal(url.origin,origin);assert.equal(url.pathname,prefix+'/app-return');assert.match(proof,/^[A-Za-z0-9_-]{43}$/);assert.notEqual(proof,otherProof);assert.ok(!returned.includes(a.pollSecret));
+    // Knowing a launch URL and polling secret is insufficient after a victim chooses their Google account.
+    assert.equal((await f.post('/finish',{pollSecret:a.pollSecret})).status,403);
+    assert.equal((await f.post('/finish',{pollSecret:a.pollSecret,proof:otherProof})).status,403);
+    assert.equal((await f.post('/finish',{pollSecret:b.pollSecret,proof})).status,403);
+    assert.equal((await f.post('/finish',{pollSecret:'x'.repeat(43),proof})).status,410);
+    assert.equal((await f.req(first.cb,{cookie:first.cookie})).status,400);
+    const done=await f.post('/finish',{pollSecret:a.pollSecret,proof});assert.equal(done.status,200);const linked=await done.json();assert.equal(linked.alias,guest.alias);assert.equal(linked.retainedGuest,true);
+    assert.equal((await f.post('/finish',{pollSecret:a.pollSecret,proof})).status,410);
+    assert.equal((await f.req(url.pathname+url.search)).status,400);
+    assert.equal((await f.post('/finish',{pollSecret:b.pollSecret,proof:otherProof})).status,200);
+});
+test('Native path rejects wrong nonce, expires, and cannot bypass ordinary web confirmation',async t=>{
+    const f=await fixture(t),native=await(await f.post('/native-start')).json();
+    const result=await f.verifyFlow(native,'native-user',{nonce:'attacker-nonce'});assert.equal(result.valid.status,400);
+    assert.equal((await f.post('/finish',{pollSecret:native.pollSecret,proof:'x'.repeat(43)})).status,400);
+    const web=await f.begin(),browser=await f.launch(web);
+    assert.equal((await f.post('/finish',{pollSecret:web.pollSecret,proof:'x'.repeat(43)})).status,202);
+    assert.equal((await f.confirm(web,browser,'000000'===web.verificationCode?'111111':'000000')).status,400);
+    const old=await(await f.post('/native-start')).json();f.setNow(new Date('2026-12-23T12:11:00Z'));
+    assert.equal((await f.post('/finish',{pollSecret:old.pollSecret,proof:'x'.repeat(43)})).status,410);
 });
