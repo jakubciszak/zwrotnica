@@ -31,3 +31,10 @@ test('Android Google launch only opens exact one-time HTTPS link after a main-fr
     assert.match(android,/uri\.getEncodedQuery\(\)\.matches\("launch=\[A-Za-z0-9_-\]\{43\}"\)/);
     assert.doesNotMatch(android,/addJavascriptInterface/);
 });
+
+test('Native return accepts only a verified exact HTTPS app link and targeted message port',()=>{
+    const android=read('android/src/main/java/pl/zwrotnica/game/GameActivity.java'),manifest=read('android/src/main/AndroidManifest.xml');
+    assert.match(manifest,/android:autoVerify="true"/);assert.match(manifest,/android:host="switchyard.srv1201847.hstgr.cloud"/);assert.match(manifest,/android:path="\/api\/v1\/auth\/google\/app-return"/);
+    assert.match(android,/createWebMessageChannel/);assert.match(android,/postWebMessage\(new WebMessage/);assert.match(android,/Uri.parse\("https:\/\/" \+ HOST\)/);assert.doesNotMatch(android,/addJavascriptInterface/);
+    const asset=JSON.parse(read('.well-known/assetlinks.json'))[0];assert.equal(asset.target.package_name,'pl.zwrotnica.game');assert.deepEqual(asset.relation,['delegate_permission/common.handle_all_urls']);assert.equal(asset.target.sha256_cert_fingerprints.length,2);
+});

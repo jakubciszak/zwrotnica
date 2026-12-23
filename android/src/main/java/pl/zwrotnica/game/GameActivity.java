@@ -16,6 +16,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebMessage;
+import android.webkit.WebMessagePort;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 import java.io.ByteArrayInputStream;
@@ -31,6 +33,9 @@ public final class GameActivity extends Activity {
     private static final String API_HOST = "switchyard.srv1201847.hstgr.cloud";
     private static final String URL = "https://" + HOST + "/assets/index.html";
     private WebView game;
+    private WebMessagePort nativePort;
+    private String pendingProof;
+    private boolean nativeReady;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -39,6 +44,7 @@ public final class GameActivity extends Activity {
             p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(p);
         }
+        acceptReturn(getIntent());
         game = new WebView(this);
         game.setBackgroundColor(Color.rgb(120, 207, 220));
         WebSettings settings = game.getSettings();
@@ -66,6 +72,9 @@ public final class GameActivity extends Activity {
                     return true;
                 }
                 return !isLocal(uri) || !"/assets/index.html".equals(uri.getPath());
+            }
+            @Override public void onPageFinished(WebView view, String url) {
+                if (URL.equals(url)) connectGoogleChannel();
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -106,6 +115,54 @@ public final class GameActivity extends Activity {
         game.loadUrl(URL);
     }
 
+    // A message port is delivered only to the bundled game's origin. Unlike a global
+    // JavaScript interface, no public Java methods are exposed to WebView frames.
+    private void connectGoogleChannel() {
+        if (nativePort != null) nativePort.close();
+        nativeReady = false;
+        WebMessagePort[] ports = game.createWebMessageChannel();
+        nativePort = ports[0];
+        nativePort.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
+            @Override public void onMessage(WebMessagePort port, WebMessage message) {
+                if (port != nativePort || game == null || !URL.equals(game.getUrl())) return;
+                String value = message.getData();
+                if ("ready".equals(value)) { nativeReady = true; deliverReturn(); return; }
+                if (value == null || !value.startsWith("launch:")) return;
+                Uri uri = Uri.parse(value.substring(7));
+                if (!isGoogleLaunch(uri)) return;
+                try {
+                    Intent external = new Intent(Intent.ACTION_VIEW, uri);
+                    external.addCategory(Intent.CATEGORY_BROWSABLE);
+                    startActivity(external);
+                } catch (ActivityNotFoundException e) {
+                    nativePort.postMessage(new WebMessage("unavailable"));
+                }
+            }
+        });
+        game.postWebMessage(new WebMessage("switchyard-native-google", new WebMessagePort[] { ports[1] }), Uri.parse("https://" + HOST));
+    }
+    private void acceptReturn(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return;
+        Uri uri = intent.getData();
+        if (uri == null || !isApi(uri) || !API_HOST.equals(uri.getEncodedAuthority())
+                || !"/api/v1/auth/google/app-return".equals(uri.getEncodedPath())
+                || uri.getEncodedFragment() != null || uri.getEncodedQuery() == null
+                || !uri.getEncodedQuery().matches("proof=[A-Za-z0-9_-]{43}")) return;
+        pendingProof = uri.getEncodedQuery().substring(6);
+        // Do not retain inbound one-time proof in Activity intent state.
+        intent.setData(null);
+        deliverReturn();
+    }
+    private void deliverReturn() {
+        if (nativeReady && nativePort != null && pendingProof != null) {
+            String proof = pendingProof; pendingProof = null;
+            nativePort.postMessage(new WebMessage("proof:" + proof));
+        }
+    }
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        acceptReturn(intent);
+    }
     private static boolean isLocal(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) &&
             uri.getPort() == -1 && uri.getUserInfo() == null;
@@ -172,6 +229,7 @@ public final class GameActivity extends Activity {
     }
     @Override public void onBackPressed() { handleBack(); }
     @Override protected void onDestroy() {
+        if (nativePort != null) { nativePort.close(); nativePort = null; }
         if (game != null) { game.destroy(); game = null; }
         super.onDestroy();
     }

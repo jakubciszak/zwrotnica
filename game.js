@@ -174,19 +174,20 @@ function paintDriverHome(){
     canvas.width=64;canvas.height=64;
     ctx(canvas).drawImage(driverAvatarSprite(driverProfile),0,0);
     $('#homeDriverName').textContent=driverName(driverProfile);
+    $('#homeDriver').setAttribute('aria-label',tr('Twój profil'));
 }
 function driverPicker(){
     const draft={...driverProfile};
-    const names={face:['Okrągła','Kwadratowa','Owalna'],hair:['Krótkie','Zaczesane','Kręcone','Długie','Bez włosów'],skin:['Jasna','Ciepła','Opalona','Brązowa','Ciemna']};
+    const names={title:['Bez określenia','Maszynistka (ona)','Maszynista (on)'],face:['Okrągła','Kwadratowa','Owalna','Sercowata'],hair:['Krótkie','Zaczesane','Kręcone','Długie','Bez włosów','Bob','Warkocze','Kucyk'],skin:['Jasna','Ciepła','Opalona','Brązowa','Ciemna'],accessory:['Brak','Okulary','Piegi','Zarost']};
     const options=(key,label)=>'<fieldset class="driver-options"><legend>'+tr(label)+'</legend><div>'+driverAppearance[key].map((id,i)=>'<button type="button" class="driver-option" data-driver-key="'+key+'" data-driver-value="'+id+'" aria-pressed="'+(draft[key]===id)+'">'+(key==='skin'?'<span class="skin-dot skin-'+id+'" aria-hidden="true"></span>':'')+tr(names[key][i])+'</button>').join('')+'</div></fieldset>';
     const uniforms=driverUniforms.map(uniform=>{
         const progress=driverUniformProgress(uniform),country=countryById(uniform.country);
         return '<button class="driver-uniform '+(progress.unlocked?'':'locked')+'" data-uniform="'+uniform.id+'" aria-pressed="'+(draft.uniform===uniform.id)+'" '+(progress.unlocked?'':'disabled')+'><canvas width="64" height="64" aria-hidden="true"></canvas><strong>'+(country?country.flag+' ':'')+tr(uniform.name)+'</strong><small>'+(uniform.goal?progress.value+'/'+uniform.goal+' '+tr('tras'):tr('Dostępny'))+'</small></button>';
     }).join('');
-    show(tr('Twój maszynista'),'<div class="driver-hero"><canvas id="driverPreview" width="64" height="64" aria-hidden="true"></canvas><div><label for="driverName">'+tr('Imię maszynisty')+'</label><input id="driverName" maxlength="24" autocomplete="off" placeholder="'+tr('Maszynista')+'"><small>'+tr('Imię i awatar pozostają na tym urządzeniu.')+'</small></div></div>'+
-        options('face','Kształt twarzy')+options('skin','Karnacja')+options('hair','Włosy')+
-        '<h3>'+tr('Garderoba maszynisty')+'</h3><p>'+tr('Zdobywaj stroje z epok kolejowych w każdym kraju. Odblokowane stroje możesz nosić wszędzie.')+'</p><div class="driver-wardrobe">'+uniforms+'</div>'+
-        choice('saveDriver',tr('Zapisz maszynistę'))+choice('driverBack',tr('Wróć do menu'),false));
+    show(tr('Twój profil'),'<div class="driver-hero"><canvas id="driverPreview" width="64" height="64" aria-hidden="true"></canvas><div><label for="driverName">'+tr('Imię postaci')+'</label><input id="driverName" maxlength="24" autocomplete="off" placeholder="'+tr('Imię postaci')+'"><small>'+tr('Imię i awatar pozostają na tym urządzeniu.')+'</small></div></div>'+
+        options('title','Jak Cię nazywać?')+options('face','Kształt twarzy')+options('skin','Karnacja')+options('hair','Włosy')+options('accessory','Dodatki')+
+        '<h3>'+tr('Garderoba')+'</h3><p>'+tr('Zdobywaj stroje z epok kolejowych w każdym kraju. Odblokowane stroje możesz nosić wszędzie.')+'</p><div class="driver-wardrobe">'+uniforms+'</div>'+
+        choice('saveDriver',tr('Zapisz profil'))+choice('driverBack',tr('Wróć do menu'),false));
     $('#driverName').value=draft.name;
     function draw(){
         ctx($('#driverPreview')).clearRect(0,0,64,64);
@@ -1681,7 +1682,7 @@ function result(){
     if($('#browse'))$('#browse').onclick=picker;
     if($('#again'))$('#again').onclick=retry;
     if(newOutfits.length){
-        $('#content').insertAdjacentHTML('beforeend','<div class="reward">'+tr('Nowy strój maszynisty!')+' '+newOutfits.map(u=>countryById(u.country).flag+' '+tr(u.name)).join(', ')+choice('reward-driver',tr('Otwórz garderobę'),false)+'</div>');
+        $('#content').insertAdjacentHTML('beforeend','<div class="reward">'+tr('Nowy strój!')+' '+newOutfits.map(u=>countryById(u.country).flag+' '+tr(u.name)).join(', ')+choice('reward-driver',tr('Otwórz garderobę'),false)+'</div>');
         $('#reward-driver').onclick=driverPicker;
     }
     $('#content').insertAdjacentHTML('beforeend',choice('result-home',tr('Menu główne'),false));

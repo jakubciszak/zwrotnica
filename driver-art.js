@@ -14,7 +14,8 @@ function driverAvatarSprite(options={}){
     };
     const hairPalettes={
         short:['#49352f','#8a6251'],swept:['#7a4d2e','#bf8d52'],
-        curly:['#24242e','#535460'],long:['#3b2a34','#7e5567'],bald:null
+        curly:['#24242e','#535460'],long:['#3b2a34','#7e5567'],bald:null,
+        bob:['#7a4d2e','#bf8d52'],braids:['#49352f','#8a6251'],ponytail:['#24242e','#535460']
     };
     // Body, highlight, shadow, trim, cap, cap-highlight, cut.
     const uniforms={
@@ -30,7 +31,7 @@ function driverAvatarSprite(options={}){
         'us-modern':['#445468','#8293a5','#334453','#ef833c','#3d5060','#8098a5','highvis']
     };
     const own=(object,key,fallback)=>Object.prototype.hasOwnProperty.call(object,key)?key:fallback;
-    const face=['round','square','oval'].includes(options?.face)?options.face:'round';
+    const face=['round','square','oval','heart'].includes(options?.face)?options.face:'round';
     const hair=own(hairPalettes,options?.hair,'short'),skin=own(skinPalettes,options?.skin,'warm');
     const uniform=own(uniforms,options?.uniform,'classic');
     const [sk,shade,deep,lit]=skinPalettes[skin],[body,hi,lo,trim,hat,hatHi,cut]=uniforms[uniform];
@@ -84,14 +85,18 @@ function driverAvatarSprite(options={}){
         if(cut==='utility'){B(hi,11,48,11,2);B(hi,42,48,11,2);}
     }
     // Long and curly styles can show beneath every cap.
-    if(hp&&hair==='long'){
-        B(ink,12,21,40,17);B(ink,12,37,11,12);B(ink,41,37,11,12);
-        B(hp[0],14,22,8,25);B(hp[0],42,22,8,25);
-        B(hp[1],15,29,2,15);B(hp[1],47,29,2,15);
+    if(hp&&(hair==='long'||hair==='bob')){
+        const bottom=hair==='bob'?39:49;
+        B(ink,12,21,40,17);B(ink,12,37,11,bottom-37);B(ink,41,37,11,bottom-37);
+        B(hp[0],14,22,8,bottom-24);B(hp[0],42,22,8,bottom-24);
+        B(hp[1],15,29,2,bottom-31);B(hp[1],47,29,2,bottom-31);
+    }else if(hair==='ponytail'){
+        B(ink,44,19,10,26);B(hp[0],46,20,7,23);B(hp[1],49,24,2,17);B(ink,48,42,5,8);B(hp[0],49,43,3,6);B(trim,46,22,7,2);
     }
     // Head shape drawn as pixel scanlines. Skin palette independent of face shape.
     const edges=face==='square'?[20,18,16,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,16,16,17,18,19,21,24,27]:
         face==='oval'?[23,20,18,17,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,17,17,18,18,19,20,21,23,25,28]:
+        face==='heart'?[23,20,18,16,15,15,15,15,15,15,15,15,15,15,15,16,16,17,17,18,19,20,21,22,23,24,26,27,28,30]:
         [23,20,18,17,16,15,15,15,15,15,15,15,15,15,15,15,15,15,15,16,16,17,18,19,20,21,23,25,27,29];
     for(let i=0;i<edges.length;i++){
         const x=edges[i],y=13+i;row(ink,y,x,63-x);
@@ -126,6 +131,24 @@ function driverAvatarSprite(options={}){
     B(lit,31,28,2,5);B(shade,33,30,2,5);B(deep,31,34,4);
     B(shade,20,35,3,1);B(shade,41,35,3,1);
     B(deep,27,37,10);B(lit,28,38,8);B(shade,30,40,4);
+
+    if(hair==='braids'){
+        for(const x of [13,45]){
+            B(ink,x,30,7,21);B(hp[0],x+1,31,5,19);
+            for(let y=32;y<48;y+=4){B(hp[1],x+1,y,3,2);B(hp[1],x+3,y+2,3,2);}
+            B(trim,x+1,47,5,2);B(ink,x+2,50,3,3);
+        }
+    }
+    // All facial features are independent of appearance, role and uniforms.
+    if(options.accessory==='glasses'){
+        B(ink,19,27,12,1);B(ink,33,27,12,1);B(ink,19,28,1,6);B(ink,30,28,1,6);
+        B(ink,33,28,1,6);B(ink,44,28,1,6);B(ink,19,34,12,1);B(ink,33,34,12,1);B(ink,31,30,2,1);
+    }else if(options.accessory==='freckles'){
+        for(const x of [21,24,27,36,39,42])B(shade,x,34+(x%2),1,1);
+    }else if(options.accessory==='beard'){
+        for(let i=0;i<5;i++){B(eyebrow,20+i,35+i,4,1);B(eyebrow,40-i,35+i,4,1);}
+        B(eyebrow,25,40,14,2);B(eyebrow,28,42,8,1);
+    }
     // Distinct headwear; the cap provides the strongest at-a-glance era silhouette.
     if(cut==='steam'||cut==='heritage'||cut==='formal'){
         const brim=cut==='heritage'?'#19282a':'#26313e';
