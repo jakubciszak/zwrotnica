@@ -98,3 +98,5 @@ password file, then run `bash android/build.sh`. The output is
 For the complete test suite install Playwright, install its Chromium browser, then
 run `node --test tests/*.cjs` with Node 24. The test suite uses isolated in-memory
 or temporary on-disk databases, not live player data.
+
+**Android 0.2.1 signing transition:** versions 0.1.0/0.2.0 use the original signer, later versions use the new owner-approved signer. Android cannot install 0.2.1 over those versions. Uninstalling an old version deletes local app data; choose a fresh install only if comfortable with that.
