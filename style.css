@@ -455,3 +455,35 @@ canvas{width:auto}
 }
 
 .home-privacy{color:#c8ddeb;font-size:11px;text-align:center;display:block}.home-privacy[hidden]{display:none}
+
+/* Workshop: compact controls do not take additional rows away from the board. */
+.workshop-home{background:linear-gradient(#6f5839,#43392f)}
+.workshop-balance{font-size:22px;color:#ffe08c;font-weight:900;padding:12px;background:#1a2539;border:1px solid #71819a;border-radius:8px}
+#workshopModel{width:100%;margin:8px 0;background:#1a2539;color:#fff4d8;border:1px solid #8495ae;border-radius:6px;min-height:44px;font:inherit;padding:5px}
+.workshop-model{display:flex;justify-content:center;padding:8px}
+.workshop-model canvas{width:150px;height:100px}
+.workshop-list{display:grid;gap:10px;text-align:left}
+.workshop-list article{background:#1b273d;border:1px solid #7789a2;border-radius:7px;padding:12px}
+.workshop-list article strong{color:#ffe1a0}
+#content .workshop-list article p{margin:6px 0;font-size:14px;line-height:1.35}
+#content .workshop-list .key{width:100%;height:auto;min-height:44px;padding:7px;margin:6px 0 0}
+.workshop-reward{display:grid;gap:8px;background:#20384e;border:1px solid #bb9654;border-radius:8px;padding:12px;margin:12px 0;color:#ffe4a0}
+.workshop-reward small{color:#fff4d8}
+#controls{position:relative}
+#workshopToggle{font-size:clamp(20px,calc(30 * var(--unit)),32px);min-width:44px;min-height:44px}
+#workshopPanel{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);z-index:5;width:min(320px,92vw);padding:10px;border:1px solid #90a5be;max-height:min(310px,55dvh);overflow:auto;text-align:left}
+#workshopPanel[hidden]{display:none}
+.workshop-panel-heading{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+#workshopClose{width:44px;height:44px;font-size:23px}
+#workshopTrains{display:flex;gap:8px;margin:8px 0;justify-content:center}
+#workshopTrains button{width:44px;height:44px}
+#workshopTrains button[aria-pressed=true]{color:#ffe08c;outline:2px solid #ffe08c}
+#workshopActions{display:grid;gap:7px}
+#workshopActions .key{width:100%;height:auto;min-height:44px;flex-direction:column;justify-content:center;padding:6px;font-size:14px}
+#workshopNote{display:block;color:#ffdd91;margin:7px 0 0;font-size:12px}
+.car.braking{color:#ffc86d}
+@media(max-width:600px) and (orientation:portrait){
+    #controls:has(#workshopToggle:not([hidden])){gap:4px}
+    #controls:has(#workshopToggle:not([hidden])) #go{width:clamp(72px,24vw,110px);padding-inline:3px;gap:3px}
+    #controls:has(#workshopToggle:not([hidden])) #goText{max-width:60%}
+}
