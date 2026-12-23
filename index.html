@@ -7,7 +7,7 @@
     <meta name="description" content="Obracaj tory i obsługuj rozjazdy, zanim nadjedzie parowóz. 20 poziomów, stacje premiowe, mosty i do trzech pociągów w jednej grze logicznej.">
     <title>Zwrotnica - kolejowa gra logiczna</title>
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
     <canvas id="world" aria-hidden="true"></canvas>
@@ -15,6 +15,7 @@
         <header>
             <h1 aria-label="Zwrotnica"><canvas id="logo"></canvas></h1>
             <nav aria-label="Ustawienia gry">
+                <button class="key small" id="language" title="Zmień język" aria-label="Zmień język">PL</button>
                 <button class="key small" id="zoom" hidden title="Powiększ planszę" aria-label="Powiększ planszę" aria-pressed="false"><canvas data-icon="zoom"></canvas></button>
                 <button class="key small" id="sound" title="Wyłącz dźwięk" aria-label="Wyłącz dźwięk"><canvas data-icon="sound"></canvas></button>
                 <button class="key small" id="help" title="Jak grać?" aria-label="Jak grać?"><canvas data-icon="help"></canvas></button>
@@ -79,10 +80,11 @@
         <button id="close" class="key small" aria-label="Zamknij"><canvas data-icon="close"></canvas></button>
         <div id="content"></div>
     </dialog>
+    <script src="i18n.js?v=6"></script>
     <script src="levels.js?v=5"></script>
     <script src="land.js"></script>
-    <script src="art.js"></script>
-    <script src="icons.js"></script>
-    <script src="game.js?v=5"></script>
+    <script src="art.js?v=6"></script>
+    <script src="icons.js?v=6"></script>
+    <script src="game.js?v=6"></script>
 </body>
 </html>

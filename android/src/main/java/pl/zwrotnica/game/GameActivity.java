@@ -1,0 +1,148 @@
+package pl.zwrotnica.game;
+
+import android.app.Activity;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
+/** An offline Android container for the same, bundled game as the website. */
+public final class GameActivity extends Activity {
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final String URL = "https://" + HOST + "/assets/index.html";
+    private WebView game;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams p = getWindow().getAttributes();
+            p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(p);
+        }
+        game = new WebView(this);
+        game.setBackgroundColor(Color.rgb(120, 207, 220));
+        WebSettings settings = game.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setSupportZoom(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        game.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                return !isLocal(uri) || !"/assets/index.html".equals(uri.getPath());
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (!isLocal(uri) || !"GET".equals(request.getMethod())) return missing();
+                final String path = uri.getPath();
+                final String mime;
+                if ("/assets/index.html".equals(path)) mime = "text/html";
+                else if ("/assets/style.css".equals(path)) mime = "text/css";
+                else if ("/assets/i18n.js".equals(path) || "/assets/levels.js".equals(path)
+                    || "/assets/land.js".equals(path) || "/assets/art.js".equals(path)
+                    || "/assets/icons.js".equals(path) || "/assets/game.js".equals(path)) mime = "application/javascript";
+                else return missing();
+                try {
+                    InputStream data = getAssets().open(path.substring("/assets/".length()));
+                    Map<String,String> headers = new HashMap<>();
+                    headers.put("Cache-Control", "no-store");
+                    headers.put("X-Content-Type-Options", "nosniff");
+                    headers.put("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'");
+                    return new WebResourceResponse(mime, "UTF-8", 200, "OK", headers, data);
+                } catch (IOException ignored) { return missing(); }
+            }
+        });
+        if (Build.VERSION.SDK_INT >= 28) game.setOnApplyWindowInsetsListener((view, insets) -> {
+            android.view.DisplayCutout cutout = insets.getDisplayCutout();
+            view.setPadding(cutout == null ? 0 : cutout.getSafeInsetLeft(),
+                cutout == null ? 0 : cutout.getSafeInsetTop(),
+                cutout == null ? 0 : cutout.getSafeInsetRight(),
+                cutout == null ? 0 : cutout.getSafeInsetBottom());
+            return insets;
+        });
+        setContentView(game);
+        immersive();
+        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        game.loadUrl(URL);
+    }
+
+    private static boolean isLocal(Uri uri) {
+        return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) &&
+            uri.getPort() == -1 && uri.getUserInfo() == null;
+    }
+    private static WebResourceResponse missing() {
+        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+            java.util.Collections.emptyMap(),
+            new ByteArrayInputStream("Not found".getBytes(StandardCharsets.UTF_8)));
+    }
+    private void immersive() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsets.Type.systemBars());
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+    }
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) immersive();
+    }
+    @Override public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        immersive();
+        if (game != null) game.requestApplyInsets();
+    }
+    @Override protected void onPause() {
+        if (game != null) {
+            game.evaluateJavascript("if(typeof pauseGame==='function' && ['count','run'].includes(mode)) pauseGame();", null);
+            game.onPause();
+        }
+        super.onPause();
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        if (game != null) game.onResume();
+        immersive();
+    }
+    private void handleBack() {
+        if (game == null) { finish(); return; }
+        game.evaluateJavascript("(function(){if(typeof pauseGame!=='function')return false;"
+            + "if(!mobileOptions.hidden){showMobileMenu(false);return true;}"
+            + "if(modal.open){if(!document.getElementById('close').hidden){dismiss();return true;}return false;}"
+            + "if(['count','run'].includes(mode)&&!paused){pauseGame();return true;}return false;})()",
+            handled -> { if (!"true".equals(handled)) finish(); });
+    }
+    @Override public void onBackPressed() { handleBack(); }
+    @Override protected void onDestroy() {
+        if (game != null) { game.destroy(); game = null; }
+        super.onDestroy();
+    }
+}

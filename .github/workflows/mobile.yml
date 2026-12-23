@@ -1,0 +1,88 @@
+name: Zwrotnica mobile
+on:
+  pull_request:
+  push:
+    branches: [main, 'feat/**']
+permissions:
+  contents: read
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/routes.cjs
+      - run: npm install --no-save playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tests/mobile.cjs
+  android-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install verified Android SDK archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/zwrotnica-sdk"
+          mkdir -p "$sdk/platforms" "$sdk/build-tools"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 -o platform.zip https://dl.google.com/android/repository/platform-36_r02.zip
+          echo '2c1a80dd4d9f7d0e6dd336ec603d9b5c55a6f576  platform.zip' | sha1sum -c
+          unzip -q platform.zip -d "$sdk/platforms"
+          curl -fsSL --retry 2 -o build-tools.zip https://dl.google.com/android/repository/build-tools_r36_linux.zip
+          echo 'b0b6376977657e8ad9b969bacf4093601da2c6fb  build-tools.zip' | sha1sum -c
+          unzip -q build-tools.zip -d "$sdk/build-tools"
+          mv "$sdk/build-tools/android-16" "$sdk/build-tools/36.0.0"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+      - name: Build and verify with disposable CI signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          keydir="$(mktemp -d)"
+          trap 'rm -rf "$keydir"' EXIT
+          openssl rand -hex 24 > "$keydir/pass"
+          keytool -genkeypair -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 365 \
+            -keystore "$keydir/key.p12" -storepass:file "$keydir/pass" -alias zwrotnica -dname 'CN=Switchyard CI'
+          ZWROTNICA_KEYSTORE="$keydir/key.p12" ZWROTNICA_KEYSTORE_PASS_FILE="$keydir/pass" bash android/build.sh
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions android/build/Switchyard-0.1.0.apk > permissions.txt
+          if grep -F 'uses-permission:' permissions.txt; then exit 1; fi
+          unzip -t android/build/Switchyard-0.1.0.apk
+      # CI validates a disposable build only, not a distributable release.
+  release-android:
+    # Publish only the already verified, independently signed APK after main CI.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [game, android-build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish Switchyard 0.1.0 once
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=android-v0.1.0
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release already exists; leave it unchanged."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/switchyard-release"
+          apk="$RUNNER_TEMP/switchyard-release/Switchyard-0.1.0.apk"
+          curl -fsSL --retry 2 -o "$apk" 'https://raw.githubusercontent.com/jakubciszak/zwrotnica/50ff26620056a0175b0ff7063fd920876c90a2e6/artifacts/Switchyard-0.1.0.apk'
+          echo "010ae45069d9cf136a687e19dc97a89db5897860c3c9b0bb103287668ff00a96  $apk" | sha256sum -c
+          for file in index.html style.css i18n.js levels.js land.js art.js icons.js game.js; do
+            unzip -p "$apk" "assets/$file" | cmp - "$file"
+          done
+          (cd "$(dirname "$apk")" && sha256sum "$(basename "$apk")" > Switchyard-0.1.0.apk.sha256)
+          gh release create "$tag" "$apk" "$apk.sha256" --target "$GITHUB_SHA" \
+            --title "Switchyard / Zwrotnica 0.1.0 (Android)" --prerelease \
+            --notes "Initial offline Android test release. Polski / English, 20 procedurally generated levels, persistent local progress. Android 8+. Controls tested in mobile-sized Chromium; native device installation still to be verified."
