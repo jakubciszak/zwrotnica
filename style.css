@@ -434,3 +434,13 @@ canvas{width:auto}
 .driver-uniform.locked canvas{filter:grayscale(1) brightness(.6)}.driver-uniform.locked{opacity:.68}
 .home-identity .driver-home{width:100%;min-width:0;justify-content:center;padding-inline:5px}
 .home-identity .driver-home canvas{max-width:36px;width:36px;height:36px}
+
+/* Manual cargo dispatch sits beside travel controls, not on the puzzle. */
+#portDispatch{flex-direction:column;gap:2px;line-height:1;font-family:inherit;font-weight:900;min-width:52px;min-height:44px}
+#portDispatch strong{font-size:clamp(13px,calc(19 * var(--unit)),20px)}
+#portDispatch small{font-size:clamp(9px,calc(13 * var(--unit)),14px)}
+@media(max-width:600px) and (orientation:portrait){
+    #controls:has(#portDispatch:not([hidden])){gap:clamp(5px,1.8vw,10px)}
+    #controls:has(#portDispatch:not([hidden])) #go{width:clamp(88px,30vw,160px)}
+    #controls:has(#portDispatch:not([hidden])) #go{padding-inline:3px;gap:3px}
+}

@@ -332,6 +332,7 @@ function missionDetails(){
     }else if(g){
         details.push(tr('<strong>Most dla C.</strong> Przestaw oba turkusowe rozjazdy, żeby skierować A przez klucz i z powrotem na główny tor. Przejazd przez klucz otwiera most dla C.'));
     }
+    if(portDispatchMode())details.push(tr('<strong>Dyspozytura portu.</strong> A rusza normalnie. Ustaw tory dla B i C, a następnie wypuszczaj je ręcznie przyciskiem odjazdu kolejnego składu. Przycisk odblokuje się po zwolnieniu toru wjazdowego i upływie odstępu od poprzedniego odjazdu.'))
     if(g)details.push(tr('Otwórz most przed wjazdem na czerwone pole. Za otwarcie dostaniesz <strong>100 pkt</strong>.'));
     if(d){
         const train=fleet.length>1?tr(' dla ')+letters[d.train]:'';
@@ -399,6 +400,11 @@ function defaultTip(){
     if(l.gate&&!bridgeOpen)s=l.gate.loop?tr('Skieruj B w pętlę po klucz. Przestaw oba rozjazdy po przejeździe.'):tr('Skieruj A przez turkusowy klucz, by otworzyć most dla C.');
     if(l.gate?.loop&&bridgeOpen&&!fleet[l.gate.from].exiting)s=tr('Wyprowadź B z pętli na wprost do mostu.');
     if(l.gate&&!l.gate.loop&&bridgeOpen)s=tr('Most otwarty. Doprowadź wszystkie składy do ich stacji.');
+    if(portDispatchMode()&&['ready','count','run'].includes(mode)){
+        const next=nextPortDispatch();
+        if(mode!=='run')s=tr('W porcie kolejne składy wypuszczasz ręcznie. Ustaw trasę A i rozpocznij jazdę.');
+        else if(next&&(!l.gate||bridgeOpen||portDispatchStatus(next).ready))s=tr('Przestaw zwolnione rozjazdy i wypuść kolejny skład przyciskiem z jego literą.');
+    }
     if(mode==='won')s=fleet.length>1?tr('Wszystkie składy na miejscu!'):tr('Pociąg dotarł do stacji!');
     if(mode==='lost')s=reasonText();
     showMessage(s);
@@ -466,6 +472,7 @@ function updateNumbers(){
     $('#hint').setAttribute('aria-label',tr('Ustaw kolejny tor. Pozostałe podpowiedzi: ')+hints);
 }
 function syncPlayback(){
+    syncPortDispatch();
     const control=$('#fastForward'),available=mode==='run'&&!paused&&!onlineActive();
     control.hidden=!available;control.disabled=!available;
     control.dataset.rate=String(playbackRate);
@@ -665,6 +672,45 @@ const fleetColors=[
     ['#8938cd','#512985','#ec99f5']
 ];
 const letters='ABC';
+// The port is a dispatcher campaign. Ordinary/offline classic and ranked
+// runs keep the original automatic departure schedule and replay rules.
+function portDispatchMode(){
+    return campaignId==='port'&&!practice&&!onlineActive()&&!!fleet&&fleet.length>1;
+}
+function nextPortDispatch(){return portDispatchMode()?fleet.find(f=>!f.launched):null}
+function portDispatchStatus(f=nextPortDispatch()){
+    if(!f)return {ready:false,wait:0,state:'complete'};
+    const previous=fleet[f.id-1],spacing=timetable(level,difficulty).spacing;
+    if(!previous.launched||mode!=='run')return {ready:false,wait:Math.ceil(spacing),state:'queued'};
+    const wait=Math.max(0,Math.ceil(previous.release+spacing-elapsed-1e-8));
+    // The full preceding consist must clear the shared entrance block.
+    // Checking only occupied would briefly permit release before it enters.
+    const entrance=previous.log[0],cleared=previous.arrived||!!entrance&&previous.pos>=entrance.start+entrance.length+.99;
+    if(!cleared||occupied.has(l.start*l.w))return {ready:false,wait,state:'blocked'};
+    if(wait>0)return {ready:false,wait,state:'spacing'};
+    return {ready:!paused,wait:0,state:paused?'paused':'ready'};
+}
+function syncPortDispatch(){
+    const control=$('#portDispatch'),active=portDispatchMode()&&mode!=='lost'&&mode!=='won'&&!homeVisible();
+    control.hidden=!active;control.disabled=true;
+    if(!active)return;
+    const next=nextPortDispatch(),status=portDispatchStatus(next);
+    control.disabled=!status.ready;control.classList.toggle('gold',status.ready);
+    $('#portDispatchLetter').textContent=next?next.letter+' ▶':'✓';
+    $('#portDispatchLabel').textContent=status.ready?tr('Wyślij'):!next?tr('Gotowe'):status.state==='spacing'?status.wait+'s':tr('Czekaj');
+    const label=next?(status.ready?tr('Wyślij pociąg ')+next.letter:tr('Pociąg ')+next.letter+' · '+(status.state==='spacing'?tr('Odstęp: ')+status.wait+'s':status.state==='blocked'?tr('Tor wjazdowy zajęty'):status.state==='paused'?tr('Pauza'):tr('Czeka na odjazd'))):tr('Wszystkie składy wypuszczone');
+    if(control.getAttribute('aria-label')!==label){control.setAttribute('aria-label',label);control.title=label}
+}
+function manualDispatch(){
+    const f=nextPortDispatch();
+    if(!f||!portDispatchStatus(f).ready)return false;
+    f.release=elapsed;
+    f.launched=true;
+    tone(620,.29,.04,'triangle',0,710);
+    updateQueue();syncPortDispatch();
+    showMessage(tr('Wypuszczono pociąg ')+f.letter,1800);
+    return true;
+}
 function makeFleet(spacing){
     return l.services.map((s,id)=>({
         id,letter:letters[id],route:s,release:spacing*id,launched:id===0,
@@ -731,6 +777,7 @@ function progress(dt){
     for(const f of fleet){
         if(f.arrived||elapsed<f.release)continue;
         if(!f.launched){
+            if(portDispatchMode())continue;
             f.launched=true;
             tone(620,.29,.04,'triangle',0,710);
         }
@@ -803,16 +850,18 @@ function progress(dt){
     updateQueue();timer();
 }
 function updateQueue(){
+    syncPortDispatch();
     if(fleet.length<2)return;
     for(const f of fleet){
         const e=$('#car'+f.id);
         const status=f.arrived?'done':!f.launched?'waiting':'active';
-        const label=f.arrived?'✓':!f.launched?Math.ceil(f.release-elapsed)+'s':'';
+        const manual=portDispatchMode()&&!f.launched,dispatch=manual?portDispatchStatus(f):null;
+        const label=f.arrived?'✓':manual?(dispatch.ready?'▶':dispatch.state==='spacing'?dispatch.wait+'s':'·'):!f.launched?Math.ceil(f.release-elapsed)+'s':'';
         if(e.dataset.state===status+label)continue;
         e.className='car '+status;
         e.dataset.state=status+label;
         e.innerHTML=f.letter+(label?'<small>'+label+'</small>':'');
-        e.setAttribute('aria-label',tr('Pociąg ')+f.letter+(f.arrived?tr(' na stacji'):f.launched?tr(' w trasie'):tr(' odjazd po ')+label));
+        e.setAttribute('aria-label',tr('Pociąg ')+f.letter+(f.arrived?tr(' na stacji'):f.launched?tr(' w trasie'):manual?(dispatch.ready?tr(' gotowy do ręcznego odjazdu'):tr(' czeka na ręczny odjazd')):tr(' odjazd po ')+label));
     }
 }
 function advance(dt){
@@ -1454,6 +1503,7 @@ $('#levels').onclick=picker;
 $('#difficulty').onclick=chooseDifficulty;
 $('#shuffle').onclick=newBoard;
 $('#go').onclick=drive;
+$('#portDispatch').onclick=manualDispatch;
 $('#fastForward').onclick=changePlayback;
 $('#retry').onclick=retry;
 $('#hint').onclick=hint;
