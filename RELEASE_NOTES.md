@@ -1,9 +1,25 @@
-## Zwrotnica / Switchyard 0.3.0
+# Switchyard / Zwrotnica 0.4.0
 
-**PL:** Kolekcja dziewięciu rzeczywistych lokomotyw — Pt47, Ty2 / BR52, Ol49, SM42, EU07, ET22, SP45 / SU45, E6ACT Dragon i EU160 Griffin. Oryginalny pixel art odzwierciedla różne sylwetki i ma animowane koła. Zdobywaj modele za ukończone trasy i gwiazdki; poznaj ich krótką historię i wybierz odblokowaną maszynę do jazdy. Odznaki i klasyczne malowania pozostają dodatkiem.
+**PL:** Wybierz Polskę, Wielką Brytanię lub Stany Zjednoczone. Każdy kraj ma
+własny geograficzny schemat kampanii, 24 trasy odblokowywane kolejno i osobny
+zapis postępu. Brytyjskie miasta: Londyn, Fort William, Liverpool; amerykańskie:
+Chicago, Denver, Seattle. Wybór kraju nie zależy od języka interfejsu. Dla
+nowej gry ustawienie regionalne GB lub US wybiera odpowiedni kraj, w pozostałych
+przypadkach Polskę. Dotychczasowy polski zapis pozostaje bez zmian.
 
-Sterowanie na telefonie: krótkie dotknięcie obraca tor w prawo, przytrzymanie w lewo. Mapa Polski przedstawia kolejno Warszawę, Chabówkę i Gdynię. Nowe kampanie odblokowują się dopiero po ukończeniu poprzednich. Starsze, już ukończone trasy pozostają dostępne. Kolory i układ graficzny mapy są uproszczone. Kolekcja i kampanie działają offline; online nadal działa na istniejącym serwerze. Bez zmian mechaniki i punktacji.
+Kolekcja obejmuje 25 rzeczywistych modeli (9 polskich, 8 brytyjskich,
+8 amerykańskich) z oryginalnym animowanym pixel artem i objaśnieniami PL/EN. Karty podają zweryfikowane parametry techniczne wraz z warunkami (prędkość, siła pociągowa, masa składu, przyspieszenie gdy udokumentowane). Para widoczna wyłącznie w parowozach.
+W trybach offline podczas jazdy dostępne jest przyspieszenie 1×/2×/4×;
+rankingi i pojedynki zachowują dotychczasowe zasady.
 
-**EN:** Nine real locomotive classes, original distinct pixel portraits with animated wheels, short historic descriptions and unlock requirements. Drive any earned model without affecting the rules or scoring. Classic liveries and badges remain. On touch devices tap to rotate right, hold to rotate left. Campaigns unlock in sequence on a stylised map of Poland (Warsaw, Chabówka and Gdynia); previously completed routes remain playable. Offline modes and optional online play are unchanged.
+**EN:** Choose Poland, Great Britain or the United States. Each country has its
+own geographically inspired campaign map, 24 sequential routes and independent
+progress. Choose country separately from interface language. New installs use
+an explicit GB/US region in their device locale, otherwise Poland; existing
+Polish progress is preserved. Collect 25 real locomotive models: 9 Polish,
+8 British and 8 American, each with original animated pixel art and bilingual
+historic descriptions and documented technical specifications. Only steam locomotives emit steam. Offline driving supports 1×/2×/4× speed; online
+challenges retain their original rules.
 
-Same signer as 0.2.1 / 0.2.2; normal updates preserve app data. Android 8+. Signed test release.
+Same signer as 0.2.1–0.3.0; normal updates preserve app data. Android 8+.
+Signed test release.

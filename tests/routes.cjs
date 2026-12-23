@@ -7,8 +7,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../levels.js'), 'utf8');
-const campaignSource = ['locomotives.js','campaigns.js'].map(x=>fs.readFileSync(path.join(__dirname,'..',x),'utf8')).join('\n');
-const {generateLevel, timetable, levels,campaignList,campaignBoard} = vm.runInNewContext(source + '\n' + campaignSource + '\n({generateLevel, timetable, levels,campaignList,campaignBoard})');
+const campaignSource = ['countries.js','international-locomotives.js','locomotives.js','campaigns.js'].map(x=>fs.readFileSync(path.join(__dirname,'..',x),'utf8')).join('\n');
+const {generateLevel, timetable, levels,allCampaignBoards} = vm.runInNewContext(source + '\n' + campaignSource + '\n({generateLevel, timetable, levels,allCampaignBoards:countryList.flatMap(c=>{selectCampaignCountry(c.id);return campaignList.flatMap(c=>c.tiers.map((_,stage)=>campaignBoard(c.id,stage).board))})})');
 
 function simulate({w, h, start, services, sw, grid, m, gate, detour, bonus}, long = false) {
     const rails = [...grid].map(Number);
@@ -125,12 +125,10 @@ test('All 20 stages produce different, solvable routes within the click target',
     }
 });
 
-test('All 24 campaign seeds satisfy every route and the exact click budget',()=>{
-    for(const campaign of campaignList){
-        for(let stage=0;stage<campaign.tiers.length;stage++){
-            const {board}=campaignBoard(campaign.id,stage);
-            const direct=simulate(board);
-            if(board.detour)assert.ok(simulate(board,true)>direct);
-        }
+test('All 72 campaign seeds satisfy every route and the exact click budget',()=>{
+    assert.equal(allCampaignBoards.length,72);
+    for(const board of allCampaignBoards){
+        const direct=simulate(board);
+        if(board.detour)assert.ok(simulate(board,true)>direct);
     }
 });

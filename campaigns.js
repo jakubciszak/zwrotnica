@@ -5,11 +5,16 @@ function seededRandom(seed) {
     let state=seed>>>0;
     return ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
 }
-const campaignList=Object.freeze([
+const polishCampaigns=Object.freeze([
     {id:'city',name:'Miasto',description:'Rozwoź pasażerów. Opanuj tory, objazdy i pierwsze dwa pociągi.',icon:'▦',tiers:[0,1,2,3,4,5,6,7],seed:0x24971a20},
     {id:'mountain',name:'Góry',description:'Wspinaj się przez doliny, wybieraj premiowe stacje i otwórz pierwszy most.',icon:'▲',tiers:[4,5,6,8,9,10,12,13],seed:0x4ab732c1},
     {id:'port',name:'Port',description:'Zarządzaj ciężkim ruchem. Trzy składy, mosty i pętle wymagają wyczucia czasu.',icon:'◆',tiers:[7,10,11,12,14,15,16,19],seed:0x793123de}
 ].map(c=>Object.freeze({...c,tiers:Object.freeze(c.tiers)})));
+function campaignsForCountry(id){
+    const c=countryById(id);
+    return id==='pl'?polishCampaigns:Object.freeze(polishCampaigns.map((campaign,i)=>Object.freeze({...campaign,seed:c.seeds[i]})));
+}
+let campaignList=campaignsForCountry(gameCountry);
 const campaignById=id=>campaignList.find(c=>c.id===id);
 const campaignBoard=(id,stage)=>{
     const campaign=campaignById(id);
@@ -17,13 +22,20 @@ const campaignBoard=(id,stage)=>{
     const level=campaign.tiers[stage], seed=(campaign.seed+Math.imul(stage+1,0x9e3779b9))>>>0;
     return {level,seed,board:generateLevel(level,seededRandom(seed))};
 };
-const progressKey='zwrotnica:campaigns:v1';
-const campaignSkins=Object.freeze([
+function makeCampaignSkins(){return Object.freeze([
     {id:'classic',name:'Klasyczny',description:'Lokomotywa startowa',unlocked:()=>true},
     {id:'brass',name:'Mosiężny ekspres',description:'Zdobądź 12 gwiazdek w kampaniach',unlocked:p=>campaignTotals(p).stars>=12},
     {id:'midnight',name:'Nocny ekspres',description:'Ukończ wszystkie trasy dowolnej kampanii',unlocked:p=>campaignTotals(p).campaigns>=1},
     ...locomotiveCollection.map(model=>Object.freeze({id:model.id,name:model.name,unlocked:p=>locomotiveProgress(model,p).unlocked}))
-]);
+])}
+let campaignSkins=makeCampaignSkins();
+function selectCampaignCountry(id){
+    if(!setGameCountry(id))return false;
+    selectLocomotiveCountry(id);
+    campaignList=campaignsForCountry(id);
+    campaignSkins=makeCampaignSkins();
+    return true;
+}
 function createCampaignProgress(saved){
     const data={version:1,routes:{},last:null,skin:'classic'};
     if(!saved||saved.version!==1)return data;
@@ -88,6 +100,6 @@ function awardCampaign(data,id,stage,stars,points){
     return {newRecord,gains,unlocks,completedCampaign:routes.length===c.tiers.length&&!before};
 }
 function loadCampaignProgress(){
-    try{return createCampaignProgress(JSON.parse(localStorage.getItem(progressKey)))}catch{return createCampaignProgress(null)}
+    try{return createCampaignProgress(JSON.parse(localStorage.getItem(campaignStorageKey())))}catch{return createCampaignProgress(null)}
 }
-function saveCampaignProgress(data){try{localStorage.setItem(progressKey,JSON.stringify(data))}catch{}}
+function saveCampaignProgress(data){try{localStorage.setItem(campaignStorageKey(),JSON.stringify(data))}catch{}}

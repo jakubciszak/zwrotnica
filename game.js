@@ -54,7 +54,12 @@ let tutorialDone=false;
 try{tutorialDone=localStorage.getItem(tutorialKey)==='done'}catch{}
 function rememberTutorial(){tutorialDone=true;try{localStorage.setItem(tutorialKey,'done')}catch{}}
 function hasProgress(){return tutorialDone||campaignTotals(campaignProgress).completed>0||stamps.length>0||onlineActive()||moves>0;}
+function engineHasSteam(skin){
+    const model=locomotiveById(skin);
+    return model?model.type==='steam':true;
+}
 function paintHomeTrain(angle=0){
+    $('.home-engine').classList.toggle('no-steam',!engineHasSteam(campaignProgress.skin));
     const engine=$('#homeTrain');const g=ctx(engine);g.clearRect(0,0,engine.width,engine.height);g.drawImage(trainSprite(angle,0,campaignProgress.skin),0,0);
 }
 function animateHomeTrain(){
@@ -78,9 +83,13 @@ function showHome(){
     $('#homeRoutes').textContent=total.completed+'/'+total.total;
     $('#homeStars').textContent='★ '+total.stars+'/'+(total.total*3);
     $('#homeCollection').textContent=collectionCount(campaignProgress)+'/'+locomotiveCollection.length;
+    const country=countryById(gameCountry);
+    $('#homeCountry').textContent=country.flag+' '+tr(country.name)+' ▾';
+    $('#homeCountry').disabled=onlineActive();
+    $('#homeCampaignHint').textContent=country.cities.map(tr).join(' → ');
     $('#homePlayLabel').textContent=tr(hasProgress()?'Kontynuuj':'Zagraj');
     const last=campaignProgress.last;
-    $('#homePlayHint').textContent=onlineActive()?tr('Wróć do wyzwania'):hasProgress()&&last?.id&&last.id!=='classic'&&campaignById(last.id)?tr(campaignById(last.id).name)+' '+(Math.max(0,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)))+1)+' / 8':tr(hasProgress()?'Wróć na swoją trasę':'Twój pierwszy odjazd');
+    $('#homePlayHint').textContent=onlineActive()?tr('Wróć do wyzwania'):hasProgress()&&last?.id&&last.id!=='classic'&&campaignById(last.id)?tr(campaignCity(last.id))+' '+(Math.max(0,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)))+1)+' / 8':tr(hasProgress()?'Wróć na swoją trasę':'Twój pierwszy odjazd');
     homeScreen.scrollTop=0;
     paintHomeTrain();if(homeVisits===1)animateHomeTrain();
     $('#homePlay').focus({preventScroll:true});
@@ -119,14 +128,35 @@ function openTutorial(){
     $('#tutorialSkip').onclick=()=>{rememberTutorial();resumeCurrent()};
     $('#tutorialRules').onclick=help;
 }
+function campaignCity(id){return countryById(gameCountry).cities[campaignList.findIndex(c=>c.id===id)]}
+function countryPicker(back=showHome){
+    if(onlineActive())return;
+    show(tr('Wybierz kraj'),'<p>'+tr('Każdy kraj ma własną mapę, trasy i kolekcję. Postępy są zapisywane osobno.')+'</p><div class="country-options">'+countryList.map(country=>'<button class="campaign-card country-option" data-country="'+country.id+'" aria-pressed="'+(gameCountry===country.id)+'"><span class="country-flag">'+country.flag+'</span><span class="campaign-info"><strong>'+tr(country.name)+'</strong><small>'+country.cities.map(tr).join(' → ')+'</small></span><span aria-hidden="true">'+(gameCountry===country.id?'✓':'›')+'</span></button>').join('')+'</div>'+choice('country-back',tr('Wróć'),false));
+    modal.querySelectorAll('[data-country]').forEach(button=>button.onclick=()=>{
+        const next=button.dataset.country;
+        if(next!==gameCountry){
+            saveCampaignProgress(campaignProgress);
+            selectCampaignCountry(next);
+            campaignProgress=loadCampaignProgress();
+            if(modal.open)modal.close();
+            const last=campaignProgress.last;
+            if(last?.id==='classic')startClassic(last.stage);
+            else {const route=last&&campaignAvailable(campaignProgress,last.id)?last:campaignResume(campaignProgress);startCampaign(route.id,Math.min(route.stage,campaignUnlocked(campaignProgress,route.id)));}
+            showHome();
+        }
+        back();
+    });
+    $('#country-back').onclick=back;
+}
 function homeSettings(){
     show(tr('Ustawienia'),'<p>'+tr('Dźwięk')+': '+tr(sound?'Włączony':'Wyłączony')+'</p>'+choice('homeSound',tr(sound?'Wyłącz dźwięk':'Włącz dźwięk'),false)+
         '<p>'+tr('Trudność')+': '+tr(difficulties[difficulty].name)+'</p>'+choice('homeDifficulty',tr('Poziom trudności'),false)+
-        '<p>'+tr('Wybierz język')+'</p>'+choice('homeLanguage','PL / EN',false)+choice('homeSettingsBack',tr('Wróć do menu'),false));
+        '<p>'+tr('Wybierz język')+'</p>'+choice('homeLanguage','PL / EN',false)+choice('settingsCountry',tr('Wybierz kraj'),false)+choice('homeSettingsBack',tr('Wróć do menu'),false));
     $('#homeSound').onclick=()=>{$('#sound').click();homeSettings()};
     $('#homeDifficulty').disabled=onlineActive();
     $('#homeDifficulty').onclick=chooseDifficulty;
     $('#homeLanguage').onclick=()=>$('#language').click();
+    $('#settingsCountry').disabled=onlineActive();$('#settingsCountry').onclick=()=>countryPicker(homeSettings);
     $('#homeSettingsBack').onclick=dismiss;
 }
 
@@ -985,7 +1015,7 @@ function drawTrain(g,f){
     g.drawImage(engineArt(f.id,frame),-25,-23+(moving?sin(s*23)>.65?1:0:0),51,34);
     g.restore();
     if(!lost&&!f.arrived){
-        for(let i=0;i<6;i++){
+        if(engineHasSteam(campaignProgress.skin))for(let i=0;i<6;i++){
             const t=(s*(moving?1.45:.61)+i/6)%1;
             let v=locate(f,position-.447-(moving?t*speed*.67:0));
             let x=v.x+12*cos(v.angle)+19*sin(v.angle)-t*(moving?5:27)+sin(t*12)*2;
@@ -1084,17 +1114,19 @@ function mapTrack(d,unlocked){
     return '<path class="map-track-base" d="'+d+'"/><path class="map-track '+(unlocked?'map-track-open':'')+'" d="'+d+'"/>';
 }
 function campaignMapNode(c){
-    const routes=campaignRoutes(campaignProgress,c.id),place=campaignPlaces[c.id];
+    const routes=campaignRoutes(campaignProgress,c.id),place=gameCountry==='pl'?campaignPlaces[c.id]:internationalCountryMaps[gameCountry].places[campaignList.indexOf(c)];
     const available=campaignAvailable(campaignProgress,c.id),complete=routes.length===c.tiers.length;
     const state=complete?'complete':available?'available':'locked';
     const prerequisite=campaignList.slice(0,campaignList.indexOf(c)).find(previous=>campaignRoutes(campaignProgress,previous.id).length!==previous.tiers.length);
     const aria=tr(place.city)+' · '+tr(c.name)+' · '+routes.length+'/'+c.tiers.length+' '+tr('tras')+
         (!available&&prerequisite?'. '+tr('Najpierw ukończ: ')+tr(prerequisite.name):available&&!campaignPrerequisites(campaignProgress,c.id)?'. '+tr('Dostępne ukończone trasy'):'. '+tr(complete?'Ukończona':'Odblokowana'));
-    return '<button class="map-node map-'+c.id+' map-'+state+'" data-campaign="'+c.id+'" data-map-state="'+state+'" style="--map-x:'+place.x/3.6+'%;--map-y:'+place.y/3.3+'%" aria-label="'+aria+'" '+(available?'':'disabled')+'>'+
+    return '<button class="map-node map-'+c.id+' map-'+state+'" data-campaign="'+c.id+'" data-map-state="'+state+'" data-label-position="'+(place.labelPosition||'')+'" style="--map-x:'+place.x/3.6+'%;--map-y:'+place.y/3.3+'%" aria-label="'+aria+'" '+(available?'':'disabled')+'>'+
         '<span class="map-node-pin" aria-hidden="true">'+(complete?'✓':available?place.number:'<svg viewBox="0 0 20 20" width="17" height="17"><path d="M5 8V5a5 5 0 0 1 10 0v3M4 8h12v10H4z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="10" cy="12" r="1.5" fill="currentColor"/></svg>')+'</span>'+
         '<span class="map-node-label"><strong>'+tr(place.city)+'</strong><span>'+tr(c.name)+' · '+routes.length+'/'+c.tiers.length+'</span></span></button>';
 }
 function campaignMap(){
+    if(gameCountry!=='pl')return renderInternationalMap(gameCountry,campaignList.map(campaignMapNode).join(''),[campaignPrerequisites(campaignProgress,'mountain'),campaignPrerequisites(campaignProgress,'port')],tr)+
+        '<p class="map-note"><strong>'+countryById(gameCountry).cities.map(tr).join(' → ')+'</strong><br>'+tr('Ukończ 8 tras, aby odblokować kolejny region.')+'<br><span class="map-key map-key-open"></span> '+tr('Odblokowana')+' &nbsp; <span class="map-key map-key-locked"></span> '+tr('Zablokowana')+'</p>';
     const city=campaignPrerequisites(campaignProgress,'mountain');
     const port=campaignPrerequisites(campaignProgress,'port');
     const mountains='M244 157 Q234 180 201 201 Q171 222 193 250 L208 281';
@@ -1131,7 +1163,7 @@ function bindPractice(){
 function picker(){
     const total=campaignTotals(campaignProgress);
     show(tr('Kampanie i trening'),
-        '<div class="campaign-summary"><span><strong>'+total.completed+'/'+total.total+'</strong>'+tr('Trasy')+'</span>'+
+        '<button class="key country-select" id="mapCountry" '+(onlineActive()?'disabled':'')+'>'+countryById(gameCountry).flag+' '+tr(countryById(gameCountry).name)+' ▾</button><div class="campaign-summary"><span><strong>'+total.completed+'/'+total.total+'</strong>'+tr('Trasy')+'</span>'+
         '<span><strong>★ '+total.stars+'/'+(total.total*3)+'</strong>'+tr('Gwiazdki')+'</span>'+
         '<span><strong>'+total.points+'</strong>'+tr('Punkty')+'</span></div>'+
         campaignMap()+
@@ -1139,6 +1171,7 @@ function picker(){
         choice('profile',tr('Kolekcja lokomotyw'),false)+choice('classic',tr('Klasyczne 20 poziomów'),false)+
         practiceHtml()+choice('back',tr(homeVisible()?'Wróć do menu':'Wróć do gry'),false),
         homeVisible()||mode!=='won'&&mode!=='lost');
+    $('#mapCountry').onclick=()=>countryPicker(picker);
     modal.querySelectorAll('[data-campaign]:enabled').forEach(button=>button.onclick=()=>campaignPicker(button.dataset.campaign));
     if($('#online'))$('#online').onclick=challengePanel;
     $('#classic').onclick=classicPicker;
@@ -1158,7 +1191,7 @@ function campaignPicker(id){
             (enabled?pad(stage+1)+(result?'<span class="stars">'+'★'.repeat(result.stars)+'</span>':''):'<canvas data-icon="lock"></canvas>')+
             '<span class="size">'+levels[tier].w+'×'+levels[tier].h+'</span>'+(result?'<span class="record">'+result.points+tr(' pkt</span>'):'')+'</button>';
     }).join('');
-    show(tr(campaignPlaces[id].city)+' · '+tr(c.name),'<div class="campaign-hero campaign-'+id+'"><span aria-hidden="true">'+c.icon+'</span><p>'+tr(c.description)+'</p></div>'+
+    show(tr(campaignCity(id))+' · '+tr(c.name),'<div class="campaign-hero campaign-'+id+'"><span aria-hidden="true">'+c.icon+'</span><p>'+tr(c.description)+'</p></div>'+
         '<div id="pick" class="campaign-pick">'+buttons+'</div><p>'+tr('Ukończone trasy: ') +routes.length+'/'+c.tiers.length+'</p>'+
         '<p>'+tr(campaignPrerequisites(campaignProgress,id)?'Każda plansza odblokowuje następną. Powtórz ją, żeby zdobyć więcej gwiazdek lub punktów.':'Dostępne ukończone trasy. Wróć po ukończeniu poprzednich kampanii, aby odblokować kolejne.')+'</p>'+
         choice('resume-stage',routes.length===c.tiers.length||!campaignPrerequisites(campaignProgress,id)?tr('Powtórz ostatnią trasę'):tr('Graj dalej'))+
@@ -1167,7 +1200,7 @@ function campaignPicker(id){
     $('#resume-stage').onclick=()=>startCampaign(id,unlocked);
     $('#go-map').onclick=picker;
 }
-function collectionType(model){return tr({steam:'Parowóz',diesel:'Spalinowóz',electric:'Elektrowóz'}[model.type])}
+function collectionType(model){return tr({steam:'Parowóz',diesel:'Spalinowóz',electric:'Elektrowóz',hybrid:'Spalinowo-elektryczna dwutrakcyjna'}[model.type])}
 function collectionGoal(model){
     const p=locomotiveProgress(model,campaignProgress);
     return (model.goal.metric==='stars'?tr('Zdobądź gwiazdki: '):tr('Ukończ trasy: '))+p.value+'/'+p.target;
@@ -1185,6 +1218,19 @@ function selectLocomotive(id){
     paintHomeTrain();
     if(!homeVisible())paint();
 }
+function modelSpecs(model){
+    const specs=locomotiveSpecs[model.id]||{};
+    const fmt=n=>n.toLocaleString(gameLanguage==='pl'?'pl-PL':'en-US',{maximumFractionDigits:2});
+    const row=(label,value,note='')=>'<div><small>'+tr(label)+'</small><strong>'+value+'</strong>'+(note?'<span class="spec-note">'+tr(note)+'</span>':'')+'</div>';
+    const sources=specs.sources||[];
+    return '<h3 class="spec-heading">'+tr('Dane techniczne')+'</h3><div class="collection-facts technical-specs">'+
+        row('Prędkość',specs.speed!=null?fmt(specs.speed)+' km/h':tr('Brak potwierdzonej wartości'),specs.speed!=null?(specs.speedType||'Maksymalna'):'')+
+        row('Siła pociągowa',specs.effort!=null?fmt(specs.effort)+' kN':tr('Brak potwierdzonej wartości'),specs.effortType)+
+        row('Masa ciągniętego składu',specs.haul?.[gameLanguage]||tr('Zależy od trasy i obciążenia'))+
+        row('Przyspieszenie',specs.acceleration!=null?fmt(specs.acceleration)+' m/s²':tr('Zależy od masy składu'),specs.accelerationNote||'Brak danych dla porównywalnych warunków')+
+        '</div><p class="collection-source">'+tr('Siła pociągowa nie jest jednoznaczna z maksymalną masą składu.')+'</p>'+
+        (sources.length?'<p class="collection-source">'+tr('Źródła techniczne: ')+(location.hostname==='appassets.androidplatform.net'?sources.map(url=>new URL(url).hostname).join(' · '):sources.map((url,i)=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+(i+1)+' · '+new URL(url).hostname+'</a>').join(' · '))+'</p>':'');
+}
 function modelDetail(id){
     const model=locomotiveById(id);if(!model)return;
     const earned=locomotiveProgress(model,campaignProgress),selected=campaignProgress.skin===id;
@@ -1192,7 +1238,7 @@ function modelDetail(id){
     const researchLink=location.hostname==='appassets.androidplatform.net'?source:'<a href="'+model.source.url+'" target="_blank" rel="noopener noreferrer">'+source+'</a>';
     show(model.name,'<div class="collection-detail '+(!earned.unlocked?'locked':'')+'"><canvas data-train="'+id+'" aria-hidden="true"></canvas></div>'+
         '<div class="collection-facts"><div><small>'+tr('Trakcja')+'</small><strong>'+collectionType(model)+'</strong></div><div><small>'+tr('Data historyczna')+'</small><strong>'+model.year+'</strong></div><div><small>'+tr('Pochodzenie')+'</small><strong>'+model.origin[gameLanguage]+'</strong></div></div>'+
-        (earned.unlocked?'<p class="collection-story">'+model[gameLanguage]+'</p><p class="collection-source">'+tr('Źródło: ')+researchLink+'<br>'+tr('Sylwetka pixel art jest interpretacją modelu.')+'</p>'+choice('equip-model',tr(selected?'Wybrana':'Wybierz do gry')):
+        (earned.unlocked?'<p class="collection-story">'+model[gameLanguage]+'</p>'+modelSpecs(model)+'<p class="collection-source">'+tr('Źródło: ')+researchLink+'<br>'+tr('Sylwetka pixel art jest interpretacją modelu.')+'</p>'+choice('equip-model',tr(selected?'Wybrana':'Wybierz do gry')):
         '<p>'+tr('Odblokuj ten model podczas kampanii, by móc nim jeździć i poznać jego historię.')+'</p><p class="collection-goal">'+collectionGoal(model)+'</p><div class="collection-meter"><span style="width:'+(100*earned.value/earned.target)+'%"></span></div>')+
         choice('back-collection',tr('Wróć do kolekcji'),false),homeVisible()||mode!=='won'&&mode!=='lost');
     drawCollectionArt();
@@ -1320,6 +1366,7 @@ $('#help').onclick=help;
 $('#gameHome').onclick=showHome;
 $('#homePlay').onclick=()=>hasProgress()?resumeCurrent():openTutorial();
 $('#homeCampaigns').onclick=picker;
+$('#homeCountry').onclick=()=>countryPicker();
 $('#homeOnline').onclick=challengePanel;
 $('#homeTutorial').onclick=openTutorial;
 $('#homeProfile').onclick=profilePicker;
@@ -1424,7 +1471,7 @@ function loadGame(){
     if(Number.isInteger(sample)&&sample>=1&&sample<=levels.length)startTraining(sample-1);
     else {
         const last=campaignProgress.last;
-        if(last?.id==='classic'||(!last&&stamps.length))startClassic(last?.stage??Math.min(stamps.length,19));
+        if(last?.id==='classic'||(!last&&gameCountry==='pl'&&stamps.length))startClassic(last?.stage??Math.min(stamps.length,19));
         else if(last&&campaignAvailable(campaignProgress,last.id))startCampaign(last.id,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)));
         else {const next=campaignResume(campaignProgress);startCampaign(next.id,next.stage);}
         showHome();

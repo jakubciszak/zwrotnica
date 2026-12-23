@@ -1,7 +1,7 @@
 'use strict';
 // Original pixel interpretations of documented locomotive classes, not an engineering drawing.
 // Real model rewards depend only on existing local campaign achievements (no purchases or bonuses).
-const locomotiveCollection=Object.freeze([
+const polishLocomotives=Object.freeze([
     {id:'pt47',name:'Pt47',type:'steam',year:'1948–1951',origin:{pl:'Polska',en:'Poland'},pl:'Polski parowóz do ciężkich pociągów pośpiesznych. Zbudowano 180 egzemplarzy tej serii.',en:'A Polish steam locomotive for heavy express trains. 180 engines of the class were built.',goal:{metric:'completed',target:1},source:{name:'Parowozy z Chabówki',url:'https://www.parowozy.pl/ekspozycja/lokomotywy-parowe/pt47/'}},
     {id:'ty2',name:'Ty2 / BR52',type:'steam',year:'1942',origin:{pl:'Niemcy; eksploatacja w Polsce',en:'Germany; used in Poland'},pl:'Niemieckie parowozy BR52 powstawały od 1942 r. Po wojnie wiele z nich służyło w Polsce jako Ty2.',en:'Germany’s BR52 class was built from 1942. Many served Polish railways after the war as Ty2.',goal:{metric:'completed',target:3},source:{name:'Parowozy z Chabówki',url:'https://www.parowozy.pl/ekspozycja/lokomotywy-parowe/ty2/'}},
     {id:'ol49',name:'Ol49',type:'steam',year:'1951–1955',origin:{pl:'Polska',en:'Poland'},pl:'Pasażerski parowóz do zastąpienia starszych serii Ok1 i Ok22. Kursował również na liniach lokalnych.',en:'A passenger steam locomotive intended to replace the older Ok1 and Ok22 classes, also serving local lines.',goal:{metric:'stars',target:8},source:{name:'Parowozy z Chabówki',url:'https://www.parowozy.pl/ekspozycja/lokomotywy-parowe/ol49/'}},
@@ -12,8 +12,43 @@ const locomotiveCollection=Object.freeze([
     {id:'dragon',name:'E6ACT Dragon',type:'electric',year:'2012',origin:{pl:'Polska',en:'Poland'},pl:'Sześcioosiowa polska lokomotywa elektryczna przystosowana do ciężkich składów towarowych. Uzyskała dopuszczenie w 2012 roku.',en:'A six-axle Polish electric locomotive built for heavy freight trains, certified in 2012.',goal:{metric:'completed',target:16},source:{name:'NEWAG',url:'https://www.newag.pl/wp-content/uploads/2025/01/prospekt_emisyjny_NEWAG_SA.pdf#page=103'}},
     {id:'eu160',name:'EU160 Griffin',type:'electric',year:'2020',origin:{pl:'Polska',en:'Poland'},pl:'Nowoczesny polski elektrowóz do pociągów pasażerskich. Wersja E4DCU uzyskała dopuszczenie do eksploatacji w 2020 roku.',en:'A modern Polish passenger electric locomotive. The E4DCU version was approved for service in 2020.',goal:{metric:'completed',target:24},source:{name:'NEWAG',url:'https://www.newag.pl/dopuszczenie-dla-lokomotywy-elektrycznej-typu-e4dcu-griffin/'}}
 ].map(m=>Object.freeze({...m,goal:Object.freeze(m.goal),origin:Object.freeze(m.origin),source:Object.freeze(m.source)})));
+let locomotiveCollection=polishLocomotives;
+function selectLocomotiveCountry(id){
+    locomotiveCollection=id==='pl'?polishLocomotives:internationalLocomotives[id];
+}
+selectLocomotiveCountry(gameCountry);
 const locomotiveById=id=>locomotiveCollection.find(m=>m.id===id);
 function locomotiveProgress(model,data){
     const n=campaignTotals(data)[model.goal.metric];return {value:Math.min(n,model.goal.target),target:model.goal.target,unlocked:n>=model.goal.target};
 }
 function collectionCount(data){return locomotiveCollection.filter(m=>locomotiveProgress(m,data).unlocked).length;}
+
+// Specifications are not gameplay stats. Label the test/operating condition
+// instead of treating measured or rated effort as universal maximum train mass.
+const locomotiveSpecs=Object.freeze({
+    pt47:{speed:110,effort:127,effortType:'Efektywna przy 30 km/h',sources:['https://stacjamuzeum.pl/tabor/lokomotywa-parowa-pt47-104-2/','https://bip.parowozowniawolsztyn.pl/dokumenty/zamowienia_publiczne/przetarg_publiczny_PES.2.26.3.2020/Zalacznik-nr-8-do-SIWZ-Dokumentacja-Systemu-Utrzymania-lokomotyw-parowych-PW_PES.2.26.3.2020.pdf#page=8']},
+    ty2:{speed:80,effort:214,effortType:'Rozruchowa (ok.)',sources:['https://stacjamuzeum.pl/tabor/lokomotywa-parowa-ty2-572-2/','https://www.suedbahnmuseum.at/at/museum/dauer-ausstellung/dampflok-der-baureihe-52']},
+    ol49:{speed:100,effort:80.6,effortType:'Efektywna przy 30 km/h',haul:{pl:'300 t przy 100 km/h',en:'300 t at 100 km/h'},sources:['https://stacjamuzeum.pl/tabor/lokomotywa-parowa-ol49-21/','https://bip.parowozowniawolsztyn.pl/dokumenty/zamowienia_publiczne/przetarg_publiczny_PES.2.26.3.2020/Zalacznik-nr-8-do-SIWZ-Dokumentacja-Systemu-Utrzymania-lokomotyw-parowych-PW_PES.2.26.3.2020.pdf#page=7','https://utk.gov.pl/download/1/51504/TrakcjaparowawPolsce.pdf#page=15']},
+    sm42:{speed:90,effort:245,effortType:'Maksymalna rozruchowa',sources:['https://www.jswlogistics.pl/fileadmin/user-files-ogloszenia/przetargi/2023/Naprawa_P4_lokomotywy_SM42_nr_2094_zgodnie_z_DSU_Zamawiajacego_201223/DSU_SM42_JSWL_wydanie_1_0_gotowy_02_12_2019.pdf#page=12']},
+    eu07:{speed:125,effort:280,effortType:'Rozruchowa',sources:['https://ecco-rail.eu/wp-content/uploads/EU07.pdf']},
+    et22:{speed:125,effort:216,effortType:'Ciągła przy 50 km/h',haul:null,sources:['https://www.eib.org/attachments/registers/163014933.pdf#page=183','https://cs.polregio.pl/et22-201e-1969/']},
+    su45:{speed:120,sources:['https://kskwroclaw.pl/lokomotywy-et21-098-oraz-su45-052-dolaczyly-do-muzealnej-kolekcji-klubowego-taboru/']},
+    dragon:{speed:120,effort:410,effortType:'Rozruchowa',sources:['https://www.newag.pl/wp-content/uploads/2024/11/tinywow_Lokomotywy-Elektryczne_74017630.pdf#page=30']},
+    eu160:{speed:160,effort:310,effortType:'Rozruchowa',haul:{pl:'800 t pasażerski; 3 200 t towarowy (rodzina Griffin)',en:'800 t passenger; 3,200 t freight (Griffin family)'},sources:['https://www.newag.pl/oferta/griffin/','https://www.newag.pl/osiem-lokomotyw-griffin-wyprodukowanych-dla-pkp-intercity/']},
+    'gb-scotsman':{speed:161,speedType:'Rekord historyczny',effort:146.4,effortType:'Nominalna klasy',sources:['https://blog.railwaymuseum.org.uk/flying-scotsman-centenary-100-years-of-memories/','https://rchs.org.uk/wp-content/uploads/2021/03/FINAL-Wilson-LNER_2.pdf#page=39']},
+    'gb-mallard':{speed:203,speedType:'Rekord historyczny',effort:157.7,effortType:'Nominalna klasy',sources:['https://collection.sciencemuseumgroup.org.uk/objects/co205732/london-north-eastern-railway-steam-locomotive-mallard-4-6-2-a4-pacific-class-no-4468-1938-steam-locomotive','https://rchs.org.uk/wp-content/uploads/2021/03/FINAL-Wilson-LNER_2.pdf#page=39']},
+    'gb-coronation':{effort:177.9,effortType:'Nominalna klasy',sources:['https://www.prclt.co.uk/vehicle/id/3','https://rchs.org.uk/wp-content/uploads/2021/03/FINAL-Wilson-LNER_2.pdf#page=39']},
+    'gb-9f':{effort:176.4,effortType:'Nominalna klasy',haul:{pl:'2 198 t (92203 Black Prince, 1982; udokumentowany przejazd)',en:'2,198 t (92203 Black Prince, 1982; documented run)'},sources:['https://www.bluebell-railway.com/wp-content/uploads/2024/04/Issue-5.pdf#page=7','https://nnrailway.co.uk/portfolio-items/br-9f-92203-black-prince/']},
+    'gb-class37':{speed:145,effort:247,effortType:'Rozruchowa',sources:['https://www.hopetowndarlington.co.uk/plan-your-visit/sdr200/titans-of-steam/class-37/']},
+    'gb-class43':{speed:201,speedType:'Maksymalna eksploatacyjna',effort:80,effortType:'Maksymalna (człon napędowy)',sources:['https://www.romicgroup.com/wp-content/uploads/2025/03/High-Speed-Diesel-Electric-Trainsets-For-Sale.pdf.pdf#page=5','https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-399/FRA_Pubs/Safety_of_High_Speed_Ground_Transportation_Systems_Technical_Descriptions_of_Advanced_Braking_Concepts_for_High_Speed_Ground_Transportation_Sys.pdf#page=96']},
+    'gb-class66':{speed:121,effort:409,effortType:'Rozruchowa',sources:['https://www.akiem.com/wp-content/uploads/2018/07/Fiche_Class-66-EN-new.pdf#page=2']},
+    'gb-class88':{speed:160,effort:317,effortType:'Rozruchowa',sources:['https://www.stadlerrail.com/api/docs/x/765637c7b3/class88_es.pdf#page=2']},
+    'us-jupiter':{sources:['https://irma.nps.gov/DataStore/FileSource/Get/2196915?filename=Appleman_1966_UnionPacificLocomotive119andCentralPacificLocomotive60.pdf#page=52']},
+    'us-bigboy':{speed:129,speedType:'Projektowa',effort:602.2,effortType:'Maksymalna',haul:{pl:'ok. 3 447 t przy 64 km/h (klasa, Warunki Wasatch)',en:'approx. 3,447 t at 40 mph (class, Wasatch conditions)'},sources:['https://www.up.com/about-us/history/steam/big-boy-4014','https://www.trains.com/wp-content/uploads/2023/09/Big-Boy-On-the-Road-to-Restoration.pdf#page=67','https://www.nps.gov/stea/learn/historyculture/history-of-the-union-pacific-big-boy-no-4012.htm']},
+    'us-gg1':{speed:161,effort:323.8,effortType:'Maksymalna klasy (od 1937)',sources:['https://www.asme.org/wwwasmeorg/media/resourcefiles/aboutasme/who%20we%20are/engineering%20history/landmarks/83-penn-rr-gg1-electric-locomotive-4800-1943.pdf','https://www.multimodalways.org/docs/railroads/companies/PRR/PRR%20Modern%20Locos%20%26%20Cars%201939.pdf#page=14']},
+    'us-gs4':{speed:145,speedType:'Maksymalna eksploatacyjna',effort:288.2,effortType:'Lokomotywa (347 kN ze wspomaganiem)',sources:['https://www.pnwc-nrhs.org/Trainmaster1977/TM-1977-05.pdf#page=11']},
+    'us-f7':{speed:105,speedType:'Maksymalna (przełożenie 62:15)',effort:178,effortType:'Ciągła',haul:{pl:'ok. 1 361 t na pochyleniu 1%, jeden człon',en:'approx. 1,361 t on 1% grade, single unit'},sources:['https://chartertoconductor.com/wp-content/uploads/2019/06/EMD_F7_OM.pdf#page=29','https://static1.squarespace.com/static/624efffd8ef1885fd8ab5ca1/t/67f0fb0fc36f4c2cecfc6b0c/1743846159792/EMD-SPEC-LOCO-F7A-F7B-1948.pdf#page=37']},
+    'us-sd40':{speed:105,speedType:'Maksymalna (przełożenie 62:15)',effort:409.2,effortType:'Rozruchowa',sources:['https://www.firstcitizens.com/content/dam/firstcitizens/pdfs/commercial/rail/sd40-2-locomotive.pdf']},
+    'us-es44':{speed:121,speedType:'Maksymalna (zależnie od wersji 116–121 km/h)',effort:800.7,effortType:'Maksymalna (operator CN, pozycja 8)',sources:['https://www.hydrogen.energy.gov/docs/hydrogenprogramlibraries/pdfs/review20/fc329_ahluwalia_2020_p.pdf?Status=Master#page=5','https://data.ntsb.gov/Docket/Document/docBLOB?FileExtension=pdf&FileName=FINAL+Operations+Group+Factual+Report+Sardis+MS+RRD25FR018-Rel.pdf&ID=19778741#page=21']},
+    'us-charger':{speed:201,speedType:'Maksymalna eksploatacyjna',effort:290,effortType:'Rozruchowa',sources:['https://miprc.org/Portals/0/pdfs/Siemens_Charger_locomotives_Ward_MIPRC2016AnnMtg.pdf?ver=2016-10-10-131934-007#page=5']},
+});
