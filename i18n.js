@@ -1,6 +1,7 @@
 'use strict';
 const english = Object.freeze({
     "Nowe": "New",
+    "Polityka prywatności": "Privacy policy",
     "Nowe nagrody: ": "New rewards: ",
     "Zostań dyspozytorem portu. Wypuszczaj składy B i C ręcznie po zwolnieniu toru i ustawiaj rozjazdy.": "Be the port dispatcher. Release trains B and C by hand when the track clears, and set their switches.",
     "<strong>Dyspozytura portu.</strong> A rusza normalnie. Ustaw tory dla B i C, a następnie wypuszczaj je ręcznie przyciskiem odjazdu kolejnego składu. Przycisk odblokuje się po zwolnieniu toru wjazdowego i upływie odstępu od poprzedniego odjazdu.": "<strong>Port dispatch.</strong> A departs normally. Set the tracks for B and C, then launch each manually with the next-train button. The button unlocks when the entrance track is clear and the interval since the last departure has elapsed.",

@@ -1539,6 +1539,7 @@ $('#homeDriver').onclick=driverPicker;
 $('#homeOnline').onclick=challengePanel;
 $('#homeTutorial').onclick=openTutorial;
 $('#homeProfile').onclick=profilePicker;
+$('#privacyLink').hidden=location.hostname==='appassets.androidplatform.net';
 $('#homeSettings').onclick=homeSettings;
 
 $('#language').textContent=gameLanguage.toUpperCase();

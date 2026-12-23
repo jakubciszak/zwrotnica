@@ -453,3 +453,5 @@ canvas{width:auto}
     #controls:has(#portDispatch:not([hidden])) #go{width:clamp(88px,30vw,160px)}
     #controls:has(#portDispatch:not([hidden])) #go{padding-inline:3px;gap:3px}
 }
+
+.home-privacy{color:#c8ddeb;font-size:11px;text-align:center;display:block}.home-privacy[hidden]{display:none}
