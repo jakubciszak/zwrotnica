@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../levels.js'), 'utf8');
-const campaignSource = fs.readFileSync(path.join(__dirname, '../campaigns.js'), 'utf8');
+const campaignSource = ['locomotives.js','campaigns.js'].map(x=>fs.readFileSync(path.join(__dirname,'..',x),'utf8')).join('\n');
 const {generateLevel, timetable, levels,campaignList,campaignBoard} = vm.runInNewContext(source + '\n' + campaignSource + '\n({generateLevel, timetable, levels,campaignList,campaignBoard})');
 
 function simulate({w, h, start, services, sw, grid, m, gate, detour, bonus}, long = false) {

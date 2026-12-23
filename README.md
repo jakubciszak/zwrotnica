@@ -46,7 +46,7 @@ Na poziomach 17, 19 i 20 skład B musi wrócić z kluczem na te same tory. Na pi
 
 ## Sterowanie
 
-- Na telefonie krótkie dotknięcie obraca tor w lewo, a przytrzymanie w prawo. Przy powiększeniu przesuwanie planszy nie obraca torów. Na komputerze lewy przycisk myszy obraca w prawo, prawy w lewo.
+- Na telefonie krótkie dotknięcie obraca tor w prawo, a przytrzymanie w lewo. Przy powiększeniu przesuwanie planszy nie obraca torów. Na komputerze lewy przycisk myszy obraca w prawo, prawy w lewo.
 - Kliknięcie rozjazdu zmienia połączenie. Nie można przełączać rozjazdu pod jadącym składem.
 - Spacja uruchamia pociąg lub wstrzymuje jazdę. P włącza pauzę, H daje podpowiedź, a R zaczyna poziom od nowa.
 - Jeśli pola są małe, wybierz lupę i przeciągaj planszę palcem lub myszą. Przy odjeździe pociągu zobaczysz ponownie całą trasę.
@@ -61,6 +61,12 @@ Ekran stacji pojawia się po uruchomieniu, z krótką animacją wjeżdżającego
 ## Kampanie i postępy (0.2)
 
 Wybierz poziom i otwórz **Kampanie**. Miasto, Góry i Port zawierają po osiem stałych tras generowanych deterministycznie; ukończenie trasy odblokowuje następną. Gwiazdki, najlepsze wyniki, odznaki i nowe wyglądy lokomotyw zachęcają do udoskonalania rozwiązań. Klasyka i trening pozostają dostępne; poprzednie zapisy lokalne są zachowane.
+
+## Kolekcja lokomotyw i mapa (0.3)
+
+Wybierz **Kolekcja** z menu. Zdobywaj dziewięć rzeczywistych modeli parowozów, spalinowozów i elektrowozów: unikatowe sylwetki pixel art, krótka historia, pochodzenie i data historyczna. Każdy odblokowany model możesz wybrać jako lokomotywę do jazdy. Wygląd nie zmienia mechaniki ani rankingu. Starsze malowania i odznaki pozostają, a istniejący postęp automatycznie przyznaje należne modele. [Źródła i wymagania](docs/locomotives.md).
+
+Mapa pokazuje trzy symboliczne regiony: Warszawę (Miasto), Chabówkę (Góry) i Gdynię (Port). Nowy gracz zaczyna od Miasta. Ukończenie wszystkich tras kampanii odblokowuje następną. Wcześniej ukończone trasy w późniejszych kampaniach pozostają do powtórzenia, ale nowe trasy wymagają kolejnych kampanii. Klasyka i trening pozostają niezależne.
 
 ## Online
 

@@ -54,7 +54,7 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk" > permissions.txt
           test "$(grep -F 'uses-permission:' permissions.txt)" = "uses-permission: name='android.permission.INTERNET'"
           unzip -t "$apk"
-          for file in index.html style.css i18n.js levels.js land.js art.js icons.js game.js campaigns.js online.js online.css; do
+          for file in index.html style.css campaign-map.css i18n.js levels.js land.js art.js icons.js game.js campaigns.js locomotives.js locomotive-art.js online.js online.css; do
             unzip -p "$apk" "assets/$file" | cmp - "$file"
           done
       # CI validates a disposable build only, not a distributable release.
@@ -87,7 +87,7 @@ jobs:
           apk="$RUNNER_TEMP/switchyard-release/Switchyard-$version.apk"
           curl -fsSL --retry 2 -o "$apk" "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$archive/artifacts/Switchyard-$version.apk"
           echo "$digest  $apk" | sha256sum -c
-          for file in index.html style.css i18n.js levels.js land.js art.js icons.js game.js campaigns.js online.js online.css; do
+          for file in index.html style.css campaign-map.css i18n.js levels.js land.js art.js icons.js game.js campaigns.js locomotives.js locomotive-art.js online.js online.css; do
             unzip -p "$apk" "assets/$file" | cmp - "$file"
           done
           (cd "$(dirname "$apk")" && sha256sum "$(basename "$apk")" > "Switchyard-$version.apk.sha256")

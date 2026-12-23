@@ -14,7 +14,7 @@ mkdir -p "$OUT"
 rm -rf "$OUT"/{res,assets,classes,dex}
 mkdir -p "$OUT"/{assets,classes,dex}
 rm -f "$OUT"/{unsigned.apk,aligned.apk,Switchyard-${VERSION}.apk,compiled.zip,classes.jar}
-for file in index.html style.css i18n.js levels.js land.js art.js icons.js game.js campaigns.js online.js online.css; do
+for file in index.html style.css campaign-map.css i18n.js levels.js land.js art.js icons.js game.js campaigns.js locomotives.js locomotive-art.js online.js online.css; do
     cp "../$file" "$OUT/assets/"
 done
 "$TOOLS/aapt2" compile --dir src/main/res -o "$OUT/compiled.zip"

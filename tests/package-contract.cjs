@@ -10,7 +10,7 @@ test('Android bundle includes every local script and stylesheet, and only the ex
     const build=read('android/build.sh');
     const manifest=read('android/src/main/AndroidManifest.xml');
     const assets=[...html.matchAll(/(?:src|href)="([^"?#]+)(?:[^" ]*)?"/g)].map(m=>m[1]).filter(x=>/\.(js|css)$/.test(x)&&!x.includes(':'));
-    assert.ok(assets.includes('campaigns.js')&&assets.includes('online.js')&&assets.includes('online.css'));
+    assert.ok(assets.includes('campaigns.js')&&assets.includes('locomotives.js')&&assets.includes('locomotive-art.js')&&assets.includes('campaign-map.css')&&assets.includes('online.js')&&assets.includes('online.css'));
     for(const asset of ['index.html',...assets]){
         assert.ok(build.includes(asset),`missing from APK: ${asset}`);
         assert.ok(android.includes('/assets/'+asset),`missing from WebView allowlist: ${asset}`);

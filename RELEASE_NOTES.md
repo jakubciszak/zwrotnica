@@ -1,7 +1,9 @@
-## Zwrotnica / Switchyard 0.2.2
+## Zwrotnica / Switchyard 0.3.0
 
-**PL:** Nowy ekran powitalny: animowany parowóz wjeżdża na stację, pojawia się logo i menu. Kampanie, online, odznaki, samouczek i ustawienia dostępne bez wchodzenia na planszę. Krótki, interaktywny samouczek uczy obrotu torów i odprawiania pociągu bez zegara. Powrót do menu wstrzymuje bieżącą próbę, którą można wznowić. PL/EN, poprawione układy pionowy i poziomy, szanowana preferencja ograniczenia animacji. Na telefonie krótkie dotknięcie obraca tor w lewo, przytrzymanie w prawo; pomoc jest dostosowana do urządzenia.
+**PL:** Kolekcja dziewięciu rzeczywistych lokomotyw — Pt47, Ty2 / BR52, Ol49, SM42, EU07, ET22, SP45 / SU45, E6ACT Dragon i EU160 Griffin. Oryginalny pixel art odzwierciedla różne sylwetki i ma animowane koła. Zdobywaj modele za ukończone trasy i gwiazdki; poznaj ich krótką historię i wybierz odblokowaną maszynę do jazdy. Odznaki i klasyczne malowania pozostają dodatkiem.
 
-**EN:** New title screen featuring a pixel-art train arrival, logo and main menu. Campaigns, online play, badges, tutorial and settings are available before starting a board. Interactive untimed tutorial teaches track rotation and dispatch. Returning to the menu pauses the run, which can be resumed. PL/EN, portrait and landscape layouts, reduced-motion support. On phones tap to rotate left, hold to rotate right; instructions match the input device.
+Sterowanie na telefonie: krótkie dotknięcie obraca tor w prawo, przytrzymanie w lewo. Mapa Polski przedstawia kolejno Warszawę, Chabówkę i Gdynię. Nowe kampanie odblokowują się dopiero po ukończeniu poprzednich. Starsze, już ukończone trasy pozostają dostępne. Kolory i układ graficzny mapy są uproszczone. Kolekcja i kampanie działają offline; online nadal działa na istniejącym serwerze. Bez zmian mechaniki i punktacji.
 
-Uses the same signing key as 0.2.1; upgrades preserve app data. Older 0.1.0/0.2.0 installations still require a fresh install due to the prior approved signing transition. Android 8+.
+**EN:** Nine real locomotive classes, original distinct pixel portraits with animated wheels, short historic descriptions and unlock requirements. Drive any earned model without affecting the rules or scoring. Classic liveries and badges remain. On touch devices tap to rotate right, hold to rotate left. Campaigns unlock in sequence on a stylised map of Poland (Warsaw, Chabówka and Gdynia); previously completed routes remain playable. Offline modes and optional online play are unchanged.
+
+Same signer as 0.2.1 / 0.2.2; normal updates preserve app data. Android 8+. Signed test release.

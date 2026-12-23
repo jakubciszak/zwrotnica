@@ -21,7 +21,8 @@ const progressKey='zwrotnica:campaigns:v1';
 const campaignSkins=Object.freeze([
     {id:'classic',name:'Klasyczny',description:'Lokomotywa startowa',unlocked:()=>true},
     {id:'brass',name:'Mosiężny ekspres',description:'Zdobądź 12 gwiazdek w kampaniach',unlocked:p=>campaignTotals(p).stars>=12},
-    {id:'midnight',name:'Nocny ekspres',description:'Ukończ wszystkie trasy dowolnej kampanii',unlocked:p=>campaignTotals(p).campaigns>=1}
+    {id:'midnight',name:'Nocny ekspres',description:'Ukończ wszystkie trasy dowolnej kampanii',unlocked:p=>campaignTotals(p).campaigns>=1},
+    ...locomotiveCollection.map(model=>Object.freeze({id:model.id,name:model.name,unlocked:p=>locomotiveProgress(model,p).unlocked}))
 ]);
 function createCampaignProgress(saved){
     const data={version:1,routes:{},last:null,skin:'classic'};
@@ -38,12 +39,32 @@ function createCampaignProgress(saved){
     }
     const last=saved.last;
     if(last?.id==='classic')data.last={id:'classic',stage:Number.isInteger(last.stage)?Math.max(0,Math.min(19,last.stage)):0};
-    else if(campaignById(last?.id))data.last={id:last.id,stage:Number.isInteger(last.stage)?Math.max(0,Math.min(campaignUnlocked(data,last.id),last.stage)):0};
+    else if(campaignById(last?.id)&&campaignAvailable(data,last.id))data.last={id:last.id,stage:Number.isInteger(last.stage)?Math.max(0,Math.min(campaignUnlocked(data,last.id),last.stage)):0};
+    else if(campaignById(last?.id))data.last=campaignResume(data);
     if(campaignSkins.some(k=>k.id===saved.skin&&k.unlocked(data)))data.skin=saved.skin;
     return data;
 }
 function campaignRoutes(data,id){return data.routes[id]||[]}
-function campaignUnlocked(data,id){return Math.min(campaignRoutes(data,id).length,campaignById(id).tiers.length-1)}
+// The main itinerary runs City -> Mountains -> Harbor. Earlier saves may
+// contain completed routes in later campaigns: keep those routes replayable,
+// not an entitlement to start a new one before the preceding campaigns end.
+function campaignPrerequisites(data,id){
+    const i=campaignList.findIndex(c=>c.id===id);
+    return i>=0&&campaignList.slice(0,i).every(c=>campaignRoutes(data,c.id).length===c.tiers.length);
+}
+function campaignAvailable(data,id){
+    return !!campaignById(id)&&(campaignPrerequisites(data,id)||campaignRoutes(data,id).length>0);
+}
+function campaignUnlocked(data,id){
+    const c=campaignById(id);
+    if(!c||!campaignAvailable(data,id))return -1;
+    const finished=campaignRoutes(data,id).length;
+    return Math.min(c.tiers.length-1,campaignPrerequisites(data,id)?finished:finished-1);
+}
+function campaignResume(data){
+    const c=campaignList.find(c=>campaignPrerequisites(data,c.id)&&campaignRoutes(data,c.id).length<c.tiers.length)||campaignList.at(-1);
+    return {id:c.id,stage:Math.max(0,campaignUnlocked(data,c.id))};
+}
 function campaignTotals(data){
     let stars=0,points=0,completed=0,campaigns=0,perfect=0;
     for(const c of campaignList){
@@ -56,13 +77,13 @@ function campaignTotals(data){
 }
 function awardCampaign(data,id,stage,stars,points){
     const c=campaignById(id);
-    if(!c||!Number.isInteger(stage)||stage<0||stage>campaignUnlocked(data,id)||!Number.isInteger(stars)||stars<1||stars>3||!Number.isSafeInteger(points)||points<0)return null;
+    if(!c||!campaignAvailable(data,id)||!Number.isInteger(stage)||stage<0||stage>campaignUnlocked(data,id)||!Number.isInteger(stars)||stars<1||stars>3||!Number.isSafeInteger(points)||points<0)return null;
     const routes=(data.routes[id]??=[]),before=routes[stage];
     const gains=!before||stars>before.stars||points>before.points;
     const newRecord=points>(before?.points||0);
     const previousSkin=new Set(campaignSkins.filter(k=>k.unlocked(data)).map(k=>k.id));
     routes[stage]={stars:Math.max(stars,before?.stars||0),points:Math.max(points,before?.points||0)};
-    data.last={id,stage:Math.min(Math.max(stage+1,routes.length),c.tiers.length-1)};
+    data.last={id,stage:Math.min(Math.max(stage+1,routes.length),campaignUnlocked(data,id))};
     const unlocks=campaignSkins.filter(k=>k.unlocked(data)&&!previousSkin.has(k.id)).map(k=>k.id);
     return {newRecord,gains,unlocks,completedCampaign:routes.length===c.tiers.length&&!before};
 }

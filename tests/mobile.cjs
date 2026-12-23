@@ -7,8 +7,8 @@ const path=require('node:path');
 const {chromium}=require('playwright');
 
 test('offline game UI, native-size layouts, controls, translations and persisted preference',async()=>{
-    const assets=new Map([['index.html','text/html'],['style.css','text/css'],['online.css','text/css'],
-        ...['i18n.js','levels.js','campaigns.js','art.js','land.js','icons.js','online.js','game.js'].map(x=>[x,'application/javascript'])]);
+    const assets=new Map([['index.html','text/html'],['style.css','text/css'],['online.css','text/css'],['campaign-map.css','text/css'],
+        ...['i18n.js','levels.js','locomotives.js','campaigns.js','locomotive-art.js','art.js','land.js','icons.js','online.js','game.js'].map(x=>[x,'application/javascript'])]);
     const server=http.createServer(async(req,res)=>{
         const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
         if(!assets.has(name)){res.writeHead(404);res.end();return}
@@ -54,18 +54,25 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             await page.locator('#levels').tap();
             assert.equal(await page.locator('#modalName').innerText(),language==='pl'?'Kampanie i trening':'Campaigns and practice');
             assert.equal(await page.locator('[data-campaign]').count(),3);
+            assert.equal(await page.locator('.campaign-map').count(),1);
+            assert.equal(await page.locator('[data-campaign]:enabled').count(),1);
+            assert.equal(await page.locator('[data-campaign="mountain"]').isDisabled(),true);
+            assert.equal(await page.locator('[data-campaign="port"]').isDisabled(),true);
+            assert.ok((await page.locator('[data-campaign="city"]').innerText()).includes(language==='pl'?'Warszawa':'Warsaw'));
+            const mapBox=await page.locator('.campaign-map').boundingBox();
+            assert.ok(mapBox.width>=275&&mapBox.height>=250&&mapBox.x>=0&&mapBox.x+mapBox.width<=393);
             await page.locator('[data-campaign="city"]').tap();
             assert.equal(await page.locator('[data-stage]').count(),8);
             assert.equal(await page.locator('[data-stage]:enabled').count(),1);
             await page.locator('[data-stage="0"]').tap();
             assert.equal(await page.evaluate(()=>l.grid),initial);
-            // Real mobile touch: tap left, hold right once, moving finger cancels.
+            // Real mobile touch: tap right, hold left once, moving finger cancels.
             const turnTile=await page.evaluate(()=>tiles.findIndex((v,i)=>v>=0&&v<4&&!document.querySelector('[data-i="'+i+'"]')?.disabled));
             assert.ok(turnTile>=0);
             const turnButton=page.locator('[data-i="'+turnTile+'"]');
             const beforeTurn=await page.evaluate(i=>({tile:tiles[i],moves}),turnTile);
             await turnButton.tap();
-            assert.equal(await page.evaluate(i=>tiles[i],turnTile),(beforeTurn.tile+3)%4);
+            assert.equal(await page.evaluate(i=>tiles[i],turnTile),(beforeTurn.tile+1)%4);
             assert.equal(await page.evaluate(()=>moves),beforeTurn.moves+1);
             const cdp=await context.newCDPSession(page),pos=await turnButton.boundingBox();
             const x=pos.x+pos.width/2,y=pos.y+pos.height/2;
@@ -103,6 +110,34 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             await page.locator('[data-campaign="city"]').tap();
             assert.equal(await page.locator('[data-stage]:enabled').count(),2);
             await page.locator('#go-map').tap();
+            assert.equal(await page.locator('[data-campaign="mountain"]').isDisabled(),true);
+            await page.evaluate(()=>startCampaign('port',0)); // direct call must not bypass gate
+            assert.equal(await page.evaluate(()=>campaignId),'city');
+            // Seed earned records through the same validated progression function.
+            // A real first route was completed above; these fixture wins test both regional gates.
+            await page.evaluate(()=>{
+                for(let stage=1;stage<8;stage++)awardCampaign(campaignProgress,'city',stage,1,150);
+                campaignProgress.last={id:'city',stage:1};
+                saveCampaignProgress(campaignProgress);
+                picker();
+            });
+            assert.equal(await page.locator('[data-campaign="mountain"]').isEnabled(),true);
+            assert.equal(await page.locator('[data-campaign="port"]').isDisabled(),true);
+            assert.equal(await page.locator('[data-campaign="city"]').getAttribute('data-map-state'),'complete');
+            assert.equal(await page.locator('.map-track-open').count(),1);
+            await page.evaluate(()=>{
+                for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,'mountain',stage,1,200);
+                campaignProgress.last={id:'mountain',stage:7};
+                saveCampaignProgress(campaignProgress);
+                picker();
+            });
+            assert.equal(await page.locator('[data-campaign="port"]').isEnabled(),true);
+            assert.equal(await page.locator('.map-track-open').count(),2);
+            await page.reload();
+            await page.locator('#home:not([hidden])').waitFor();
+            await page.locator('#homePlay').tap();
+            await page.locator('#levels').tap();
+            assert.equal(await page.locator('[data-campaign]:enabled').count(),3);
             await page.locator('[data-campaign="port"]').tap();
             await page.locator('[data-stage="0"]').tap();
             assert.equal(await page.evaluate(()=>campaignId),'port');
