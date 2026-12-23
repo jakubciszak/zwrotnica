@@ -55,10 +55,40 @@ test('72 unique seeds, solvable generated boards, sequential gates and local loc
         }
         return [seeds.size,routes,models.size];
     })()`);
-    assert.deepEqual(Array.from(result),[72,72,25]);
-    assert.equal(run('Object.keys(locomotiveSpecs).length'),25);
+    assert.deepEqual(Array.from(result),[72,72,34]);
+    assert.equal(run('Object.keys(locomotiveSpecs).length'),34);
     assert.ok(run('Object.values(locomotiveSpecs).every(s=>s.sources?.length&&s.sources.every(url=>url.startsWith("https://")))'));
     assert.equal(run("locomotiveSpecs.eu160.speed"),160);
     assert.equal(run("locomotiveSpecs['us-bigboy'].effort"),602.2);
     assert.equal(run("locomotiveSpecs['gb-mallard'].speedType"),'Rekord historyczny');
+});
+
+test('new freight rewards depend on route milestones not currency, and old saves keep their choice',()=>{
+    for(const [country,old,models] of [
+        ['pl','et22',['ty51','et21','st44']],
+        ['gb','gb-class43',['gb-8f','gb-class92','gb-class99']],
+        ['us','us-sd40',['us-up428','us-it1565','us-et44']],
+    ]){
+        const {run}=game('pl-PL');
+        run("selectCampaignCountry('"+country+"')");
+        const results=run(`(()=>{
+            const ids=${JSON.stringify(models)},old=${JSON.stringify(old)};
+            const p=createCampaignProgress(null),state=[];
+            for(const campaign of campaignList)for(let stage=0;stage<8;stage++){
+                const award=awardCampaign(p,campaign.id,stage,1,1);
+                const n=campaignTotals(p).completed;
+                if([11,12,17,18,21,22].includes(n))state.push(ids.map(id=>locomotiveProgress(locomotiveById(id),p).unlocked));
+                if([12,18,22].includes(n)&&!award.unlocks.includes(ids[[12,18,22].indexOf(n)]))throw Error('missing new reward');
+            }
+            p.skin=old;
+            if(createCampaignProgress(JSON.parse(JSON.stringify(p))).skin!==old)throw Error('old skin lost');
+            for(const id of ids){
+                p.skin=id;
+                if(createCampaignProgress(JSON.parse(JSON.stringify(p))).skin!==id)throw Error('new skin lost');
+                if(locomotiveSpecs[id].acceleration!==undefined)throw Error('unverified acceleration');
+            }
+            return JSON.stringify(state);
+        })()`);
+        assert.equal(results,JSON.stringify([[false,false,false],[true,false,false],[true,false,false],[true,true,false],[true,true,false],[true,true,true]]));
+    }
 });

@@ -2,7 +2,7 @@
 // Original 60 x 40 pixel portraits, facing right. Shapes are stylised, not scale drawings.
 // Separate from art.js so collectible models never change track or train physics.
 function collectionTrainSprite(modelId,wheels=0,id=0){
-    const models=['pt47','ol49','ty2','sm42','su45','eu07','et22','eu160','dragon'];
+    const models=['pt47','ol49','ty2','sm42','su45','eu07','et22','eu160','dragon','ty51','et21','st44'];
     if(!models.includes(modelId))return null;
     const c=document.createElement('canvas');
     c.width=60;c.height=40;
@@ -172,9 +172,32 @@ function collectionTrainSprite(modelId,wheels=0,id=0){
         bogies(heavy?[[7,14,21],[38,45,52]]:[[10,19],[41,50]]);
         lamp(55,24);plate(27,22);
     }
+    function historicElectric(){
+        // ET21: box-shaped end cabs, central ventilators and six powered axles.
+        B(ink,4,8,52,20);B(ink,1,13,58,14);B('#415e43',5,9,50,17);
+        B('#76966c',5,9,50,3);B('#547650',2,14,56,12);B('#c4b96c',2,22,56,3);
+        window(5,13,9,7);window(46,13,9,7);B(ink,15,12,1,14);B(ink,44,12,1,14);
+        for(const x of [18,25,32,39])grille(x,13,5,9);
+        B(steel,20,7,20);pantograph(13);pantograph(47,true);
+        chassis('#8b4935');bogies([[7,14,21],[38,45,52]]);lamp(55,23);plate(28,24);
+    }
+    function gagarin(){
+        // M62 / ST44: double-ended rounded body, broad ventilation panels and low roof.
+        B(ink,5,6,50,22);B(ink,2,10,56,18);B(ink,0,16,60,11);
+        B('#4b684d',6,7,48,20);B('#688d62',3,11,54,15);
+        B('#91a76a',2,17,56,3);B('#d6b958',2,22,56,2);B('#345542',2,24,56,3);
+        B('#41484b',9,6,42,3);window(4,12,8,8);window(48,12,8,8);
+        grille(16,10,10,10);grille(32,10,12,10);window(28,12,4,5);
+        B(steel,19,5,14,1);B(ink,35,5,5,2);
+        chassis('#7b4235');bogies([[7,14,21],[38,45,52]]);
+        lamp(55,22);B(white,56,16,2,2);plate(28,24);
+    }
     switch(modelId){
         case 'pt47':steam({cab:7,roof:3,boiler:20,top:10,stack:48,dome:33,drivers:[16,26,36,46],r:5,tail:6,pilot:55,deflector:true});break;
         case 'ol49':steam({cab:7,roof:5,boiler:21,top:11,stack:48,dome:34,drivers:[17,30,43],r:6,tail:5,pilot:55,deflector:false});break;
+        case 'ty51':steam({cab:4,roof:3,boiler:17,top:8,stack:49,dome:29,drivers:[12,21,30,39,48],r:4,tail:null,pilot:57,deflector:false});B('#89969b',22,4,4,3);B(ink,25,5,3,3);break;
+        case 'et21':historicElectric();break;
+        case 'st44':gagarin();break;
         case 'ty2':steam({cab:5,roof:4,boiler:18,top:10,stack:49,dome:32,drivers:[13,22,31,40,49],r:4,tail:null,pilot:56,deflector:true});break;
         case 'sm42':hood();break;
         case 'su45':diesel();break;
