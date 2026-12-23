@@ -161,6 +161,8 @@ test('Android message-port entry point opens one trusted URL and automatically c
         await page.evaluate(proof=>window.testNative.postMessage('proof:'+proof),proof);
         await page.waitForTimeout(100);
         assert.equal(calls.filter(([path])=>path.endsWith('/finish')).length,1);
+        const beforeReload=calls.length;await page.reload();await page.locator('#home:not([hidden])').waitFor();await page.locator('#homeOnline').click();await page.getByRole('heading',{name:'Date of birth'}).waitFor();
+        assert.equal(calls.length,beforeReload);await declareAdult(page);await page.getByRole('button',{name:'Sign out of Google'}).waitFor();
     }finally{await browser.close();}
 });
 
@@ -185,7 +187,7 @@ test('Unknown and underage users make zero API or third-party requests, even wit
                 localStorage.setItem('test-seeded','true');
             }
         },{keys,guest,nativeKey,pollSecret});
-        const page=await context.newPage();await page.goto(nativeOrigin+'/assets/index.html?duel=0123456789abcdef');
+        const page=await context.newPage();await page.goto(nativeOrigin+'/assets/index.html');
         const nativeBridge=async()=>{
             await page.evaluate(()=>{
                 const channel=new MessageChannel();window.testNative=channel.port1;window.testMessages=[];
@@ -211,9 +213,9 @@ test('Unknown and underage users make zero API or third-party requests, even wit
         assert.equal(await page.locator('#switchyard-online-dialog a').count(),0);
         const state=await page.evaluate(({keys,nativeKey,restrictionKey})=>({profile:JSON.parse(localStorage.getItem(keys.profile)),pending:JSON.parse(localStorage.getItem(keys.pending)),native:localStorage.getItem(nativeKey),restricted:JSON.parse(localStorage.getItem(restrictionKey)),keys:Object.keys(localStorage)}),{keys,nativeKey,restrictionKey});
         assert.deepEqual(state.profile,guest);assert.equal(state.pending.length,1);assert.equal(state.native,null);assert.equal(state.restricted,true);assert.ok(!state.keys.some(k=>/birth|dob/i.test(k)));
-        await page.getByRole('button',{name:'Return to game'}).click();await page.reload();await nativeBridge();
+        await page.getByRole('button',{name:'Return to game'}).click();await page.goto(nativeOrigin+'/assets/index.html?duel=0123456789abcdef');await nativeBridge();
         await page.evaluate(()=>window.testNative.postMessage('proof:'+'r'.repeat(43)));
-        await page.locator('#home:not([hidden])').waitFor();await page.locator('#homeOnline').click();await page.getByRole('heading',{name:'Play locally'}).waitFor();
+        await page.locator('#home:not([hidden])').waitFor();await page.getByRole('heading',{name:'Play locally'}).waitFor();
         assert.equal(await page.getByRole('heading',{name:'Date of birth'}).count(),0);assert.equal(await page.getByRole('button',{name:'Enable rankings and duels'}).count(),0);
         await page.getByRole('button',{name:'Return to game'}).click();
         await page.locator('#privacyLink').click();await page.getByRole('heading',{name:'Privacy and deleting data'}).waitFor();
