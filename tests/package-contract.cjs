@@ -21,3 +21,13 @@ test('Android bundle includes every local script and stylesheet, and only the ex
     assert.match(android,/uri\.getPath\(\)\.startsWith\("\/api\/"\)/);
     assert.match(android,/return !isLocal\(uri\)/);
 });
+test('Android Google launch only opens exact one-time HTTPS link after a main-frame user gesture',()=>{
+    const android=read('android/src/main/java/pl/zwrotnica/game/GameActivity.java');
+    assert.match(android,/request\.isForMainFrame\(\) && request\.hasGesture\(\) && "GET"\.equals\(request\.getMethod\(\)\) && isGoogleLaunch\(uri\)/);
+    assert.match(android,/new Intent\(Intent.ACTION_VIEW, uri\)/);
+    assert.match(android,/external\.addCategory\(Intent.CATEGORY_BROWSABLE\)/);
+    assert.match(android,/isApi\(uri\) && API_HOST.equals\(uri.getEncodedAuthority\(\)\) && "\/api\/v1\/auth\/google\/browser"\.equals\(uri\.getEncodedPath\(\)\)/);
+    assert.match(android,/uri\.getEncodedFragment\(\) == null/);
+    assert.match(android,/uri\.getEncodedQuery\(\)\.matches\("launch=\[A-Za-z0-9_-\]\{43\}"\)/);
+    assert.doesNotMatch(android,/addJavascriptInterface/);
+});
