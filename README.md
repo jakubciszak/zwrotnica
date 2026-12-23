@@ -46,13 +46,17 @@ Na poziomach 17, 19 i 20 skład B musi wrócić z kluczem na te same tory. Na pi
 
 ## Sterowanie
 
-- Kliknięcie lub dotknięcie obraca tor w prawo. Prawy przycisk myszy obraca go w lewo.
+- Na telefonie krótkie dotknięcie obraca tor w lewo, a przytrzymanie w prawo. Przy powiększeniu przesuwanie planszy nie obraca torów. Na komputerze lewy przycisk myszy obraca w prawo, prawy w lewo.
 - Kliknięcie rozjazdu zmienia połączenie. Nie można przełączać rozjazdu pod jadącym składem.
 - Spacja uruchamia pociąg lub wstrzymuje jazdę. P włącza pauzę, H daje podpowiedź, a R zaczyna poziom od nowa.
 - Jeśli pola są małe, wybierz lupę i przeciągaj planszę palcem lub myszą. Przy odjeździe pociągu zobaczysz ponownie całą trasę.
 - Wybierz numer poziomu, aby otworzyć listę tras i treningi.
 
 W Klasyce odblokowane poziomy i najlepsze wyniki są wspólne dla wszystkich trybów trudności. Zapisują się lokalnie w przeglądarce. Trening nie zmienia postępu. Kampanie mają własne zapisy postępu i stałe plansze.
+
+## Menu główne (0.2.2)
+
+Ekran stacji pojawia się po uruchomieniu, z krótką animacją wjeżdżającego parowozu. **Zagraj** uruchamia interaktywny samouczek u nowych graczy lub wznawia trasę. **Kampanie**, **Graj online**, **Samouczek**, **Moje odznaki** i **Ustawienia** są dostępne bez wchodzenia na planszę. Kliknij logo na planszy, by wstrzymać grę i wrócić do menu. Samouczek nie wpływa na wyniki.
 
 ## Kampanie i postępy (0.2)
 

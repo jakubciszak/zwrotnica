@@ -27,10 +27,10 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
                 const response=await fetch(api+path,{method:route.request().method(),headers,body:route.request().postDataBuffer()??undefined});
                 await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
             });
-            await page.goto(url);await page.locator('#grid button').first().waitFor();return {context,page};
+            await page.goto(url);await page.locator('#home:not([hidden])').waitFor();return {context,page};
         }
         const a=await newPage('en-US'),b=await newPage('pl-PL');assert.equal(network.length,0);
-        async function panel(page){await page.locator('#levels').click();await page.locator('#online').click();await page.locator('#switchyard-online-dialog[open]').waitFor();}
+        async function panel(page){if(await page.locator('#home').isVisible())await page.locator('#homeOnline').click();else{await page.locator('#levels').click();await page.locator('#online').click();}await page.locator('#switchyard-online-dialog[open]').waitFor();}
         await panel(a.page);assert.equal(network.length,0);await a.page.getByRole('button',{name:'Enable rankings and duels'}).click();await a.page.getByRole('button',{name:'Play daily challenge'}).waitFor();
         await panel(b.page);await b.page.getByRole('button',{name:'Włącz ranking i pojedynki'}).click();await b.page.getByRole('button',{name:'Zagraj wyzwanie dnia'}).waitFor();
         // Guard actual panel geometry against the game's global section flex
