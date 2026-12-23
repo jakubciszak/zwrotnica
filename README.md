@@ -66,15 +66,13 @@ Wybierz poziom i otwórz **Kampanie**. Miasto, Góry i Port zawierają po osiem 
 
 Wybierz **Kolekcja** z menu. Zdobywaj dziewięć rzeczywistych modeli parowozów, spalinowozów i elektrowozów: unikatowe sylwetki pixel art, krótka historia, pochodzenie i data historyczna. Każdy odblokowany model możesz wybrać jako lokomotywę do jazdy. Wygląd nie zmienia mechaniki ani rankingu. Starsze malowania i odznaki pozostają, a istniejący postęp automatycznie przyznaje należne modele. [Źródła i wymagania](docs/locomotives.md).
 
-Mapa pokazuje trzy symboliczne regiony: Warszawę (Miasto), Chabówkę (Góry) i Gdynię (Port). Nowy gracz zaczyna od Miasta. Ukończenie wszystkich tras kampanii odblokowuje następną. Wcześniej ukończone trasy w późniejszych kampaniach pozostają do powtórzenia, ale nowe trasy wymagają kolejnych kampanii. Klasyka i trening pozostają niezależne.
+Polska zaczyna się od Warszawy (Mazowsze), Chabówki (Podhale i Tatry) i Gdyni (Pomorze i Hel), po czym prowadzi kolejno przez osiem nowych regionów. Każdy ma 8 odmiennych plansz, lokalny krajobraz lub motyw oraz krótki fakt o regionie w PL/EN. Nowy gracz zaczyna od Miasta. Ukończenie wszystkich tras kampanii odblokowuje następną. Wcześniej ukończone trasy w późniejszych kampaniach pozostają do powtórzenia, ale nowe trasy wymagają kolejnych kampanii. Klasyka i trening pozostają niezależne.
 
 ## Trzy kraje (0.4)
 
 Wybierz kraj w menu lub na mapie kampanii: Polska, Wielka Brytania
 (Londyn, Fort William, Liverpool) albo USA (Chicago, Denver, Seattle).
-Każdy kraj ma 24 trasy i osobny zapis, a wybór kraju nie zmienia języka.
-Łącznie dostępnych jest 72 tras i 25 rzeczywistych modeli.
-Mapy są stylizowane i nie odwzorowują dokładnych rzeczywistych tras kolejowych.
+Polska ma 88 tras, Wielka Brytania i USA po 24, czyli 136 tras łącznie. Każdy kraj ma osobny zapis, a wybór kraju nie zmienia języka. Kontury krajów opierają się na Natural Earth 1:10m. Schematy odwołują się do istniejących korytarzy kolejowych, nie są mapą nawigacyjną. [Dane kartograficzne i źródła](docs/geography.md).
 
 Podczas jazdy offline możesz zmienić prędkość 1×/2×/4×. Odliczanie przed
 odjazdem i zasady wyzwań online pozostają bez zmian.

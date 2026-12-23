@@ -53,7 +53,10 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             const initial=await page.evaluate(()=>l.grid);
             await page.locator('#levels').tap();
             assert.equal(await page.locator('#modalName').innerText(),language==='pl'?'Kampanie i trening':'Campaigns and practice');
-            assert.equal(await page.locator('[data-campaign]').count(),3);
+            assert.equal(await page.locator('[data-campaign]').count(),11);
+            assert.equal(await page.locator('[data-region]').count(),11);
+            assert.ok(await page.locator('.hel-inset').isVisible());
+            assert.ok(await page.locator('[data-region=mazury]').isDisabled());
             assert.equal(await page.locator('.campaign-map').count(),1);
             assert.equal(await page.locator('[data-campaign]:enabled').count(),1);
             assert.equal(await page.locator('[data-campaign="mountain"]').isDisabled(),true);
@@ -62,6 +65,7 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             const mapBox=await page.locator('.campaign-map').boundingBox();
             assert.ok(mapBox.width>=275&&mapBox.height>=250&&mapBox.x>=0&&mapBox.x+mapBox.width<=393);
             await page.locator('[data-campaign="city"]').tap();
+            assert.ok((await page.locator('.region-fact').innerText()).includes(language==='pl'?'Wisłą':'Vistula'));
             assert.equal(await page.locator('[data-stage]').count(),8);
             assert.equal(await page.locator('[data-stage]:enabled').count(),1);
             await page.locator('[data-stage="0"]').tap();
@@ -124,7 +128,7 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             assert.equal(await page.locator('[data-campaign="mountain"]').isEnabled(),true);
             assert.equal(await page.locator('[data-campaign="port"]').isDisabled(),true);
             assert.equal(await page.locator('[data-campaign="city"]').getAttribute('data-map-state'),'complete');
-            assert.equal(await page.locator('.map-track-open').count(),1);
+            assert.equal(await page.locator('.map-track-open').count(),2);
             await page.evaluate(()=>{
                 for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,'mountain',stage,1,200);
                 campaignProgress.last={id:'mountain',stage:7};
@@ -132,7 +136,7 @@ test('offline game UI, native-size layouts, controls, translations and persisted
                 picker();
             });
             assert.equal(await page.locator('[data-campaign="port"]').isEnabled(),true);
-            assert.equal(await page.locator('.map-track-open').count(),2);
+            assert.equal(await page.locator('.map-track-open').count(),3);
             await page.reload();
             await page.locator('#home:not([hidden])').waitFor();
             await page.locator('#homePlay').tap();
