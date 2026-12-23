@@ -18,6 +18,9 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
         browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
         for(const [language,locale] of [['pl','pl-PL'],['en','en-GB']]){
             const context=await browser.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2.75});
+            await context.addInitScript(()=>{
+                if(!localStorage.getItem('switchyard:online:profile:1'))localStorage.setItem('switchyard:online:profile:1',JSON.stringify({alias:'Rail-0123456789AB',token:'a'.repeat(64)}));
+            });
             const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
             await page.goto('http://127.0.0.1:'+server.address().port+'/?lang='+language+'&country=pl');
             await page.locator('#home:not([hidden])').waitFor();
@@ -59,7 +62,7 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
             // Online challenge physics/replay protocol stays unchanged, and practice earns nothing.
             const isolation=await page.evaluate(()=>{
                 const gold=workshopBalance(campaignProgress);
-                startChallenge({level:7,seed:23,difficulty:'normal',id:'workshop-fixture'});
+                startChallenge({kind:'daily',level:7,seed:23,difficulty:'normal',id:'d:workshop-fixture'});
                 const challenge={bonus:points().workshop,rank:workshopRank('precision'),time:limit,expected:timetable(7,'normal').limit,active:activateWorkshop('brake',0)};
                 startTraining(7);
                 return {challenge,gold,after:workshopBalance(campaignProgress),practiceRank:workshopRank('precision')};
