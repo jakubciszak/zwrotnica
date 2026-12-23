@@ -282,6 +282,10 @@ function starLimit(){
     const d=l.detour;
     return l.m+(d&&fleet[d.train].passed.has(d.marker)?2:0);
 }
+// Mountains require the detour: the physical switch still determines the
+// route actually driven, while planning/hints prefer the required route.
+function mountainMission(){return campaignId==='mountain'&&!onlineActive()&&!practice&&!!l?.detour}
+function mountainDetourDone(){return mountainMission()&&fleet[l.detour.train].passed.has(l.detour.marker)&&(l.bonus===null||stationVisited)}
 function updateMission(){
     $('#points').textContent=points().total;
     const parts=[],g=l.gate;
@@ -289,7 +293,10 @@ function updateMission(){
         const label=bridgeOpen?tr('Most otwarty'):g.loop?tr('Pętla B'):tr('A otwiera most C');
         parts.push('<span class="'+(bridgeOpen?'done':'')+'">'+(bridgeOpen?'✓ ': '')+label+'</span>');
     }
-    if(l.bonus!==null){
+    if(mountainMission()){
+        parts.push('<span class="'+(mountainDetourDone()?'done':'prize')+'">'+
+            (mountainDetourDone()?'✓ ':'! ')+letters[l.detour.train]+' · '+tr(l.bonus===null?'Wymagany objazd':'Wymagana stacja')+(l.bonus!==null?' +'+stationPoints:'')+'</span>');
+    }else if(l.bonus!==null){
         parts.push('<span class="'+(stationVisited?'done':'prize')+'">'+
             (stationVisited?'✓':'★')+' '+(fleet.length>1?letters[l.detour.train]+' ':'')+'+'+stationPoints+'</span>');
     }else{
@@ -334,6 +341,7 @@ function missionDetails(){
     }
     if(g)details.push(tr('Otwórz most przed wjazdem na czerwone pole. Za otwarcie dostaniesz <strong>100 pkt</strong>.'));
     if(d){
+        if(mountainMission())details.push('<strong>'+tr('Misja górska')+'</strong>: '+tr('Pociąg ')+letters[d.train]+tr(' musi przejechać przez oznaczony objazd; skrót kończy próbę niepowodzeniem.')+(l.bonus!==null?' '+tr('Odwiedź stację ze złotą gwiazdą.'):''));
         const train=fleet.length>1?tr(' dla ')+letters[d.train]:'';
         details.push(tr('<strong>Objazd')+train+tr('.</strong> Ustaw oba żółte rozjazdy na boczny tor. Dłuższy przejazd daje dodatkowe ')+extraPoints()+tr(' pkt')+
             (l.bonus!==null?tr(' i <strong>150 pkt</strong> za stację ze złotą gwiazdą.'):'.')+tr(' Na trzy gwiazdki masz wtedy o dwa ruchy więcej.'));
@@ -399,11 +407,13 @@ function defaultTip(){
     if(l.gate&&!bridgeOpen)s=l.gate.loop?tr('Skieruj B w pętlę po klucz. Przestaw oba rozjazdy po przejeździe.'):tr('Skieruj A przez turkusowy klucz, by otworzyć most dla C.');
     if(l.gate?.loop&&bridgeOpen&&!fleet[l.gate.from].exiting)s=tr('Wyprowadź B z pętli na wprost do mostu.');
     if(l.gate&&!l.gate.loop&&bridgeOpen)s=tr('Most otwarty. Doprowadź wszystkie składy do ich stacji.');
+    if(mountainMission()&&!mountainDetourDone()&&['ready','count','run'].includes(mode))s=tr('Pociąg ')+letters[l.detour.train]+tr(l.bonus===null?' musi przejechać przez oznaczony objazd.':' musi odwiedzić stację ze złotą gwiazdą.')+(l.gate&&!bridgeOpen?' '+tr('Pamiętaj o kluczu do mostu.'):'');
     if(mode==='won')s=fleet.length>1?tr('Wszystkie składy na miejscu!'):tr('Pociąg dotarł do stacji!');
     if(mode==='lost')s=reasonText();
     showMessage(s);
 }
 function reasonText(){
+    if(issue==='mountain-detour')return tr('Pociąg ')+letters[culprit]+tr(' ominął obowiązkowy objazd. Wróć i poprowadź go przez oznaczoną stację.');
     if(issue==='bridge')return l.gate.loop?tr('Skład B musi najpierw przejechać przez klucz w pętli.'):tr('Skład A musi przejechać przez klucz, zanim C dotrze do mostu.');
     if(issue==='station')return tr('Pociąg ')+letters[culprit]+tr(' wjechał na tor do stacji ')+letters[fleet.find(f=>f.route.end===fleet[culprit].next.wrong).id]+'.';
     if(issue==='collision')return tr('Pociąg ')+letters[culprit]+tr(' wjechał na zajęty tor.');
@@ -634,7 +644,7 @@ function nameCell(i){
     if(!c)return;
     const dir=[tr('góra'),tr('prawo'),tr('dół'),tr('lewo')],a=(tiles[i]+Number(portrait))%4,b=(a+(tiles[i]<4?1:2))%4;
     c.disabled=occupied.has(i)||i===l.gate?.bridge;
-    const label=i===l.gate?.left||i===l.gate?.right?tr('Rozjazd przy kluczu. '):i===l.bonus?tr('Stacja premiowa. '):i===l.gate?.key?tr('Klucz do mostu. '):
+    const label=i===l.gate?.left||i===l.gate?.right?tr('Rozjazd przy kluczu. '):mountainMission()&&i===l.detour.marker?tr('Wymagany przystanek pociągu ')+letters[l.detour.train]+'. ':i===l.bonus?tr('Stacja premiowa. '):i===l.gate?.key?tr('Klucz do mostu. '):
         i===l.gate?.bridge?(bridgeOpen?tr('Most otwarty. '):tr('Most zamknięty. ')):'';
     c.setAttribute('aria-label',label+tr('Rząd ')+c.style.gridRowStart+tr(', kolumna ')+c.style.gridColumnStart+(l.sw?.[i]?tr('. Rozjazd: '):tr('. Tor: '))+dir[a]+', '+dir[b]);
 }
@@ -688,7 +698,7 @@ function plan(){
         if(f.arrived||f.exiting)continue;
         // A loop revisits its switches. Only skip completed steps, not
         // every tile ever visited. Honour a chosen detour at both endpoints.
-        const route=routeFor(f);
+        const route=f.chosen||(mountainMission()&&f.id===l.detour.train?f.route.alternative:routeFor(f));
         for(let j=f.cursor;j<route.path.length;j++){
             const i=route.path[j];
             if(expected.has(i))continue;
@@ -779,6 +789,9 @@ function progress(dt){
             tone(93,.078,.024,'triangle',.1,60);
             const x=i%l.w+dx[out],y=floor(i/l.w)+dy[out];
             if(x===l.w&&y===f.route.end){
+                if(mountainMission()&&f.id===l.detour.train&&!mountainDetourDone()){
+                    incident(f,'mountain-detour');return;
+                }
                 f.exiting=true;
             }else if(x===l.w&&fleet.some(other=>other.route.end===y)){
                 f.next={i:-2,from:3,wrong:y};
@@ -1028,7 +1041,8 @@ function paint(){
             g.rotate(-motion.sign*(1-time/.12)**2*PI/2);
             g.drawImage(track(t),-half,-half);g.restore();
         }else g.drawImage(track(t,occupied.has(i)),x,y);
-        if(i===l.bonus)landmark(g,x,y,false,stationVisited);
+        if(mountainMission()&&i===l.detour.marker)landmark(g,x,y,false,mountainDetourDone());
+        else if(i===l.bonus)landmark(g,x,y,false,stationVisited);
         if(i===l.gate?.key)landmark(g,x,y,true,bridgeOpen);
         if(i===l.gate?.bridge)drawBridge(g,x,y);
         if(time>=1.25&&motion)rotated.delete(i);
@@ -1358,6 +1372,7 @@ function result(){
     const stars=[1,2,3].map(n=>'<canvas data-icon="star" class="'+(n>ratingNow?'off':'')+'"></canvas>').join('');
     const stats=tally()+(newRecord?tr('<b class="doneText">Nowy rekord poziomu!</b>'):'')+tr('<p>Ruchy <strong>')+moves+tr('</strong> &nbsp; Podpowiedzi <strong>')+(3-hints)+'</strong></p>';
     let body=win?tr('<div class="starbox" aria-label="Gwiazdki: ')+ratingNow+tr(' z 3">')+stars+'</div>'+stats:'<canvas class="art" id="engine"></canvas><p>'+reasonText()+' '+(issue==='gap'?tr('Sprawdź połączenie przy wykrzykniku.'):tr('Przestaw rozjazd, gdy zwolni go poprzedni skład.'))+'</p>';
+    if(issue==='mountain-detour')body='<canvas class="art" id="engine"></canvas><p>'+reasonText()+'</p><p>'+tr('Ustaw oba żółte rozjazdy na objazd.')+'</p>';
     if(issue==='bridge')body='<p>'+reasonText()+tr('</p><p>Kliknij pasek punktów, aby sprawdzić, jak otworzyć most.</p>');
     if(win&&l.bonus!==null&&!stationVisited)body+=tr('<p>Przez stację z gwiazdą możesz zdobyć dodatkowe <strong>')+stationPoints+tr(' pkt</strong>.</p>');
     if(final){
@@ -1372,7 +1387,7 @@ function result(){
     if(onlineActive())body+='<p>'+tr(win?'Wynik wyzwania jest rozliczany online.':'Powtórz tę samą trasę, aby poprawić wynik.')+'</p>';
     if(win&&ratingNow<3)body+=tr('<p>Zdobądź 3 gwiazdki w maksymalnie ')+starLimit()+tr(' ruchach bez podpowiedzi.</p>');
     if(practice)body+=tr('<p>Trening nie zmienia wyniku kampanii.</p>');
-    const failure=issue==='bridge'?tr('Most zamknięty!'):issue==='collision'?tr('Tor zajęty!'):issue==='station'?tr('Nie ta stacja!'):tr('Koniec toru!');
+    const failure=issue==='mountain-detour'?tr('Pominięto obowiązkowy objazd!'):issue==='bridge'?tr('Most zamknięty!'):issue==='collision'?tr('Tor zajęty!'):issue==='station'?tr('Nie ta stacja!'):tr('Koniec toru!');
     show(final?tr('Kampania ukończona!'):win?(fleet.length===1?tr('Pociąg na stacji!'):tr('Wszystkie na miejscu!')):failure,body+
         (onlineActive()?choice('online-done',tr('Ranking i pojedynki')):win&&practice?choice('browse',tr('Wróć do kampanii')):nextRegionAvailable?choice('next-campaign',tr('Następna kampania: ')+tr(nextRegion.name)):final||win&&!nextAllowed?choice('browse',tr('Kampanie i trening')):win?choice('next',tr('Następny poziom')):choice('again',tr('Spróbuj ponownie')))+
         (win||onlineActive()?choice('again',tr('Powtórz trasę'),false):choice('browse',tr('Kampanie i trening'),false))+
@@ -1404,6 +1419,7 @@ function help(){
         row('turn',tr('Możesz obracać tory przed i za pociągiem. Poczekaj tylko, aż cały skład zjedzie z pola.'))+
         row('play',tr('Podczas jazdy poza rankingiem przycisk 1× pozwala przełączać tempo na 2×, 4× i z powrotem. Uważaj na rozjazdy!'))+
         row('restart',tr('Strzałka powtarza trasę. W kampanii układ jest stały; kostka losuje w trybie klasycznym i treningu. Przyciskiem z nazwą trudności zmienisz czas i prędkość.'))+
+        row('flag',tr('W kampanii górskiej oznaczona stacja na objazdzie jest obowiązkowa dla wskazanego pociągu. W innych trybach objazd pozostaje opcjonalny.'))+
         row('flag',tr('<strong>Od poziomu 5</strong> przełączaj żółte rozjazdy. Dwie turkusowe kropki pokazują, którędy pojedzie pociąg.'))+
         row('clock',tr('<strong>Od poziomu 8</strong> jadą dwa składy, a od 14 trzy. Każdy ma własną stację z tą samą literą. Poczekaj, aż pociąg zjedzie z rozjazdu, i przestaw go dla następnego. Na zajęty tor nie wolno wjechać.'))+
         row('star',tr('Każde nowe pole daje 10 pkt za skład. Od poziomu 5 są dwie trasy, od 7 objazd przez stację z gwiazdą daje 150 pkt premii. Za dodatkowe dwa przełączenia dostajesz dwa ruchy więcej na trzy gwiazdki.'))+
