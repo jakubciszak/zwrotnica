@@ -15,7 +15,7 @@ let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null
 let campaignProgress=loadCampaignProgress();
 let driverProfile=loadDriver();
 let onlineAccumulator=0;
-let playbackRate=1;
+let playbackRate=1,operation=null;
 const playbackRates=[1,2,4];
 let runWorkshop={owned:{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,routeGain:0,starGain:0,skin:'classic'};
 const workshopManual=['switchman','brake','warning','undo'];
@@ -97,6 +97,7 @@ function animateHomeTrain(){
 // entry against the Android manifest. The remote feed only carries a published
 // Play version, never code, URLs, account information or installation IDs.
 const releaseHistory=Object.freeze([
+    {code:20,version:'0.7.9',pl:['Rogatki: zamknij w odpowiednim momencie, otwórz po przejeździe.','Postoje pasażerskie z otwieraniem drzwi i odjazdem.','Terminale kontenerowe, załadunek i boczne trasy powrotne.','Dotychczasowe plansze, punkty i zakupy zachowane.'],en:['Crossing gates: close at the right moment and reopen after passage.','Passenger stops with boarding and departure.','Container terminals, loading and optional return routes.','Existing boards, points and purchases are preserved.']},
     {code:19,version:'0.7.8',pl:['Trzy możliwe drogi na trasach kampanii z objazdem: skrót, objazd i pełna pętla.','Trzydrożne rozjazdy i dodatkowe punkty za nowe pola pętli.','Plansze, zapisy i reguły gry online pozostają bez zmian.'],en:['Three viable routes on campaign boards with detours: shortcut, detour and full loop.','Three-way switches and extra points for new tiles on a loop.','Board layouts, saved progress and online rules are unchanged.']},
     {code:18,version:'0.7.7',pl:['Informacja o nowej wersji w menu głównym.','Ekran „Co nowego?” po aktualizacji oraz historia zmian.','Opcjonalne sprawdzanie aktualizacji bez logowania.'],en:['New release notice in the main menu.','A “What’s new?” screen after updating and a release history.','Optional update checks without signing in.']},
     {code:17,version:'0.7.6',pl:['Punktacja za tory, ruchy, pozostały czas i stacje dodatkowe.','Waluta zależy od wyniku; powtórki dają tylko różnicę.','Dotychczasowe postępy, nagrody i zakupy zachowane.'],en:['Score breakdown for tracks, moves, remaining time and bonus stations.','Currency depends on performance; replays only earn improvements.','Existing progress, rewards and purchases are preserved.']}
@@ -406,7 +407,8 @@ function points(){
     const bridge=bridgeOpen?bridgePoints:0;
     const score=routeScore({fields,station:stationVisited,bridge:bridgeOpen,moves,target:starLimit(),remaining:departureRemaining,won:mode==='won',rules:onlineActive()?(challengeConfig.rules??1):2});
     const precision=workshopBonus(),cargo=workshopCargoBonus(),perfect=workshopPerfectBonus(score.trackPoints+score.stationBonus+score.bridgeBonus);
-    return {fields,station,bridge,efficiency:score.efficiency,seconds:score.seconds,timeBonus:score.timeBonus,workshop:precision+cargo+perfect,precision,cargo,perfect,total:score.total+precision+cargo+perfect};
+    const task=operation?.phase==='done'&&!operation.penalty?(operation.kind==='cargo'?150:operation.kind==='station'?100:120):0;
+    return {fields,station,bridge,efficiency:score.efficiency,seconds:score.seconds,timeBonus:score.timeBonus,operation:task,workshop:precision+cargo+perfect,precision,cargo,perfect,total:score.total+precision+cargo+perfect+task};
 }
 function starLimit(){
     const d=l.detour;
@@ -466,7 +468,7 @@ function tally(){
     return '<div class="tally">'+row(tr('Pola (')+p.fields+' × '+fieldPoints+')',p.fields*fieldPoints)+
         ((!onlineActive()||challengeConfig.rules===2)&&mode==='won'?row(tr('Oszczędność ruchów (')+moves+')',p.efficiency)+row(tr('Czas na liczniku (')+p.seconds+' s × 4)',p.timeBonus):'')+
         (l.bonus!==null?row(tr('Stacja premiowa'),p.station):'')+
-        (l.gate?row(tr('Otwarcie mostu'),p.bridge):'')+(p.precision?row(tr('Precyzyjny rozjazd'),p.precision):'')+(p.cargo?row(tr('Premia towarowa'),p.cargo):'')+(p.perfect?row(tr('Mistrz przejazdu'),p.perfect):'')+row(tr('Suma'),p.total)+'</div>';
+        (operation?row(tr('Zadanie kolejowe'),p.operation):'')+(l.gate?row(tr('Otwarcie mostu'),p.bridge):'')+(p.precision?row(tr('Precyzyjny rozjazd'),p.precision):'')+(p.cargo?row(tr('Premia towarowa'),p.cargo):'')+(p.perfect?row(tr('Mistrz przejazdu'),p.perfect):'')+row(tr('Suma'),p.total)+'</div>';
 }
 function missionDetails(){
     const g=l.gate,d=l.detour;
@@ -476,6 +478,7 @@ function missionDetails(){
     }else if(g){
         details.push(tr('<strong>Most dla C.</strong> Przestaw oba turkusowe rozjazdy, żeby skierować A przez klucz i z powrotem na główny tor. Przejazd przez klucz otwiera most dla C.'));
     }
+    if(operation)details.push(operationInstructions());
     if(portDispatchMode())details.push(tr('<strong>Dyspozytura portu.</strong> A rusza normalnie. Ustaw tory dla B i C, a następnie wypuszczaj je ręcznie przyciskiem odjazdu kolejnego składu. Przycisk odblokuje się po zwolnieniu toru wjazdowego i upływie odstępu od poprzedniego odjazdu.'))
     if(workshopCargoActive())details.push(tr('Każdy skład przewozi ładunek. Bonus otrzymasz za dotarcie do przypisanej stacji.'));
     if(hasWorkshop('shield'))details.push(tr('Pozostałe użycia tarczy: ')+workshopRemaining('shield')+'/'+workshopRank('shield'));
@@ -557,11 +560,13 @@ function defaultTip(){
         if(mode!=='run')s=tr('W porcie kolejne składy wypuszczasz ręcznie. Ustaw trasę A i rozpocznij jazdę.');
         else if(next&&(!l.gate||bridgeOpen||portDispatchStatus(next).ready))s=tr('Przestaw zwolnione rozjazdy i wypuść kolejny skład przyciskiem z jego literą.');
     }
+    if(operation&&mode!=='run'&&mode!=='won'&&mode!=='lost')s=tr(operation.kind==='crossing'?'Zamknij rogatki, gdy pociąg się zbliży.':operation.kind==='station'?'Obsłuż przystanek i wypuść skład.':operation.branchRequired?'Terminal na objazdzie lub pętli. Załaduj kontenery.':'Zatrzymaj skład przy terminalu i załaduj kontenery.');
     if(mode==='won')s=fleet.length>1?tr('Wszystkie składy na miejscu!'):tr('Pociąg dotarł do stacji!');
     if(mode==='lost')s=reasonText();
     showMessage(s);
 }
 function reasonText(){
+    if(issue==='operation-missed')return tr('Pociąg ominął obowiązkowe miejsce zadania. Poprowadź skład przez oznaczony tor.');
     if(issue==='mountain-detour')return tr('Pociąg ')+letters[culprit]+tr(' ominął obowiązkowy objazd. Wróć i poprowadź go przez oznaczoną stację.');
     if(issue==='bridge')return l.gate.loop?tr('Skład B musi najpierw przejechać przez klucz w pętli.'):tr('Skład A musi przejechać przez klucz, zanim C dotrze do mostu.');
     if(issue==='station')return tr('Pociąg ')+letters[culprit]+tr(' wjechał na tor do stacji ')+letters[fleet.find(f=>f.route.end===fleet[culprit].next.wrong).id]+'.';
@@ -598,9 +603,11 @@ function reset(n=level,training=practice,boardData=null){
     speed=settings.speed;
     elapsed=0;stageT=0;effect=0;
     fleet=makeFleet(settings.spacing);occupied=new Map();finished=false;
+    const task=campaignId&&!practice&&!onlineActive()?campaignOperation(l,campaignId,campaignStage):null;
+    operation=task?{...task,phase:task.kind==='crossing'?'open':'approach',penalty:false,deadline:0,stopAt:0}:null;
     culprit=0;issue='';
     bridgeOpen=false;stationVisited=false;newRecord=false;
-    updateMission();
+    updateMission();syncOperation();
     $('#moves').hidden=fleet.length>1;
     $('#dispatch').hidden=fleet.length===1;
     $('#queue').innerHTML=fleet.map(f=>'<span id="car'+f.id+'" class="car"></span>').join('');
@@ -627,17 +634,17 @@ function updateNumbers(){
     $('#hint').setAttribute('aria-label',tr('Ustaw kolejny tor. Pozostałe podpowiedzi: ')+hints);
 }
 function syncPlayback(){
-    syncPortDispatch();syncWorkshopControls();
+    syncPortDispatch();syncWorkshopControls();syncOperation();
     const control=$('#fastForward'),available=mode==='run'&&!paused&&!onlineActive();
-    control.hidden=!available;control.disabled=!available;
+    control.hidden=!available;control.disabled=!available||operationUrgent();
     control.dataset.rate=String(playbackRate);
     $('#playbackRate').textContent=playbackRate+'×';
     const next=playbackRates[(playbackRates.indexOf(playbackRate)+1)%playbackRates.length];
-    const label=tr('Tempo jazdy: ')+playbackRate+'×. '+tr('Zmień na ')+next+'×';
+    const label=operationUrgent()?tr('Tempo 1× podczas zadania kolejowego'):tr('Tempo jazdy: ')+playbackRate+'×. '+tr('Zmień na ')+next+'×';
     control.setAttribute('aria-label',label);control.title=label;
 }
 function changePlayback(){
-    if(paused||mode!=='run'||onlineActive())return;
+    if(paused||mode!=='run'||onlineActive()||operationUrgent())return;
     playbackRate=playbackRates[(playbackRates.indexOf(playbackRate)+1)%playbackRates.length];
     syncPlayback();
 }
@@ -716,7 +723,8 @@ function layout(){
     const style=compact?getComputedStyle(app):null;
     const chrome=compact?4*parseFloat(style.rowGap)+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom):80*u+(portrait?7:18);
     const toolsSpace=!compact&&w<=h?settings.offsetHeight+17*u:0;
-    const spare=Math.max(1,h-toolsSpace-$('#controls').offsetHeight-hud.offsetHeight-header.offsetHeight-$('.tip').offsetHeight-chrome);
+    const operationSpace=operation?$('#operationBar').offsetHeight+(compact?parseFloat(style.rowGap):6*u):0;
+    const spare=Math.max(1,h-toolsSpace-$('#controls').offsetHeight-hud.offsetHeight-header.offsetHeight-$('.tip').offsetHeight-chrome-operationSpace);
     const x=l.w*S,y=l.h*S;
     const fitScale=portrait?Math.min(w*.95/(y+26),spare/(x+148)):Math.min(w*.99/(x+159),spare/(y+26));
     const a=portrait?y:x,b=portrait?x:y;
@@ -798,9 +806,10 @@ function nameCell(i){
     if(!c)return;
     const dir=[tr('góra'),tr('prawo'),tr('dół'),tr('lewo')],a=(tiles[i]+Number(portrait))%4,b=(a+(tiles[i]<4?1:2))%4;
     c.disabled=occupied.has(i)||i===l.gate?.bridge;
+    const taskLabel=i===operation?.tile?tr('Zadanie kolejowe')+' · '+operationName()+'. ':'';
     const label=i===l.gate?.left||i===l.gate?.right?tr('Rozjazd przy kluczu. '):mountainMission()&&i===l.detour.marker?tr('Wymagany przystanek pociągu ')+letters[l.detour.train]+'. ':i===l.bonus?tr('Stacja premiowa. '):i===l.gate?.key?tr('Klucz do stacji ')+letters[l.gate.to]+(bridgeOpen?tr(' zebrany. '):tr('. Zbiera skład ')+letters[l.gate.from]+'. '):
         i===l.gate?.bridge?(bridgeOpen?tr('Most otwarty. '):tr('Most zamknięty. '))+tr('Stacja ')+letters[l.gate.to]+'. ':'';
-    c.setAttribute('aria-label',label+tr('Rząd ')+c.style.gridRowStart+tr(', kolumna ')+c.style.gridColumnStart+(l.sw?.[i]?.length===3?tr('. Rozjazd trzydrożny: '):l.sw?.[i]?tr('. Rozjazd: '):tr('. Tor: '))+dir[a]+', '+dir[b]);
+    c.setAttribute('aria-label',taskLabel+label+tr('Rząd ')+c.style.gridRowStart+tr(', kolumna ')+c.style.gridColumnStart+(l.sw?.[i]?.length===3?tr('. Rozjazd trzydrożny: '):l.sw?.[i]?tr('. Rozjazd: '):tr('. Tor: '))+dir[a]+', '+dir[b]);
 }
 function rotate(i,sign=1,target=null,workshop=false){
     if(paused||finished||!['ready','count','run'].includes(mode)||occupied.has(i)||i===l.gate?.bridge||tiles[i]<0)return;
@@ -896,7 +905,7 @@ function routeFor(f){
 }
 function plannedRoute(f){
     const route=routeFor(f);
-    if(!f.chosen&&f.detourEntry===null&&mountainMission()&&f.id===l.detour.train&&route===f.route)return f.route.alternative;
+    if(!f.chosen&&f.detourEntry===null&&route===f.route&&((mountainMission()&&f.id===l.detour.train)||(operation?.branchRequired&&operation.train===f.id)))return f.route.alternative;
     return route;
 }
 function plan(){
@@ -1183,8 +1192,114 @@ function protectWithShield(f,i,from){
     tone(360,.2,.05,'triangle',0,200);
     return true;
 }
+// Campaign operation state is transient; achievements still use the existing
+// best score and capped currency. The board remains fixed across retries.
+function operationName(){return operation?tr(operation.kind==='crossing'?'Rogatki':operation.kind==='station'?'Przystanek pasażerski':'Załadunek kontenerów'):''}
+function operationInstructions(){
+    return operation.kind==='crossing'?tr('Zamknij rogatki, gdy pociąg zbliży się do oznaczonego przejazdu. Zbyt wczesne lub zbyt późne zamknięcie odbiera premię; otwórz rogatki zaraz po zwolnieniu przejazdu.'):
+        operation.kind==='station'?tr('Pociąg zatrzyma się na oznaczonym przystanku. Otwórz drzwi, poczekaj na pasażerów i wypuść skład dalej.'):
+        operation.branchRequired?tr('Terminal jest na bocznym torze. Wybierz objazd albo pętlę powrotną. Załaduj kontenery i wypuść skład do stacji.'):
+        tr('Skład zatrzyma się przy terminalu. Załaduj kontenery, zaczekaj na zakończenie pracy i wyślij go do stacji.');
+}
+function operationDistance(){
+    if(!operation||!fleet)return Infinity;
+    const f=fleet[operation.train];if(!f.launched||f.arrived||f.exiting)return Infinity;
+    if(f.next.i===operation.tile)return Math.max(0,f.edge-f.pos);
+    const route=plannedRoute(f),index=route.path.indexOf(operation.tile,f.cursor);
+    if(index<0)return Infinity;
+    let distance=Math.max(0,f.edge-f.pos);
+    for(let i=f.cursor;i<index;i++)distance+=Number(route.turns[i])>=4?1:PI/4;
+    return distance;
+}
+function operationHolds(f){return !!operation&&f?.id===operation.train&&['waiting','working','ready'].includes(operation.phase)}
+function operationUrgent(){return !!operation&&mode==='run'&&operation.phase!=='done'&&(['blocked','clear','waiting','working','ready','stopping','passing'].includes(operation.phase)||operationDistance()<=7);}
+function operationClock(){
+    if(!operation||mode!=='run')return;
+    if(operation.kind==='crossing'){
+        if(['closed','passing'].includes(operation.phase)&&elapsed>operation.deadline)operation.penalty=true;
+        if(operation.phase==='passing'&&!occupied.has(operation.tile)){operation.phase='clear';operation.deadline=elapsed+5;}
+        if(operation.phase==='clear'&&elapsed>operation.deadline)operation.penalty=true;
+    }else if(operation.phase==='working'&&elapsed>=operation.deadline){operation.phase='ready';}
+}
+function operationAction(){
+    if(!operation||mode!=='run'||paused||homeVisible())return false;
+    if(operation.kind==='crossing'){
+        if(operation.phase==='open'||operation.phase==='blocked'){
+            const distance=operationDistance();if(distance<operation.window.near||distance>operation.window.far||operation.phase==='blocked')operation.penalty=true;
+            operation.phase='closed';operation.deadline=elapsed+Math.max(12,(Number.isFinite(distance)?distance:6)/speed+6);
+        }else if(operation.phase==='clear'){operation.phase='done';if(fleet.every(f=>f.arrived))endGame(true);}
+        else return false;
+    }else if(operation.phase==='waiting'){
+        operation.phase='working';operation.deadline=elapsed+operation.dwell;
+    }else if(operation.phase==='ready'){
+        operation.phase='done';if(operation.kind==='cargo')fleet[operation.train].missionCargo=true;
+    }else return false;
+    syncPlayback();updateMission();updateQueue();return true;
+}
+function syncOperation(){
+    const panel=$('#operationBar'),button=$('#operationAction');panel.hidden=!operation;if(!operation){button.disabled=true;return;}
+    const f=fleet?.[operation.train];if(!f)return;
+    let label='',status='',enabled=false;
+    if(operation.kind==='crossing'){
+        const distance=operationDistance(),ready=distance>=operation.window.near&&distance<=operation.window.far;
+        if(operation.phase==='open'){label=tr('Zamknij rogatki');status=ready?tr('Pociąg blisko — teraz!'):distance<operation.window.near?tr('Pociąg tuż przed przejazdem!'):tr('Zaczekaj na pociąg');enabled=true;}
+        else if(operation.phase==='blocked'){label=tr('Zamknij rogatki');status=tr('Pociąg czeka przed przejazdem');enabled=true;}
+        else if(operation.phase==='closed'||operation.phase==='passing'){label=tr('Rogatki zamknięte');status=operation.penalty?tr('Poza oknem czasu — bez premii'):tr('Czekaj aż skład przejedzie');}
+        else if(operation.phase==='clear'){label=tr('Otwórz rogatki');status=operation.penalty?tr('Otwórz przejazd — bez premii'):tr('Przejazd wolny — otwórz!');enabled=true;}
+    }else{
+        label=operation.kind==='cargo'?tr('Załaduj kontenery'):tr('Otwórz drzwi');
+        if(operation.phase==='approach'||operation.phase==='stopping')status=tr('Skład jedzie do oznaczonego miejsca');
+        else if(operation.phase==='waiting'){status=operation.kind==='cargo'?tr('Terminal gotowy do załadunku'):tr('Pasażerowie czekają');enabled=true;}
+        else if(operation.phase==='working'){status=operation.kind==='cargo'?tr('Trwa załadunek: '):tr('Wsiadanie: ');status+=Math.max(0,Math.ceil(operation.deadline-elapsed))+' s';}
+        else if(operation.phase==='ready'){label=tr('Wypuść skład');status=tr('Gotowe — odjazd!');enabled=true;}
+    }
+    if(operation.phase==='done'){label='✓';status=operation.penalty?tr('Zakończono bez premii'):tr('Zadanie wykonane');}
+    const name=operationName()+' · '+f.letter;
+    if($('#operationName').textContent!==name)$('#operationName').textContent=name;
+    if($('#operationState').textContent!==status)$('#operationState').textContent=status;
+    if(button.textContent!==label)button.textContent=label;
+    button.disabled=!(enabled&&mode==='run'&&!paused&&!homeVisible());
+    panel.dataset.state=operation.phase==='done'?'done':operationUrgent()?'urgent':'waiting';
+    panel.setAttribute('aria-label',tr('Zadanie kolejowe'));
+}
+function operationTerrain(g,x,y){
+    g.save();g.translate(x+24,y+24);if(operation.track===4)g.rotate(PI/2);g.translate(-24,-24);
+    if(operation.kind==='crossing'){
+        box(g,'#ded1aa',12,0,24,48);box(g,'#505866',15,0,18,48);
+        for(const y of [0,8,32,40])box(g,'#e5e5bb',23,y,2,5);
+        box(g,'#9b7958',12,18,24,12);
+    }else{
+        box(g,'#775f4c',1,1,46,12);box(g,'#c7b5a0',2,2,44,10);box(g,'#fff0aa',2,11,44,2);
+    }
+    g.restore();
+}
+function drawOperation(g,x,y){
+    g.save();g.translate(x,y);const done=operation.phase==='done';
+    g.strokeStyle=done?'#65f4c7':'#6ce1ff';g.lineWidth=2;g.strokeRect(2,2,44,44);
+    g.translate(24,24);if(operation.track===4)g.rotate(PI/2);g.translate(-24,-24);
+    if(operation.kind==='crossing'){
+        const closed=['closed','passing','clear'].includes(operation.phase);
+        // Both approaches have a barrier and a signal; the road is drawn
+        // perpendicular to the intended straight, beneath the rails.
+        for(const [a,b,dir] of [[13,11,1],[35,37,-1]]){
+            box(g,ink,a-3,b-3,6,6);box(g,'#bdc9cb',a-2,b-2,4,4);
+            g.save();g.translate(a,b);g.rotate(closed?0:-PI/2);const arm=closed?22:9;line(g,ink,0,0,dir*arm,0,4);line(g,cream,0,0,dir*arm,0,2);
+            for(let j=3;j<arm;j+=6)box(g,'#ed4b3b',dir*j-(dir<0?2:0),-1,2,2);g.restore();
+            oval(g,ink,a+dir*2,b-dir*5,3);oval(g,closed?'#ff4334':'#78f58b',a+dir*2,b-dir*5,2);
+        }
+        if(closed){for(const [a,b,col] of [[18,2,'#d7ad36'],[25,39,'#4280b6']]){box(g,ink,a,b,6,8);box(g,col,a+1,b+1,4,6);box(g,'#a8ddf1',a+1,b+2,4,2);}}
+    }else if(operation.kind==='cargo'){
+        for(const [a,c] of [[5,'#c36f40'],[17,'#e2af45'],[29,'#548dbb']]){bevel(g,a,3,11,8,c,'#eee0a1','#61412d',ink,1);line(g,'#5e3a34',a+4,4,a+4,9,1);}
+        if(['working','ready','done'].includes(operation.phase)){line(g,ink,40,1,40,13,3);line(g,'#f3c55f',40,1,40,10,2);line(g,'#f3c55f',32,2,40,2,2);}
+    }else{
+        for(let a=6;a<43;a+=10){box(g,ink,a,5,4,6);box(g,'#285d7d',a,7,4,4);box(g,'#f3c6a1',a+1,3,2,3);}
+        box(g,'#27718b',34,1,12,10);box(g,cream,36,3,8,6);box(g,'#1c5271',37,4,2,4);box(g,'#1c5271',41,4,2,4);
+    }
+    g.restore();
+}
 function progress(dt){
     elapsed+=dt;
+    operationClock();
     for(const f of fleet){
         if(f.arrived||elapsed<f.release)continue;
         if(!f.launched){
@@ -1192,7 +1307,7 @@ function progress(dt){
             f.launched=true;
             tone(620,.29,.04,'triangle',0,710);
         }
-        if(hasWorkshop('brake')&&elapsed<f.brakeUntil)continue;
+        if(operationHolds(f)||hasWorkshop('brake')&&elapsed<f.brakeUntil)continue;
         if(f.shieldStopped){
             // The previous blocks are still held by the stopped train. It
             // resumes only when the exact upcoming tile is safe to enter.
@@ -1200,6 +1315,7 @@ function progress(dt){
             f.shieldStopped=false;
         }
         f.pos+=dt*speed*(.58+Math.min(elapsed-f.release,.84)*.5);
+        if(operation?.train===f.id&&operation.phase==='stopping'&&f.pos>=operation.stopAt){f.pos=operation.stopAt;operation.phase='waiting';syncOperation();continue;}
         for(const [i,block] of occupied){
             if(block.train!==f.id||f.pos<block.clearAt)continue;
             occupied.delete(i);
@@ -1218,6 +1334,7 @@ function progress(dt){
             if(i===-2){
                 incident(f,fleet.some(other=>other.route.end===f.next.wrong&&other.exiting)?'collision':'station');return;
             }
+            if(operation?.kind==='crossing'&&operation.train===f.id&&i===operation.tile&&['open','blocked'].includes(operation.phase)){operation.phase='blocked';operation.penalty=true;f.pos=f.edge-.001;syncOperation();break;}
             if(i===l.gate?.bridge&&!bridgeOpen){
                 incident(f,'bridge');return;
             }
@@ -1248,12 +1365,17 @@ function progress(dt){
             const correct=route.path[f.cursor]===i&&Number(route.turns[f.cursor])===t;
             if(route.path[f.cursor]===i)f.cursor++;
             visit(f,i,correct);
+            if(operation?.tile===i&&operation.train===f.id){
+                if(operation.kind==='crossing'&&operation.phase==='closed')operation.phase='passing';
+                else if(operation.kind!=='crossing'&&operation.phase==='approach'){operation.phase='stopping';operation.stopAt=f.edge-length*.5;}
+            }
             occupied.set(i,{train:f.id,clearAt:f.edge+.99});
             nameCell(i);
             tone(113,.09,.028,'triangle',0,75);
             tone(93,.078,.024,'triangle',.1,60);
             const x=i%l.w+dx[out],y=floor(i/l.w)+dy[out];
             if(x===l.w&&y===f.route.end){
+                if(operation?.train===f.id&&['open','approach'].includes(operation.phase)){incident(f,'operation-missed');return;}
                 if(mountainMission()&&f.id===l.detour.train&&!mountainDetourDone()){
                     incident(f,'mountain-detour');return;
                 }
@@ -1280,9 +1402,11 @@ function progress(dt){
             f.pos=f.edge+1.27;
             if(f.cargo){updateMission();showMessage(tr('Dostarczono ładunek pociągu ')+f.letter,1800);}
             tone(770+f.id*80,.22,.034);
-            if(fleet.every(t=>t.arrived)){endGame(true);return}
+            if(fleet.every(t=>t.arrived)&&(!operation||operation.phase==='done')){endGame(true);return}
         }
     }
+    operationClock();syncOperation();
+    if(operation&&mode==='run'&&!paused&&$('#fastForward').disabled!==operationUrgent())syncPlayback();
     updateQueue();timer();
 }
 function updateQueue(){
@@ -1290,15 +1414,15 @@ function updateQueue(){
     if(fleet.length<2)return;
     for(const f of fleet){
         const e=$('#car'+f.id);
-        const braking=f.shieldStopped||hasWorkshop('brake')&&elapsed<f.brakeUntil;
+        const braking=f.shieldStopped||operationHolds(f)||hasWorkshop('brake')&&elapsed<f.brakeUntil;
         const status=f.arrived?'done':!f.launched?'waiting':braking?'braking':'active';
         const manual=portDispatchMode()&&!f.launched,dispatch=manual?portDispatchStatus(f):null;
         const label=f.arrived?'✓':braking?'Ⅱ':manual?(dispatch.ready?'▶':dispatch.state==='spacing'?dispatch.wait+'s':'·'):!f.launched?Math.ceil(f.release-elapsed)+'s':'';
         if(e.dataset.state===status+label)continue;
         e.className='car '+status;
         e.dataset.state=status+label;
-        e.innerHTML=f.letter+(f.cargo?' ▣':'')+(label?'<small>'+label+'</small>':'');
-        e.setAttribute('aria-label',tr('Pociąg ')+f.letter+(f.cargo?tr(' z ładunkiem'):'')+(f.arrived?tr(' na stacji'):braking?tr(' zatrzymany'):f.launched?tr(' w trasie'):manual?(dispatch.ready?tr(' gotowy do ręcznego odjazdu'):tr(' czeka na ręczny odjazd')):tr(' odjazd po ')+label));
+        e.innerHTML=f.letter+(f.cargo||f.missionCargo?' ▣':'')+(label?'<small>'+label+'</small>':'');
+        e.setAttribute('aria-label',tr('Pociąg ')+f.letter+(f.cargo||f.missionCargo?tr(' z ładunkiem'):'')+(f.arrived?tr(' na stacji'):braking?tr(' zatrzymany'):f.launched?tr(' w trasie'):manual?(dispatch.ready?tr(' gotowy do ręcznego odjazdu'):tr(' czeka na ręczny odjazd')):tr(' odjazd po ')+label));
     }
 }
 function advance(dt){
@@ -1533,6 +1657,7 @@ function paint(){
     for(let i=0;i<tiles.length;i++){
         const t=tiles[i];if(t<0)continue;
         const x=i%l.w*S,y=floor(i/l.w)*S;
+        if(i===operation?.tile)operationTerrain(g,x,y);
         let motion=rotated.get(i),time=motion?stageT-motion.time:10;
         if(l.sw?.[i]){
             const alert=mode==='run'&&fleet.some(f=>f.passed.has(i))&&expected.has(i)&&expected.get(i).need!==t;
@@ -1546,6 +1671,7 @@ function paint(){
         else if(i===l.bonus)landmark(g,x,y,false,stationVisited);
         if(i===l.gate?.key)landmark(g,x,y,true,bridgeOpen);
         if(i===l.gate?.bridge)drawBridge(g,x,y);
+        if(i===operation?.tile)drawOperation(g,x,y);
         if(fleet.some(f=>f.shieldStopped&&f.next.i===i)||hasWorkshop('warning')&&runWorkshop.warning?.cells.includes(i)&&stageT<runWorkshop.warning.until){
             g.strokeStyle='#ff594e';g.lineWidth=4;g.strokeRect(x+3,y+3,S-6,S-6);
         }
@@ -1584,10 +1710,11 @@ function drawTrain(g,f){
     g.rotate(train.angle+(lost?-.27*Math.min(1,elapsedFx*5):0));
     if(lost&&!quiet)g.translate(0,-sin(Math.min(1,elapsedFx*3)*PI)*6);
     oval(g,'#301d3266',0,6,24,7);
-    const moving=mode==='run'&&!quiet&&!f.arrived&&!f.shieldStopped&&!(hasWorkshop('brake')&&elapsed<f.brakeUntil);
+    const moving=mode==='run'&&!quiet&&!f.arrived&&!f.shieldStopped&&!operationHolds(f)&&!(hasWorkshop('brake')&&elapsed<f.brakeUntil);
     const frame=moving?(round(position*16)+18)%18:0;
     const spriteY=-23+(moving?sin(s*23)>.65?1:0:0);
     g.drawImage(engineArt(f.id,frame),-25,spriteY,51,34);
+    if(f.missionCargo){bevel(g,-19,-25,19,10,'#bb6132','#f5b25c','#82442a',ink,1);line(g,'#81422c',-13,-23,-13,-17,1);line(g,'#81422c',-7,-23,-7,-17,1);}
     if(Object.keys(runWorkshop.owned).length){g.save();g.translate(-25,spriteY);g.scale(51/60,34/40);drawFittedUpgrades(g,runWorkshop.owned);g.restore()}
     g.restore();
     if(!lost&&!f.arrived){
@@ -2004,6 +2131,7 @@ function result(){
     if(newRegion)body+=postcardPreview(newRegion,true);
     if(issue==='mountain-detour')body='<canvas class="art" id="engine"></canvas><p>'+reasonText()+'</p><p>'+tr('Ustaw oba żółte rozjazdy na objazd.')+'</p>';
     if(issue==='bridge')body='<p>'+reasonText()+tr('</p><p>Kliknij pasek punktów, aby sprawdzić, jak otworzyć most.</p>');
+    if(win&&operation?.penalty)body+='<p>'+tr('Przejazd obsłużony poza wyznaczonym oknem czasu. Następnym razem zamknij rogatki, gdy pociąg jest blisko, i otwórz je po przejeździe.')+'</p>';
     if(win&&l.bonus!==null&&!stationVisited)body+=tr('<p>Przez stację z gwiazdą możesz zdobyć dodatkowe <strong>')+stationPoints+tr(' pkt</strong>.</p>');
     if(final){
         const earned=campaignId?campaignRoutes(campaignProgress,campaignId).reduce((s,r)=>s+r.stars,0):stamps.reduce((s,n)=>s+n,0);
@@ -2018,7 +2146,7 @@ function result(){
     if(onlineActive())body+='<p>'+tr(win?'Wynik wyzwania jest rozliczany online.':'Powtórz tę samą trasę, aby poprawić wynik.')+'</p>';
     if(win&&ratingNow<3)body+=tr('<p>Zdobądź 3 gwiazdki w maksymalnie ')+starLimit()+tr(' ruchach bez podpowiedzi.</p>');
     if(practice)body+=tr('<p>Trening nie zmienia wyniku kampanii.</p>');
-    const failure=issue==='mountain-detour'?tr('Pominięto obowiązkowy objazd!'):issue==='bridge'?tr('Most zamknięty!'):issue==='collision'?tr('Tor zajęty!'):issue==='station'?tr('Nie ta stacja!'):tr('Koniec toru!');
+    const failure=issue==='operation-missed'?tr('Pominięto zadanie kolejowe!'):issue==='mountain-detour'?tr('Pominięto obowiązkowy objazd!'):issue==='bridge'?tr('Most zamknięty!'):issue==='collision'?tr('Tor zajęty!'):issue==='station'?tr('Nie ta stacja!'):tr('Koniec toru!');
     show(final?tr('Kampania ukończona!'):win?(fleet.length===1?tr('Pociąg na stacji!'):tr('Wszystkie na miejscu!')):failure,body+
         (onlineActive()?choice('online-done',tr('Ranking i pojedynki')):win&&practice?choice('browse',tr('Wróć do kampanii')):nextRegionAvailable?choice('next-campaign',tr('Następna kampania: ')+tr(nextRegion.name)):final||win&&!nextAllowed?choice('browse',tr('Kampanie i trening')):win?choice('next',tr('Następny poziom')):choice('again',tr('Spróbuj ponownie')))+
         (win||onlineActive()?choice('again',tr('Powtórz trasę'),false):choice('browse',tr('Kampanie i trening'),false))+
@@ -2123,6 +2251,7 @@ $('#difficulty').onclick=()=>chooseDifficulty();
 $('#shuffle').onclick=newBoard;
 $('#go').onclick=drive;
 $('#portDispatch').onclick=manualDispatch;
+$('#operationAction').onclick=operationAction;
 $('#fastForward').onclick=changePlayback;
 $('#retry').onclick=retry;
 $('#hint').onclick=hint;
@@ -2179,6 +2308,7 @@ window.addEventListener('resize',resize);
 // physics substeps, timer and scoring; never accelerate the ranked replay.
 function advanceOfflineFrame(dt){
     if(onlineActive())return;
+    if(operationUrgent()&&playbackRate!==1){playbackRate=1;syncPlayback();}
     advance(mode==='run'?dt*playbackRate:dt);
 }
 function tick(now){

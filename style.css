@@ -583,3 +583,14 @@ header{gap:clamp(8px,2vw,18px)}
 .release-list li{margin:5px 0}.release-checks{border-top:1px solid #6f8599;padding-top:8px}
 .release-checks[hidden]{display:none}.release-checks p{font-size:.92em;line-height:1.35}
 #releaseStore{display:block;text-align:center;text-decoration:none}
+
+
+/* A single large action button for the active campaign operation. Never
+   obscure track tiles or squeeze the existing dispatch/workshop controls. */
+.operation-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;width:min(94vw,540px);min-height:44px;padding:3px 6px;font-size:12px;line-height:1.1;--px:2px}
+.operation-info{display:flex;flex-direction:column;min-width:0;gap:3px;flex:1;text-align:left;color:#fff4d2}
+.operation-info small{color:#d2e6f5;font-weight:600;white-space:normal}
+.operation-bar .key{min-height:44px;min-width:104px;width:auto;padding:3px 8px 6px;font-weight:900;font-size:12px;--p:2px}
+.operation-bar[data-state="urgent"] .key:not(:disabled){--surface:#ffba29;--low:#ce611d;--hi:#fff199;color:#2d2031}
+.operation-bar[data-state="done"] .operation-info strong{color:#65f4c7}
+@media (max-height:540px) and (orientation:landscape){.operation-bar{min-height:38px;max-width:440px;font-size:11px}.operation-bar .key{min-height:38px}}

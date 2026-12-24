@@ -7,8 +7,8 @@ function seededRandom(seed) {
 }
 const originalCampaigns=Object.freeze([
     {id:'city',name:'Miasto',description:'Rozwoź pasażerów. Opanuj tory, objazdy i pierwsze dwa pociągi.',icon:'▦',tiers:[0,1,2,3,4,5,6,7],seed:0x24971a20},
-    {id:'mountain',name:'Góry',description:'W górach objazd jest obowiązkowy. Odwiedź oznaczone stacje i otwórz pierwszy most.',icon:'▲',tiers:[4,5,6,8,9,10,12,13],seed:0x4ab732c1},
-    {id:'port',name:'Port',description:'Zostań dyspozytorem portu. Wypuszczaj składy B i C ręcznie po zwolnieniu toru i ustawiaj rozjazdy.',icon:'◆',tiers:[7,10,11,12,14,15,16,19],seed:0x793123de}
+    {id:'mountain',name:'Góry',description:'W górach objazd jest obowiązkowy. Zatrzymuj się po pasażerów i otwieraj mosty.',icon:'▲',tiers:[4,5,6,8,9,10,12,13],seed:0x4ab732c1},
+    {id:'port',name:'Port',description:'Zostań dyspozytorem portu. Wypuszczaj składy ręcznie i załaduj kontenery w terminalu.',icon:'◆',tiers:[7,10,11,12,14,15,16,19],seed:0x793123de}
 ].map(c=>Object.freeze({...c,tiers:Object.freeze(c.tiers)})));
 const polishRegionDetails=Object.freeze({
   "city": {
@@ -71,7 +71,7 @@ const polishCampaigns=Object.freeze([...originalCampaigns, ...[
   {
     "id": "mazury",
     "name": "Warmia i Mazury",
-    "description": "Wśród jezior prowadź pociągi przez rozjazdy i mosty.",
+    "description": "Wśród jezior prowadź pociągi przez rozjazdy i obsługuj przejazdy drogowe.",
     "icon": "≈",
     "tiers": [
       2,
@@ -89,7 +89,7 @@ const polishCampaigns=Object.freeze([...originalCampaigns, ...[
   {
     "id": "podlasie",
     "name": "Podlasie",
-    "description": "Przeprowadź składy przez leśne odcinki i kontroluj rozjazdy.",
+    "description": "Przeprowadź składy przez leśne odcinki i zamykaj rogatki w odpowiednim czasie.",
     "icon": "♣",
     "tiers": [
       3,
@@ -107,7 +107,7 @@ const polishCampaigns=Object.freeze([...originalCampaigns, ...[
   {
     "id": "wielkopolska",
     "name": "Wielkopolska",
-    "description": "Zarządzaj rozjazdami na otwartej trasie i zwiększaj liczbę pociągów.",
+    "description": "Zarządzaj rozjazdami i rogatkami na otwartych trasach Wielkopolski.",
     "icon": "▥",
     "tiers": [
       2,
@@ -125,7 +125,7 @@ const polishCampaigns=Object.freeze([...originalCampaigns, ...[
   {
     "id": "dolny-slask",
     "name": "Dolny Śląsk",
-    "description": "Wśród sudeckich wzgórz opanuj obowiązkowe objazdy i mosty.",
+    "description": "Wśród sudeckich wzgórz opanuj objazdy, postoje pasażerskie i mosty.",
     "icon": "▲",
     "tiers": [
       4,
@@ -143,7 +143,7 @@ const polishCampaigns=Object.freeze([...originalCampaigns, ...[
   {
     "id": "gorny-slask",
     "name": "Górny Śląsk",
-    "description": "Prowadź kilka składów przez przemysłowe węzły kolejowe.",
+    "description": "Prowadź składy przez przemysłowe węzły i ładuj kontenery.",
     "icon": "▦",
     "tiers": [
       6,
@@ -161,7 +161,7 @@ const polishCampaigns=Object.freeze([...originalCampaigns, ...[
   {
     "id": "bieszczady",
     "name": "Bieszczady",
-    "description": "Wygraj z długimi objazdami i mostami w karpackich dolinach.",
+    "description": "Pokonuj długie objazdy i obsługuj pasażerów w karpackich dolinach.",
     "icon": "▲",
     "tiers": [
       4,
@@ -179,7 +179,7 @@ const polishCampaigns=Object.freeze([...originalCampaigns, ...[
   {
     "id": "zachodnie-pomorze",
     "name": "Pomorze Zachodnie",
-    "description": "Wypuszczaj składy ręcznie po zwolnieniu toru przy wybrzeżu.",
+    "description": "Wypuszczaj składy ręcznie i obsługuj terminal kontenerowy przy wybrzeżu.",
     "icon": "◆",
     "tiers": [
       7,
@@ -197,7 +197,7 @@ const polishCampaigns=Object.freeze([...originalCampaigns, ...[
   {
     "id": "malopolska",
     "name": "Małopolska",
-    "description": "Rozwiązuj złożone układy torów i rozjazdów w rejonie Krakowa.",
+    "description": "Rozwiązuj złożone układy torów i zatrzymuj się na przystankach pasażerskich.",
     "icon": "▦",
     "tiers": [
       4,
