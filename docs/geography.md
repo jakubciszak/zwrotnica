@@ -51,3 +51,35 @@ scheduled train service, nor represent rail infrastructure as complete or live.
   [Wolin National Park](https://wopn.gov.pl/) provide additional context.
 
 Natural Earth source SHA-256: `239eec57ac17f100a11e2536cffc56752c318b50ae765b0918ff7aab4ce8f255`.
+
+## Regional postcards
+
+Each postcard includes two original, stylized pixel-art interpretations of real
+landmarks; the illustrations are embedded in the game and rendered on canvas.
+They are not photographs, not navigational maps and not copied from the sources.
+Reference facts were checked against the following institutional tourism, park,
+museum and heritage websites:
+
+- Mazovia: [Warsaw tourism](https://go2warsaw.pl/en/one-day-in-warsaw/), [Old Town](https://go2warsaw.pl/en/old-town/).
+- Podhale and Tatras: [Tatra National Park](https://tpn.gov.pl/tatra-national-park).
+- Pomerania and Hel: [National Maritime Museum](https://nmm.pl/dar-pomorza/), [Pomorskie Travel](https://pomorskie.travel/obiekt/latarnia-morska-hel/).
+- Masuria: [Polish tourism board: Warmia and Mazury](https://www.polska.travel/warminsko-mazurskie/), [Boyen Fortress](https://www.polska.travel/swieto-twierdzy-boyen-operacja-boyen-2025/).
+- Podlasie: [UNESCO Białowieża](https://whc.unesco.org/en/list/33/), [Podlaskie Travel](https://podlaskie.travel/odkryj/dziedzictwo-kulturowe/swiat-jak-z-bajki-kraina-otwartych-okiennic).
+- Greater Poland: [City of Poznań](https://kultura.poznan.pl/mim/kultura/news/historia%2Cc%2C8/kiedy-koziolki-wrocily-do-domu%2C283055.html), [Gniezno](https://www.gniezno.eu/atrakcje/atrakcja/846/).
+- Lower Silesia: [Wrocław tourism](https://visitwroclaw.eu/atrakcje/rynek-i-ratusz/), [Railway Museum](https://muzeumkolejnictwa.pl/).
+- Upper Silesia: [City of Katowice](https://katowice.eu/Strony/Nikiszowiec.aspx), [Silesian Museum](https://muzeumslaskie.pl/zaplanuj-wizyte/).
+- Bieszczady: [National Park](https://bdpn.gov.pl/), [Podkarpackie tourism](https://podkarpackie.travel/produkt/bieszczadzka-kolejka-lesna).
+- West Pomerania: [Wolin National Park](https://wopn.gov.pl/bip), [Świnoujście museum](https://muzeum.swinoujscie.pl/).
+- Lesser Poland: [Wawel Royal Castle](https://wawel.krakow.pl/o-muzeum), [UNESCO Wieliczka](https://whc.unesco.org/en/list/32/).
+- London: [Big Ben](https://www.visitlondon.com/things-to-do/sightseeing/london-attraction/big-ben), [London tourism bridges](https://www.visitlondon.com/things-to-do/sightseeing/london-attraction/bridge).
+- Highlands: [VisitScotland Fort William](https://www.visitscotland.com/places-to-go/fort-william), [rail tours](https://www.visitscotland.com/planning/travel-in-scotland/train/tours).
+- Liverpool: [VisitLiverpool waterfront](https://www.visitliverpool.com/explore/liverpool-city-centre/waterfront/).
+- Chicago: [Choose Chicago Loop](https://www.choosechicago.com/neighborhoods/loop/).
+- Colorado: [Denver Union Station](https://www.denverunionstation.com/about/our-history/), [Red Rocks architecture](https://www.redrocksonline.com/our-story/architecture/).
+- Seattle: [Space Needle](https://www.spaceneedle.com/about/), [Pike Place Market](https://www.pikeplacemarket.org/about-pike-place-market/).
+
+The initial region postcard is accessible from the first route selector, and
+every unlocked region can be revisited from the map. Newly available regions
+appear on victory; revealing earned rewards does not affect campaign progress.
+The regional postcard viewer records only local presentation history; it is
+not part of the campaign save, sync or award calculation.

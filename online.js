@@ -28,7 +28,7 @@
         nativePort.postMessage('ready');
     });
     let pending=read(pendingKey,[]);if(!Array.isArray(pending))pending=[];
-    let current=null,proof=null,dialog,body,busy=false,flushing=null,lastStatus='',volatileProfile=false;
+    let current=null,proof=null,dialog,heading,body,busy=false,flushing=null,lastStatus='',volatileProfile=false;
     const status=(pl,en)=>lastStatus=txt(pl,en);
     function configOK(c){return c&&['daily','duel'].includes(c.kind)&&/^([df]):[\w-]+$/.test(c.id)&&Number.isInteger(c.level)&&c.level>=0&&c.level<20&&Number.isInteger(c.seed)&&c.seed>=0&&c.seed<=0xffffffff&&['easy','normal','hard'].includes(c.difficulty);}
     function board(config){
@@ -53,6 +53,138 @@
             return response;
         }finally{clearTimeout(timeout)}
     }
+    // Cloud backups are opt-in and bound to the verified Google profile, not to
+    // a guest alias, a device ID, the driver's name or the local age fields.
+    const cloudKey='switchyard:campaign-cloud:1',cloudCountries=['pl','gb','us'];
+    let cloudRunning=null,cloudTimer=null,cloudMessage='',cloudConflicts={},googleEntry=false,cloudDirty=false;
+    const cloudEnabled=()=>adult()&&profile?.googleSession===true&&read(cloudKey,null)===profile.alias;
+    function cloudLabel(){
+        const title=document.getElementById('homeGoogleTitle'),hint=document.getElementById('homeGoogleHint');
+        if(!title||!hint)return;
+        document.getElementById('homeGoogle').hidden=ageMode==='restricted';
+        title.textContent=adult()&&profile?.googleSession?txt('Kopia kampanii','Campaign backup'):txt('Zaloguj się przez Google','Sign in with Google');
+        hint.textContent=!cloudEnabled()?(adult()&&profile?.googleSession?txt('Włącz kopię postępów','Enable progress backup'):txt('Zaloguj się, by zachować postępy','Sign in to keep your progress')):cloudMessage||txt('Kopia zapasowa włączona','Backup enabled');
+    }
+    function cloudStatus(pl,en){cloudMessage=txt(pl,en);cloudLabel();}
+    function localCampaign(country){try{const raw=JSON.parse(localStorage.getItem(campaignStorageKey(country)));if(raw?.version!==1)return null;const normalized=cloudNormalizeCampaign(country,raw);if(!validLayoutSeed(raw.layoutSeed)&&!write(campaignStorageKey(country),normalized))throw Error('storage');return normalized;}catch{return null;}}
+    const sameSave=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+    function archiveKey(country){return 'switchyard:campaign-cloud-recovery:1:'+profile.alias+':'+country;}
+    function archive(country,save){
+        const entries=read(archiveKey(country),[]);if(!Array.isArray(entries))return false;
+        if(entries.some(entry=>sameSave(entry,save)))return true;
+        // Do not discard recovery copies silently. The player can restore one
+        // without using the cloud; clearing app data removes all local copies.
+        if(entries.length>=4)return false;
+        return write(archiveKey(country),[...entries,save]);
+    }
+    function applyCloud(country,save,before){
+        if(!sameSave(localCampaign(country),before))return false;
+        if(country===gameCountry&&!window.SwitchyardGame?.cloudSafe?.())return false;
+        if(!write(campaignStorageKey(country),save))return false;
+        if(country===gameCountry)window.SwitchyardGame?.cloudReload?.();
+        return true;
+    }
+    function cloudSchedule(){
+        if(!cloudEnabled())return;
+        if(cloudRunning){cloudDirty=true;return;}
+        cloudStatus('Oczekujące zmiany','Changes pending');
+        clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>cloudSync(),1600);
+    }
+    async function cloudSync(){
+        if(!cloudEnabled())return;
+        if(cloudRunning)return cloudRunning;
+        cloudDirty=false;
+        const owner=profile.token,allowed=()=>cloudEnabled()&&profile?.token===owner;
+        cloudStatus('Synchronizuję…','Syncing…');
+        cloudRunning=(async()=>{
+            const {campaigns}=await request('/v1/campaigns','GET',undefined,owner);
+            if(!allowed()||!campaigns||typeof campaigns!=='object')return;
+            const conflicts={};let deferred=false;
+            for(const country of cloudCountries){
+                if(!allowed())return;
+                const local=localCampaign(country),entry=campaigns[country];
+                if(entry&&(!Number.isSafeInteger(entry.revision)||entry.revision<1||entry.save?.version!==1||!validLayoutSeed(entry.save.layoutSeed)))throw Error('invalid_backup');
+                const remote=entry?cloudNormalizeCampaign(country,entry.save):null;
+                if(entry&&!sameSave(remote,entry.save))throw Error('invalid_backup');
+                if(!local&&!remote)continue;
+                const merged=local&&remote?mergeCloudCampaign(country,local,remote):(local||remote);
+                if(!merged){conflicts[country]={local,remote,revision:entry.revision};continue;}
+                if(!sameSave(merged,remote)){
+                    // If we cannot safely apply the merge locally yet, defer
+                    // both sides so a running attempt never changes worlds.
+                    if(!sameSave(merged,local)&&country===gameCountry&&!window.SwitchyardGame?.cloudSafe?.()){deferred=true;continue;}
+                    if(!sameSave(localCampaign(country),local)){deferred=true;continue;}
+                    const result=await request('/v1/campaigns/'+country,'POST',{revision:entry?.revision||0,save:merged},owner);
+                    if(!allowed())return;
+                    if(result.revision!==(entry?.revision||0)+1)throw Error('invalid_revision');
+                }
+                if(!sameSave(merged,local)&&!applyCloud(country,merged,local)){deferred=true;continue;}
+            }
+            if(!allowed())return;
+            cloudConflicts=conflicts;
+            if(Object.keys(conflicts).length)cloudStatus('Dwie wersje zapisu – wybierz','Two saves – choose');
+            else if(deferred)cloudStatus('Zsynchronizuję po powrocie do menu','Sync when back in menu');
+            else cloudStatus('Kopia aktualna','Backup up to date');
+        })().catch(e=>{if(allowed())cloudStatus(e.status===409?'Kopia zmieniła się – odśwież':'Kopia czeka na połączenie',e.status===409?'Backup changed – refresh':'Backup waiting for connection');}).finally(()=>{cloudRunning=null;if(cloudDirty)cloudSchedule();});
+        return cloudRunning;
+    }
+    function cloudStop(){clearTimeout(cloudTimer);cloudConflicts={};cloudMessage='';try{localStorage.removeItem(cloudKey)}catch{}cloudLabel();}
+    async function resolveCloud(country,useCloud){
+        const conflict=cloudConflicts[country];if(!cloudEnabled()||!conflict)return;
+        if(!window.SwitchyardGame?.cloudSafe?.())throw Error('return_to_menu');
+        const owner=profile.token;
+        if(!sameSave(localCampaign(country),conflict.local)){await cloudSync();return;}
+        // A conflict choice always preserves the other version locally before
+        // touching the selected save. A stale revision can never overwrite it.
+        if(!archive(country,useCloud?conflict.local:conflict.remote))throw Error('recovery_storage');
+        if(useCloud){
+            const latest=await request('/v1/campaigns','GET',undefined,owner);
+            if(profile?.token!==owner||!cloudEnabled())return;
+            const entry=latest.campaigns?.[country];
+            if(entry?.revision!==conflict.revision||!sameSave(entry.save,conflict.remote))throw {status:409};
+            if(!applyCloud(country,conflict.remote,conflict.local))throw Error('local_changed');
+        }else{
+            const result=await request('/v1/campaigns/'+country,'POST',{revision:conflict.revision,save:conflict.local},owner);
+            if(result.revision!==conflict.revision+1)throw Error('invalid_revision');
+        }
+        if(profile?.token===owner&&cloudEnabled()){delete cloudConflicts[country];await cloudSync();}
+    }
+    function renderCloud(target){
+        if(!profile?.googleSession)return;
+        if(!cloudEnabled()){
+            target.append(note(txt('Zapisuj prywatnie na serwerze gry trasy, gwiazdki, punkty i warsztat, aby odzyskać je na innym urządzeniu po zalogowaniu przez Google. Imię i wygląd maszynisty pozostają lokalne.','Privately back up routes, stars, points and workshop purchases to the game server to restore them on another device after Google sign-in. Driver name and appearance stay local.')));
+            target.append(button(txt('Włącz kopię kampanii','Enable campaign backup'),()=>work(async()=>{if(!write(cloudKey,profile.alias))throw Error('storage');await cloudSync();await load();}),true));return;
+        }
+        target.append(note(cloudMessage||txt('Kopia zapasowa włączona','Backup enabled'),'sw-online-status'));
+        target.append(button(txt('Synchronizuj teraz','Sync now'),()=>work(async()=>{await cloudSync();await load();})));
+        target.append(button(txt('Wstrzymaj synchronizację','Pause backup'),()=>work(async()=>{cloudStop();await load();})));
+        for(const [country,entry] of Object.entries(cloudConflicts)){
+            const card=el('div',undefined,'sw-online-duel');
+            card.append(el('strong',txt('Dwa różne zapisy: ','Two different saves: ')+country.toUpperCase()));
+            const completed=save=>Object.values(save.routes).reduce((n,r)=>n+r.length,0);
+            card.append(note(txt('Urządzenie: ','Device: ')+completed(entry.local)+' · '+txt('Chmura: ','Cloud: ')+completed(entry.remote)+' '+txt('tras','routes')));
+            card.append(note(txt('Wersje nie zostały połączone. Wybranie jednej zachowa drugą w lokalnej kopii odzyskiwania.','Neither save has been overwritten. Selecting one keeps the other in local recovery storage.')));
+            card.append(button(txt('Użyj kopii z chmury','Use cloud save'),()=>work(async()=>{await resolveCloud(country,true);await load();})));
+            card.append(button(txt('Zachowaj wersję z urządzenia w chmurze','Keep device save in cloud'),()=>work(async()=>{await resolveCloud(country,false);await load();})));
+            target.append(card);
+        }
+        for(const country of cloudCountries){
+            const copies=read(archiveKey(country),[]);
+            if(!Array.isArray(copies))continue;
+            copies.forEach((save,i)=>target.append(button(txt('Przywróć kopię lokalną ','Restore local recovery copy ')+country.toUpperCase()+' #'+(i+1),()=>work(async()=>{
+                if(!cloudEnabled())return;
+                if(!window.SwitchyardGame?.cloudSafe?.())throw Error('return_to_menu');
+                const current=localCampaign(country),copies=read(archiveKey(country),[]);
+                if(!copies[i]||!sameSave(copies[i],save))return;
+                // Swap with the current device save (rather than discarding it).
+                const next=copies.filter((_,k)=>k!==i);if(current&&!next.some(x=>sameSave(x,current)))next.push(current);
+                if(!write(archiveKey(country),next))throw Error('recovery_storage');
+                if(!applyCloud(country,save,current)){write(archiveKey(country),copies);throw Error('local_changed');}
+                await cloudSync();await load();
+            }))));
+        }
+    }
+
     function queue(){write(pendingKey,pending);}
     async function flush(){
         if(!adult())return;
@@ -95,16 +227,20 @@
     function button(label,fn,primary=false){const b=el('button',label,'sw-online-button'+(primary?' sw-online-primary':''));b.type='button';b.onclick=fn;return b;}
     function section(title){const e=el('section');e.append(el('h3',title));body.append(e);return e;}
     function note(value,cls=''){return el('p',value,'sw-online-note '+cls);}
-    function header(){body.replaceChildren();body.append(el('h2',txt('Rozgrywka online','Online play')));}
+    function header(title=txt('Rozgrywka online','Online play')){body.replaceChildren();heading.textContent=title;dialog.scrollTop=0;}
     function clearGoogleFlow(){googleGeneration++;googleFlow=null;heldReturn=null;try{localStorage.removeItem(nativeKey)}catch{}}
-    function close(starting=false){body?.querySelectorAll('.sw-age-fields input').forEach(input=>input.value='');clearGoogleFlow();if(dialog?.open)dialog.close();if(!starting)window.SwitchyardGame?.resume();}
+    function close(starting=false){googleEntry=false;body?.querySelectorAll('.sw-age-fields input').forEach(input=>input.value='');clearGoogleFlow();if(dialog?.open)dialog.close();if(!starting)window.SwitchyardGame?.resume();}
     function makeDialog(){
-        dialog=el('dialog',undefined,'sw-online-dialog');dialog.id='switchyard-online-dialog';dialog.setAttribute('aria-label',txt('Rozgrywka online','Online play'));
+        dialog=el('dialog',undefined,'sw-online-dialog');dialog.id='switchyard-online-dialog';dialog.setAttribute('aria-labelledby','sw-online-title');
         const x=button('×',()=>close());x.classList.add('sw-online-close');x.setAttribute('aria-label',txt('Zamknij','Close'));
-        body=el('div');dialog.append(x,body);document.body.append(dialog);
+        const bar=el('div',undefined,'sw-online-heading');heading=el('h2',txt('Rozgrywka online','Online play'));heading.id='sw-online-title';bar.append(heading,x);
+        body=el('div');dialog.append(bar,body);document.body.append(dialog);
         dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
     }
     function message(e){
+        if(e.message==='return_to_menu')return txt('Wróć do menu głównego, aby wybrać zapis.','Return to the main menu to choose a save.');
+        if(e.message==='recovery_storage')return txt('Nie udało się zachować drugiego zapisu lokalnie. Żaden zapis nie został nadpisany.','Could not save the second version locally. Neither save was overwritten.');
+        if(e.message==='local_changed'||e.message==='campaign_conflict')return txt('Zapis zmienił się. Odśwież i spróbuj ponownie.','The save changed. Refresh and retry.');
         if(e.status===429)return txt('Za dużo prób. Odczekaj chwilę.','Too many requests. Try again shortly.');
         if(e.status===409)return txt('Ten pojedynek ma już dwóch uczestników.','This duel already has two players.');
         if(e.status===404)return txt('Nie ma takiego pojedynku lub zaproszenie wygasło.','Duel not found or invitation expired.');
@@ -161,7 +297,7 @@
         if(!adult()){showAccess();return;}
         clearGoogleFlow();const generation=googleGeneration,original=profile;
         header();
-        body.append(note(txt('Google służy wyłącznie do uwierzytelnienia profilu online. Gra nie prosi o e-mail, nazwisko ani dostęp do plików. Kampanie, imię i wygląd maszynisty pozostają na tym urządzeniu.','Google only authenticates your online profile. The game does not request your email, name or file access. Campaigns, driver name and appearance stay on this device.')));
+        body.append(note(txt('Google służy wyłącznie do uwierzytelnienia profilu online. Gra nie prosi o e-mail, nazwisko ani dostęp do plików. Kopie kampanii są opcjonalne. Imię i wygląd maszynisty pozostają na tym urządzeniu.','Google only authenticates your online profile. The game does not request your email, name or file access. Campaign backups are optional. Driver name and appearance stay on this device.')));
         body.append(button(txt('Anuluj','Cancel'),googleBack));
         try{
             const available=await request('/v1/auth/google/enabled','GET',undefined,null);
@@ -239,11 +375,12 @@
             if(googleFlow!==flow||!dialog.open)return;
             if(done.retainedGuest&&flow.original&&!flow.separate)pending=pending.map(item=>item?.token===flow.original.token?{...item,token:done.token}:item);
             const previousGuest=flow.separate&&flow.original?{token:flow.original.token,alias:flow.original.alias}:null;
+            if(read(cloudKey,null)!==done.alias)cloudStop();
             profile={token:done.token,alias:done.alias,googleLinked:true,googleSession:true,...(previousGuest?{previousGuest}:{})};
             volatileProfile=!write(profileKey,profile);queue();
             if(flow.separate){leave();window.SwitchyardGame?.exitChallenge?.();}
             clearGoogleFlow();
-            status('Zalogowano przez Google.','Signed in with Google.');
+            status('Zalogowano przez Google.','Signed in with Google.');cloudLabel();
             await load();
         }catch(e){
             if(googleFlow!==flow||!dialog.open)return;
@@ -265,10 +402,11 @@
         body.append(button(txt('Wyloguj z Google','Sign out of Google'),()=>work(async()=>{
             await flush();
             if(pending.some(item=>item?.token===profile.token)){body.prepend(note(txt('Są niewysłane wyniki. Połącz się i odśwież je przed wylogowaniem.','There are unsent scores. Connect and refresh them before signing out.'),'sw-online-error'));return;}
+            if(cloudEnabled())await cloudSync();
             const result=await request('/v1/auth/google/logout','POST',{});
             if(result.loggedOut!==true)throw Error('logout');
             const parked=profile.previousGuest;
-            profile=validProfile(parked)?parked:null;volatileProfile=!write(profileKey,profile);queue();leave();window.SwitchyardGame?.exitChallenge?.();
+            cloudStop();profile=validProfile(parked)?parked:null;cloudLabel();volatileProfile=!write(profileKey,profile);queue();leave();window.SwitchyardGame?.exitChallenge?.();
             status('Wylogowano z Google.','Signed out of Google.');
             if(profile)await load();else showOptIn();
         }),true));
@@ -302,10 +440,11 @@
         if(duel.players.length===2&&duel.players.every(p=>p.result))card.append(button(txt('Rewanż (nowy kod)','Rematch (new code)'),()=>work(async()=>{await request('/v1/duels','POST',{level:cfg.level,difficulty:cfg.difficulty});await load();})));
         target.append(card);
     }
-    function resetCurrentProfile(){
+    function resetCurrentProfile(deleted=false){
         const old=profile;
         pending=pending.filter(item=>item?.token!==old?.token);
-        profile=validProfile(old?.previousGuest)?old.previousGuest:null;
+        if(deleted&&old?.alias){for(const country of cloudCountries){try{localStorage.removeItem(archiveKey(country))}catch{}}}
+        cloudStop();profile=validProfile(old?.previousGuest)?old.previousGuest:null;cloudLabel();
         write(profileKey,profile);queue();leave();window.SwitchyardGame?.exitChallenge?.();
     }
     async function showOptInOrLoad(){if(profile)await load();else showOptIn();}
@@ -329,7 +468,7 @@
         if(volatileProfile)body.append(note(txt('To urządzenie blokuje zapis profilu. Profil będzie dostępny tylko w tej sesji.','This device blocks profile storage. The profile only lasts for this session.'),'sw-online-error'));
         const owned=pending.filter(item=>item?.token===profile.token).length;
         if(owned)body.append(note(txt('Wyniki oczekujące: ','Pending scores: ')+owned));
-        if(profile.googleSession){body.append(note(txt('Zalogowano przez Google','Signed in with Google'),'sw-online-status'));body.append(button(txt('Wyloguj z Google','Sign out of Google'),googleLogout));}
+        if(profile.googleSession){body.append(note(txt('Zalogowano przez Google','Signed in with Google'),'sw-online-status'));if(cloudEnabled())await cloudSync();renderCloud(section(txt('Kopia kampanii','Campaign backup')));body.append(button(txt('Wyloguj z Google','Sign out of Google'),googleLogout));cloudLabel();}
         else {if(profile.googleLinked)body.append(note(txt('Profil połączony z Google','Profile linked to Google'),'sw-online-status'));body.append(googleButton());}
         const d=section(txt('Wyzwanie dnia','Daily challenge'));
         d.append(note(daily.date+' UTC · '+txt('plansza ','board ')+(daily.config.level+1)+txt(' · normalny',' · normal')));
@@ -353,17 +492,18 @@
         if(!duels.length)f.append(note(txt('Nie masz jeszcze pojedynków.','No duels yet.')));else duels.forEach(duel=>renderDuel(f,duel));
         body.append(button(txt('Odśwież wyniki','Refresh scores'),()=>work(load)));
         body.append(button(txt('Usuń profil online','Delete online profile'),()=>{
-            header();body.append(note(txt('Usuwasz swój pseudonim, wyniki rankingowe i pojedynki (również wyniki przeciwników z tych pojedynków). Postępy kampanii pozostaną.','This deletes your alias, ranked scores and duels (including opponents’ scores in those duels). Campaign progress stays intact.')));
-            body.append(button(txt('Tak, usuń profil','Yes, delete profile'),()=>work(async()=>{await request('/v1/me','DELETE');resetCurrentProfile();await showOptInOrLoad();})));body.append(button(txt('Anuluj','Cancel'),()=>work(load),true));
+            header();body.append(note(txt('Usuwasz swój pseudonim, wyniki rankingowe i pojedynki (również wyniki przeciwników z tych pojedynków). Kopia kampanii na serwerze zostanie usunięta. Postępy na tym urządzeniu pozostaną.','This deletes your alias, ranked scores and duels (including opponents’ scores in those duels). The server campaign backup will be deleted. Campaign progress on this device stays intact.')));
+            body.append(button(txt('Tak, usuń profil','Yes, delete profile'),()=>work(async()=>{await request('/v1/me','DELETE');resetCurrentProfile(true);await showOptInOrLoad();})));body.append(button(txt('Anuluj','Cancel'),()=>work(load),true));
         }));
     }
     function showLocalPrivacy(){
-        body.replaceChildren(el('h2',txt('Prywatność i usunięcie danych','Privacy and deleting data')));
-        body.append(note(txt('Twórca: Jakub Ciszak, j.ciszak@gmail.com. Gra lokalna nie wymaga konta. Postępy, imię i wygląd maszynisty, ustawienia i kolekcja pozostają na urządzeniu. Nie ma reklam ani śledzenia reklamowego.','Developer: Jakub Ciszak, j.ciszak@gmail.com. Local play needs no account. Progress, driver name and appearance, settings and collection stay on your device. There are no ads or advertising tracking.')));
+        header(txt('Prywatność i usunięcie danych','Privacy and deleting data'));
+        body.append(note(txt('Twórca: Jakub Ciszak, j.ciszak@gmail.com. Gra lokalna nie wymaga konta. Postępy są lokalne, chyba że dorosły użytkownik zaloguje się przez Google i włączy kopię kampanii. Imię i wygląd maszynisty oraz ustawienia pozostają na urządzeniu. Nie ma reklam ani śledzenia reklamowego.','Developer: Jakub Ciszak, j.ciszak@gmail.com. Local play needs no account. Progress stays local unless an adult signs in with Google and enables campaign backup. Driver name and appearance and settings stay on your device. There are no ads or advertising tracking.')));
         body.append(note(txt('Datę urodzenia wykorzystujemy tylko na urządzeniu, aby dobrać funkcje. Nie zapisujemy ani nie wysyłamy daty. Nieznany wiek oznacza grę lokalną.','Birth date is used only on the device to choose appropriate features. We do not save or send the date. Unknown age means local play.')));
         body.append(note(txt('Jeśli masz już konto online, możesz poprosić o jego usunięcie bez logowania lub tworzenia nowego konta. Poproś rodzica lub opiekuna o kontakt z twórcą: j.ciszak@gmail.com. Podaj publiczny pseudonim, jeżeli go znasz. Nigdy nie wysyłaj hasła, tokenu ani kodu logowania. Twórca może poprosić o potwierdzenie własności.','If you already have an online account, you can request deletion without signing in or creating another account. Ask a parent or guardian to contact the developer at j.ciszak@gmail.com. Provide your public alias if known. Never send passwords, tokens or login codes. The developer may request ownership confirmation.')));
         if(profile)body.append(note(txt('Pseudonim zapisany na tym urządzeniu: ','Alias saved on this device: ')+profile.alias));
         body.append(note(txt('Opcjonalny profil online przechowuje publiczny losowy pseudonim, wyniki, pojedynki i token sesji; Google OpenID może połączyć stały identyfikator konta. Wyniki dzienne wygasają po 120 dniach, pojedynki po 30 dniach. Serwer tymczasowo używa adresu IP do ograniczania nadużyć. Nie pobiera imienia, e-maila ani awatara z Google.','An optional online profile stores a random public alias, scores, duels and a session token; Google OpenID can link a stable account ID. Daily scores expire after 120 days, duels after 30 days. The server temporarily uses IP addresses to limit abuse. It does not retrieve a name, email or avatar from Google.')));
+        body.append(note(txt('Opcjonalna kopia kampanii zapisuje prywatnie na koncie trasy, gwiazdki, punkty, losowe ziarna plansz i zakupy w warsztacie. Nie zapisuje imienia ani awatara. Usunięcie profilu usuwa również kopię serwerową.','Optional campaign backup privately stores routes, stars, points, random board seeds and workshop purchases in the account. It does not store driver name or avatar. Deleting the profile also deletes the server backup.')));
         body.append(note(txt('Instrukcja usunięcia konta: https://jakubciszak.github.io/zwrotnica/delete-account.html. Pełna polityka: https://jakubciszak.github.io/zwrotnica/privacy.html. To adresy informacyjne; gra nie otworzy ich automatycznie.','Account deletion instructions: https://jakubciszak.github.io/zwrotnica/delete-account.html. Full policy: https://jakubciszak.github.io/zwrotnica/privacy.html. These are informational addresses; the game does not open them automatically.')));
         body.append(note(txt('Dane zapisane na urządzeniu możesz usunąć, czyszcząc dane aplikacji lub witryny. Nie usuwa to konta na serwerze.','You can remove on-device data by clearing the app or site storage. This does not delete a server-side account.')));
         body.append(button(txt('Wróć do gry','Return to game'),()=>close(),true));
@@ -374,13 +514,13 @@
         showLocalPrivacy();
     }
     function showOffline(){
-        body.replaceChildren(el('h2',txt('Graj lokalnie','Play locally')));
+        header(txt('Graj lokalnie','Play locally'));
         body.append(note(txt('Kampanie, trening, kolekcja lokomotyw i personalizacja maszynisty są dostępne bez konta i internetu.','Campaigns, practice, locomotive collection and driver customization are available without an account or internet.')));
         body.append(button(txt('Wróć do gry','Return to game'),()=>close(),true));
         body.append(button(txt('Prywatność i usunięcie danych','Privacy and deleting data'),showLocalPrivacy));
     }
     function showAgeGate(){
-        body.replaceChildren(el('h2',txt('Data urodzenia','Date of birth')));
+        header(txt('Data urodzenia','Date of birth'));
         body.append(note(txt('Wprowadź swoją datę urodzenia, aby dopasować funkcje gry. Data nie zostanie zapisana ani wysłana. Możesz także wrócić do gry.','Enter your date of birth to tailor game features. The date will not be saved or sent. You can also return to the game.')));
         const row=el('div',undefined,'sw-age-fields');
         const field=(label,placeholder,length)=>{
@@ -396,8 +536,8 @@
             // Date lives solely in this callback and input fields, which are erased immediately.
             const age=today.getFullYear()-y-Number(today.getMonth()+1<m||(today.getMonth()+1===m&&today.getDate()<d));
             day.value=month.value=year.value='';
-            if(age>=18){ageMode='adult';showAccess();}
-            else {ageMode='restricted';write(restrictionKey,true);clearGoogleFlow();showOffline();}
+            if(age>=18){ageMode='adult';cloudLabel();showAccess();}
+            else {ageMode='restricted';write(restrictionKey,true);clearGoogleFlow();cloudLabel();showOffline();}
         },true));
         body.append(button(txt('Wróć do gry','Return to game'),()=>close()));
         body.append(button(txt('Prywatność i usunięcie danych','Privacy and deleting data'),()=>{day.value=month.value=year.value='';showLocalPrivacy();}));
@@ -406,13 +546,17 @@
         if(ageMode==='restricted'){showOffline();return;}
         if(!adult()){showAgeGate();return;}
         if(heldReturn){const proof=heldReturn;heldReturn=null;nativeReturn(proof);return;}
-        if(!profile)showOptIn();else work(load);
+        if(googleEntry&&!profile?.googleSession){googleEntry=false;work(()=>googleStart(false));return;}
+        googleEntry=false;if(!profile)showOptIn();else work(load);
     }
-    function open(){
+    function open(preferGoogle=false){
+        googleEntry=preferGoogle===true;
         if(!dialog)makeDialog();
         if(dialog.open)return;
         window.SwitchyardGame?.pause();dialog.showModal();
         showAccess();
     }
-    window.SwitchyardOnline={open,openPrivacy,externalAllowed:adult,closeIfOpen:()=>{if(!dialog?.open)return false;close();return true;},board,begin,leave,active:()=>current!==null,config:()=>current?{...current}:null,rotate:(i,sign)=>action({i,sign}),depart:()=>action({depart:true}),tick,finish,status:()=>lastStatus};
+    window.addEventListener('online',cloudSchedule);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)cloudSchedule();});
+    window.SwitchyardOnline={open,openGoogle:()=>open(true),openPrivacy,cloudLabel,campaignChanged:cloudSchedule,externalAllowed:adult,closeIfOpen:()=>{if(!dialog?.open)return false;close();return true;},board,begin,leave,active:()=>current!==null,config:()=>current?{...current}:null,rotate:(i,sign)=>action({i,sign}),depart:()=>action({depart:true}),tick,finish,status:()=>lastStatus};
 })();

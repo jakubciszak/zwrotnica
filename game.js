@@ -10,7 +10,7 @@ let difficulty='normal',occupied,fleet,issue,culprit,finished,practice=false,tip
 let rotated=new Map(),paused=false,focused=0,last=0,stamps=[],effect=0,audio,sound=true;
 const fieldPoints=10, stationPoints=150, bridgePoints=100;
 let records=[],stationVisited=false,bridgeOpen=false,newRecord=false;
-let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null,newRewards=[],revealedRewards=new Set();
+let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null,newRewards=[],revealedRewards=new Set(),newRegions=[];
 let campaignProgress=loadCampaignProgress();
 let driverProfile=loadDriver();
 let onlineAccumulator=0;
@@ -102,6 +102,7 @@ function showHome(){
     $('#homeCollection').textContent=collectionCount(campaignProgress)+'/'+locomotiveCollection.length;
     updateWorkshopHome();
     updateCollectionNotice();
+    window.SwitchyardOnline?.cloudLabel?.();window.SwitchyardOnline?.campaignChanged?.();
     const country=countryById(gameCountry);
     $('#homeCountry').textContent=country.flag+' '+tr(country.name)+' ▾';
     $('#homeCountry').disabled=onlineActive();
@@ -147,12 +148,12 @@ function openTutorial(){
     };
     $('#tutorialStart').onclick=()=>{rememberTutorial();resumeCurrent()};
     $('#tutorialSkip').onclick=()=>{rememberTutorial();resumeCurrent()};
-    $('#tutorialRules').onclick=help;
+    $('#tutorialRules').onclick=()=>help(openTutorial);
 }
 function campaignCity(id){return internationalCountryMaps[gameCountry].places[campaignList.findIndex(c=>c.id===id)]?.city||''}
 function countryPicker(back=showHome){
     if(onlineActive())return;
-    show(tr('Wybierz kraj'),'<p>'+tr('Każdy kraj ma własną mapę, trasy i kolekcję. Postępy są zapisywane osobno.')+'</p><div class="country-options">'+countryList.map(country=>'<button class="campaign-card country-option" data-country="'+country.id+'" aria-pressed="'+(gameCountry===country.id)+'"><span class="country-flag">'+country.flag+'</span><span class="campaign-info"><strong>'+tr(country.name)+'</strong><small>'+country.cities.map(tr).join(' → ')+'</small></span><span aria-hidden="true">'+(gameCountry===country.id?'✓':'›')+'</span></button>').join('')+'</div>'+choice('country-back',tr('Wróć'),false));
+    show(tr('Wybierz kraj'),'<p>'+tr('Każdy kraj ma własną mapę, trasy i kolekcję. Postępy są zapisywane osobno.')+'</p><div class="country-options">'+countryList.map(country=>'<button class="campaign-card country-option" data-country="'+country.id+'" aria-pressed="'+(gameCountry===country.id)+'"><span class="country-flag">'+country.flag+'</span><span class="campaign-info"><strong>'+tr(country.name)+'</strong><small>'+country.cities.map(tr).join(' → ')+'</small></span><span aria-hidden="true">'+(gameCountry===country.id?'✓':'›')+'</span></button>').join('')+'</div>'+choice('country-back',tr('Wróć'),false),back);
     modal.querySelectorAll('[data-country]').forEach(button=>button.onclick=()=>{
         const next=button.dataset.country;
         if(next!==gameCountry){
@@ -176,7 +177,7 @@ function paintDriverHome(){
     $('#homeDriverName').textContent=driverName(driverProfile);
     $('#homeDriver').setAttribute('aria-label',tr('Twój profil'));
 }
-function driverPicker(){
+function driverPicker(back=showHome){
     const draft={...driverProfile};
     const names={title:['Bez określenia','Maszynistka (ona)','Maszynista (on)'],face:['Okrągła','Kwadratowa','Owalna','Sercowata'],hair:['Krótkie','Zaczesane','Kręcone','Długie','Bez włosów','Bob','Warkocze','Kucyk'],skin:['Jasna','Ciepła','Opalona','Brązowa','Ciemna'],accessory:['Brak','Okulary','Piegi','Zarost']};
     const options=(key,label)=>'<fieldset class="driver-options"><legend>'+tr(label)+'</legend><div>'+driverAppearance[key].map((id,i)=>'<button type="button" class="driver-option" data-driver-key="'+key+'" data-driver-value="'+id+'" aria-pressed="'+(draft[key]===id)+'">'+(key==='skin'?'<span class="skin-dot skin-'+id+'" aria-hidden="true"></span>':'')+tr(names[key][i])+'</button>').join('')+'</div></fieldset>';
@@ -187,7 +188,7 @@ function driverPicker(){
     show(tr('Twój profil'),'<div class="driver-hero"><canvas id="driverPreview" width="64" height="64" aria-hidden="true"></canvas><div><label for="driverName">'+tr('Imię postaci')+'</label><input id="driverName" maxlength="24" autocomplete="off" placeholder="'+tr('Imię postaci')+'"><small>'+tr('Imię i awatar pozostają na tym urządzeniu.')+'</small></div></div>'+
         options('title','Jak Cię nazywać?')+options('face','Kształt twarzy')+options('skin','Karnacja')+options('hair','Włosy')+options('accessory','Dodatki')+
         '<h3>'+tr('Garderoba')+'</h3><p>'+tr('Zdobywaj stroje z epok kolejowych w każdym kraju. Odblokowane stroje możesz nosić wszędzie.')+'</p><div class="driver-wardrobe">'+uniforms+'</div>'+
-        choice('saveDriver',tr('Zapisz profil'))+choice('driverBack',tr('Wróć do menu'),false));
+        choice('saveDriver',tr('Zapisz profil'))+choice('driverBack',tr('Wróć do menu'),false),back);
     $('#driverName').value=draft.name;
     function draw(){
         ctx($('#driverPreview')).clearRect(0,0,64,64);
@@ -210,8 +211,8 @@ function homeSettings(){
         '<p>'+tr('Wybierz język')+'</p>'+choice('homeLanguage','PL / EN',false)+choice('settingsCountry',tr('Wybierz kraj'),false)+choice('homeSettingsBack',tr('Wróć do menu'),false));
     $('#homeSound').onclick=()=>{$('#sound').click();homeSettings()};
     $('#homeDifficulty').disabled=onlineActive();
-    $('#homeDifficulty').onclick=chooseDifficulty;
-    $('#homeLanguage').onclick=()=>$('#language').click();
+    $('#homeDifficulty').onclick=()=>chooseDifficulty(homeSettings);
+    $('#homeLanguage').onclick=()=>languagePicker(homeSettings);
     $('#settingsCountry').disabled=onlineActive();$('#settingsCountry').onclick=()=>countryPicker(homeSettings);
     $('#homeSettingsBack').onclick=dismiss;
 }
@@ -277,6 +278,15 @@ function challengePanel(){
 }
 window.SwitchyardGame={
     startChallenge,showCampaigns:picker,
+    cloudSafe:()=>homeVisible()&&!onlineActive(),
+    cloudReload:()=>{
+        if(!homeVisible()||onlineActive())return;
+        campaignProgress=loadCampaignProgress();
+        const last=campaignProgress.last;
+        if(last?.id==='classic')startClassic(last.stage);
+        else {const route=last&&campaignAvailable(campaignProgress,last.id)?last:campaignResume(campaignProgress);startCampaign(route.id,Math.min(route.stage,campaignUnlocked(campaignProgress,route.id)));}
+        showHome();
+    },
     exitChallenge:()=>{
         if(!onlineActive())return;const wasHome=homeVisible();
         const last=campaignProgress.last;
@@ -463,7 +473,7 @@ function reset(n=level,training=practice,boardData=null){
     level=n;
     l=boardData??(onlineActive()?window.SwitchyardOnline.board(challengeConfig):campaignId?campaignBoard(campaignId,campaignStage,campaignProgress).board:generateLevel(n));
     onlineAccumulator=0;
-    newRewards=[];revealedRewards.clear();
+    newRewards=[];revealedRewards.clear();newRegions=[];
     if(onlineActive())window.SwitchyardOnline?.begin(challengeConfig);
     $('#difficulty').disabled=onlineActive();
     $('#shuffle').disabled=onlineActive()||!!campaignId;
@@ -554,6 +564,8 @@ const header=$('header'),app=$('main'),nav=header.querySelector('nav'),settings=
 function showMobileMenu(open){
     mobileOptions.hidden=!open;
     mobileMenu.setAttribute('aria-expanded',String(open));
+    mobileMenu.setAttribute('aria-label',tr(open?'Zamknij':'Menu gry'));
+    mobileMenu.querySelector('span').textContent=open?'×':'⋯';
 }
 function placeMobileControls(compact){
     if(compact&&nav.parentElement!==mobileOptions)mobileOptions.append(nav,settings);
@@ -890,24 +902,96 @@ function workshopPurchaseFeedback(notice){
         '<div class="workshop-transaction"><b>−'+notice.cost+' '+tr('złota')+'</b><span>'+tr('Saldo: ')+notice.before+' → '+notice.after+'</span></div>'+
         '<small>'+tr(notice.equipped?'Zamontowano na lokomotywie':'Kupiono do kolekcji. Wyposażenie ustawisz poniżej.')+'</small></div>';
 }
+// The workshop browses unlocked locomotives only. Browsing is intentionally
+// separate from selecting a locomotive for play or buying its equipment.
+function workshopCarousel(models,skin){
+    const i=models.findIndex(m=>m.id===skin),current=models[i],active=skin===campaignProgress.skin;
+    const adjacent=(model,direction)=>'<div class="workshop-adjacent '+direction+'" aria-hidden="true">'+
+        (model?'<canvas data-train="'+model.id+'"></canvas>':'')+'</div>';
+    const arrow=(direction,label,disabled,glyph)=>'<button type="button" class="key workshop-arrow" id="workshop-'+direction+
+        '" aria-describedby="workshop-current" aria-label="'+tr(label)+'" '+(disabled?'disabled':'')+'>'+glyph+'</button>';
+    return '<section class="workshop-carousel" aria-label="'+tr('Lokomotywa do ulepszenia')+'">'+
+        '<h3>'+tr('Lokomotywa do ulepszenia')+'</h3>'+
+        '<div class="workshop-carousel-frame">'+arrow('prev','Poprzednia lokomotywa',i===0,'‹')+
+        '<div id="workshop-track" tabindex="0" role="group" aria-describedby="workshop-current workshop-swipe-hint" aria-label="'+tr('Przeglądaj lokomotywy')+'">'+
+        '<div class="workshop-carousel-strip">'+adjacent(models[i-1],'previous')+
+        '<div class="workshop-model"><canvas data-train="'+skin+'" aria-hidden="true"></canvas></div>'+adjacent(models[i+1],'next')+'</div></div>'+
+        arrow('next','Następna lokomotywa',i===models.length-1,'›')+'</div>'+
+        '<div class="workshop-carousel-caption" id="workshop-current" data-model="'+skin+'" role="status" aria-live="polite" aria-atomic="true">'+
+        '<strong>'+tr(current.name)+'</strong><span class="workshop-carousel-count">'+(i+1)+' / '+models.length+'</span>'+
+        (active?'<span class="workshop-carousel-active">✓ '+tr('Wybrana do gry')+'</span>':'')+'</div>'+
+        (models.length>1?'<p id="workshop-swipe-hint">'+tr('Przesuń palcem w lewo lub prawo albo użyj strzałek.')+'</p>':
+            '<p id="workshop-swipe-hint">'+tr('Odblokuj kolejne lokomotywy w kampanii.')+'</p>')+'</section>';
+}
+function bindWorkshopCarousel(models,skin,back){
+    const index=models.findIndex(m=>m.id===skin),track=$('#workshop-track'),strip=track.querySelector('.workshop-carousel-strip');
+    const go=(target,focus)=>{
+        if(target<0||target>=models.length||target===index)return;
+        const scroll=modal.scrollTop;
+        workshopPicker(back,models[target].id);
+        // Keep browsing in place, rather than jumping to the workshop title
+        // or auto-selecting the equipped engine each time a model changes.
+        modal.scrollTop=scroll;
+        const next=focus&&$('#'+focus);
+        if(next&&!next.disabled)next.focus({preventScroll:true});
+        else $('#workshop-track').focus({preventScroll:true});
+    };
+    $('#workshop-prev').onclick=()=>go(index-1,'workshop-prev');
+    $('#workshop-next').onclick=()=>go(index+1,'workshop-next');
+    track.parentElement.addEventListener('keydown',e=>{
+        let target;
+        if(e.key==='ArrowLeft')target=index-1;
+        else if(e.key==='ArrowRight')target=index+1;
+        else if(e.key==='Home')target=0;
+        else if(e.key==='End')target=models.length-1;
+        else return;
+        e.preventDefault();go(target,e.target.id||'workshop-track');
+    });
+    let gesture=null;
+    track.addEventListener('pointerdown',e=>{
+        if(!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0)||models.length<2)return;
+        gesture={id:e.pointerId,x:e.clientX,y:e.clientY,horizontal:false};
+        track.setPointerCapture(e.pointerId);
+    });
+    track.addEventListener('pointermove',e=>{
+        if(gesture?.id!==e.pointerId)return;
+        const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+        if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.25)gesture.horizontal=true;
+        if(!gesture.horizontal)return;
+        track.classList.add('dragging');
+        const boundary=(dx<0&&index===models.length-1)||(dx>0&&index===0);
+        const offset=Math.max(-140,Math.min(140,dx*(boundary ? .25 : 1)));
+        strip.style.transform='translateX('+offset+'px)';
+    });
+    const cancel=()=>{
+        gesture=null;track.classList.remove('dragging');strip.style.transform='';
+    };
+    track.addEventListener('pointerup',e=>{
+        if(gesture?.id!==e.pointerId)return;
+        const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+        cancel();
+        if(Math.abs(dx)>=38&&Math.abs(dx)>Math.abs(dy)*1.25)go(index+(dx<0?1:-1),'workshop-track');
+    });
+    track.addEventListener('pointercancel',cancel);
+    track.addEventListener('lostpointercapture',cancel);
+}
 function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=''){
     if(onlineActive())return;
     const models=campaignSkins.filter(s=>s.unlocked(campaignProgress));
     if(!models.some(m=>m.id===skin))skin='classic';
     const balance=workshopBalance(campaignProgress),ranks=workshopRanks(campaignProgress,skin),equipped=workshopEquipment(campaignProgress,skin);
-    const options=models.map(m=>'<option value="'+m.id+'" '+(m.id===skin?'selected':'')+'>'+tr(m.name)+(m.id===campaignProgress.skin?' ✓':'')+'</option>').join('');
     show(tr('Warsztat'),'<div class="workshop-balance">🟡 <strong>'+balance+'</strong> '+tr('złota')+'</div>'+workshopPurchaseFeedback(notice)+'<p>'+tr('20 złota za pierwsze ukończenie trasy kampanii i 5 za każdą nową gwiazdkę. Saldo zapisuje się osobno dla każdego kraju.')+'</p>'+
-        '<label for="workshopModel">'+tr('Lokomotywa do ulepszenia')+'</label><select id="workshopModel">'+options+'</select><div class="workshop-model"><canvas data-train="'+skin+'"></canvas></div>'+
+        workshopCarousel(models,skin)+
         workshopEquipmentLabels(campaignProgress,skin)+
         '<p>'+tr('Wyposażenie: ')+equipped.length+'/3</p><div class="workshop-list">'+workshopUpgrades.filter(u=>workshopSupports(skin,u.id)).map(u=>{
             const rank=ranks[u.id]||0,active=equipped.includes(u.id),cost=u.costs[rank];
             return '<article class="'+(active?'fitted':'')+'"><strong>'+tr(u.name)+' · '+rank+'/3</strong>'+(active?'<span class="workshop-fitted-tag">✓ '+tr('Zamontowane')+'</span>':'')+'<p>'+tr(u.description)+'</p><button class="key '+(rank<3&&balance>=cost?'gold':'')+'" data-buy-upgrade="'+u.id+'" '+(rank===3||balance<cost?'disabled':'')+'>'+ (rank===3?'✓ '+tr('Maksymalny poziom'):cost+' '+tr('złota')+' · '+tr('Ulepsz'))+'</button>'+
             (rank<3&&balance<cost?'<small class="workshop-price-gap">'+tr('Brakuje: ')+(cost-balance)+' '+tr('złota')+'</small>':'')+(rank?'<button class="key" data-equip-upgrade="'+u.id+'" aria-pressed="'+active+'" '+(!active&&equipped.length===3?'disabled':'')+'>'+tr(active?'Zdejmij wyposażenie':'Wyposaż')+'</button>':'')+'</article>';
         }).join('')+'</div><p>'+tr('Ulepszenia działają od następnej próby w kampanii i swobodnej grze. Ranking online i trening pozostają bez bonusów. Złota nie można kupić za pieniądze.')+'</p>'+
-        (skin!==campaignProgress.skin?choice('workshop-equip',tr('Wybierz do gry')):'')+choice('workshop-back',tr('Wróć'),false),homeVisible()||mode!=='won'&&mode!=='lost');
+        (skin!==campaignProgress.skin?choice('workshop-equip',tr('Wybierz do gry')):'')+choice('workshop-back',tr('Wróć'),false),back);
     drawCollectionArt();
     if(notice)modal.querySelector('.workshop-purchase-success,.workshop-purchase-error')?.focus();
-    $('#workshopModel').onchange=e=>workshopPicker(back,e.target.value);
+    bindWorkshopCarousel(models,skin,back);
     $('#workshop-back').onclick=back;
     if($('#workshop-equip'))$('#workshop-equip').onclick=()=>{selectLocomotive(skin);workshopPicker(back,skin)};
     modal.querySelectorAll('[data-equip-upgrade]').forEach(button=>button.onclick=()=>{
@@ -1126,12 +1210,14 @@ function endGame(win){
             // Initialize seen state before granting new rewards, including on the first run.
             collectionUnread();
             const beforeRewards=new Set(earnedRewardKeys());
+            const beforeRegions=new Set(campaignList.filter(c=>campaignAvailable(campaignProgress,c.id)).map(c=>c.id));
             const result=awardCampaign(campaignProgress,campaignId,campaignStage,rating(),points().total);
             runWorkshop.goldGain=workshopEarned(campaignProgress)-beforeGold;
             newRecord=result?.newRecord||false;
             saveCampaignProgress(campaignProgress);
             // Rewards are already owned; revealing a card never grants or consumes anything.
             newRewards=earnedRewardKeys().filter(key=>!beforeRewards.has(key));
+            newRegions=campaignList.filter(c=>campaignAvailable(campaignProgress,c.id)&&!beforeRegions.has(c.id)).map(c=>c.id);
             updateCollectionNotice();
         }else if(!practice){
             stamps[level]=Math.max(stamps[level]||0,rating());
@@ -1379,20 +1465,29 @@ function drawTrain(g,f){
 function dismiss(){
     modal.close();paused=homeVisible();last=performance.now();onlineAccumulator=0;syncPlayback();
 }
-function show(title,html,closable=true){
+// The X, Escape, backdrop and Android system back share the same exit.
+let modalCloseAction=null;
+function requestModalClose(){
+    if(!modal.open||!modalCloseAction)return false;
+    modalCloseAction();return true;
+}
+function show(title,html,onClose=dismiss){
     paused=true;syncPlayback();
-    $('#close').hidden=!closable;
-    $('#content').innerHTML='<h2 id="modalName">'+title+'</h2>'+html;
+    modalCloseAction=onClose===false?null:typeof onClose==='function'?onClose:dismiss;
+    $('#close').hidden=!modalCloseAction;
+    $('#modalName').textContent=title;
+    $('#content').innerHTML=html;
     modal.showModal();
     modal.scrollTop=0;
     $('#content').querySelectorAll('canvas[data-icon]').forEach(c=>icon(c));
     const first=$('#content button[aria-pressed="true"]')||$('#content button:not(:disabled)');
     if(first)first.focus({preventScroll:true});
+    else if(modalCloseAction)$('#close').focus({preventScroll:true});
 }
 function choice(id,title,gold=true){
     return '<button class="key '+(gold?'gold':'')+'" id="'+id+'">'+title+'</button>';
 }
-function chooseDifficulty(){
+function chooseDifficulty(back=dismiss){
     if(onlineActive())return;
     const running=mode==='count'||mode==='run';
     const options=Object.entries(difficulties).map(([id,settings])=>{
@@ -1404,7 +1499,7 @@ function chooseDifficulty(){
     }).join('');
     show(tr('Poziom trudności'),tr('<p>Odjazd i prędkość na poziomie ')+(level+1)+'</p>'+options+
         '<p>'+(running?tr('Zmiana trudności rozpocznie tę samą planszę od początku.'):tr('Zegar ruszy po pierwszym obrocie toru.'))+'</p>'+
-        choice('back',tr('Wróć do gry'),false));
+        choice('back',tr('Wróć do gry'),false),back);
     for(const button of modal.querySelectorAll('[data-pace]')){
         button.onclick=()=>{
             if(difficulty===button.dataset.pace){dismiss();return}
@@ -1430,8 +1525,11 @@ function newBoard(){
 }
 function pauseGame(){
     if(paused||mode==='lost'||mode==='won')return;
+    pausePanel();
+}
+function pausePanel(){
     show(tr('Pauza'),tally()+'<p>'+stageName()+' '+(stageIndex()+1)+' / '+stageCount()+' · '+tr(difficulties[difficulty].name)+'</p>'+choice('continue',tr('Wznów grę'))+choice('again',tr('Od początku'),false)+choice('browse',tr('Wybierz poziom'),false)+choice('pause-home',tr('Menu główne'),false));
-    $('#continue').onclick=dismiss;$('#again').onclick=retry;$('#browse').onclick=picker;$('#pause-home').onclick=showHome;
+    $('#continue').onclick=dismiss;$('#again').onclick=retry;$('#browse').onclick=()=>picker(pausePanel);$('#pause-home').onclick=showHome;
 }
 function exitPicker(){if(homeVisible())dismiss();else if(mode==='won'||mode==='lost')result();else dismiss()}
 // Exact geographic anchors, with compact pins and separate accessible region cards.
@@ -1471,7 +1569,8 @@ function bindPractice(){
         if(el)startTraining(Number(el.dataset.try));
     };
 }
-function picker(){
+function picker(back=exitPicker){
+    const reopen=()=>picker(back);
     const total=campaignTotals(campaignProgress);
     show(tr('Kampanie i trening'),
         '<button class="key country-select" id="mapCountry" '+(onlineActive()?'disabled':'')+'>'+countryById(gameCountry).flag+' '+tr(countryById(gameCountry).name)+' ▾</button><div class="campaign-summary"><span><strong>'+total.completed+'/'+total.total+'</strong>'+tr('Trasy')+'</span>'+
@@ -1481,16 +1580,50 @@ function picker(){
         (window.SwitchyardOnline?.open?'<button class="campaign-card campaign-online" id="online"><span class="campaign-mark" aria-hidden="true">◎</span><span class="campaign-info"><strong>'+tr('Graj online')+'</strong><span>'+tr('Wyzwanie dnia, ranking i pojedynki ze znajomymi')+'</span></span><span aria-hidden="true">❯</span></button>':'')+
         choice('profile',tr('Kolekcja lokomotyw'),false)+choice('classic',tr('Klasyczne 20 poziomów'),false)+
         practiceHtml()+choice('back',tr(homeVisible()?'Wróć do menu':'Wróć do gry'),false),
-        homeVisible()||mode!=='won'&&mode!=='lost');
-    $('#mapCountry').onclick=()=>countryPicker(picker);
-    modal.querySelectorAll('[data-campaign]:enabled, [data-region]:enabled').forEach(button=>button.onclick=()=>campaignPicker(button.dataset.campaign||button.dataset.region));
+        back);
+    $('#mapCountry').onclick=()=>countryPicker(reopen);
+    modal.querySelectorAll('[data-campaign]:enabled, [data-region]:enabled').forEach(button=>button.onclick=()=>campaignPicker(button.dataset.campaign||button.dataset.region,reopen));
     if($('#online'))$('#online').onclick=challengePanel;
-    $('#classic').onclick=classicPicker;
-    $('#profile').onclick=profilePicker;
+    $('#classic').onclick=()=>classicPicker(reopen);
+    $('#profile').onclick=()=>profilePicker(reopen);
     $('#back').onclick=exitPicker;
     bindPractice();
 }
-function campaignPicker(id){
+// Local presentation state only: synced progress can unlock a region but never triggers a celebration.
+const regionPostcardKey='zwrotnica:postcards-seen:v1';
+function postcardLabel(pl,en){return gameLanguage==='pl'?pl:en}
+function regionPostcardsSeen(){
+    try{const saved=JSON.parse(localStorage.getItem(regionPostcardKey)||'[]');
+        return new Set(Array.isArray(saved)?saved.filter(key=>typeof key==='string'):[]);}
+    catch{return new Set()}
+}
+let seenPostcards=regionPostcardsSeen();
+function postcardSeen(id){return seenPostcards.has(gameCountry+':'+id)}
+function markPostcardSeen(id){
+    seenPostcards.add(gameCountry+':'+id);
+    try{localStorage.setItem(regionPostcardKey,JSON.stringify([...seenPostcards]));}catch{}
+}
+function postcardCanvas(scene){return '<canvas data-postcard-scene="'+scene+'" aria-hidden="true"></canvas>'}
+function paintPostcards(){modal.querySelectorAll('canvas[data-postcard-scene]').forEach(canvas=>postcardArt(canvas,canvas.dataset.postcardScene))}
+function postcardPreview(id,celebrate=false){
+    const data=postcardFor(gameCountry,id),lang=gameLanguage==='pl'?0:1;
+    if(!data)return '';
+    return '<button class="postcard-preview'+(celebrate?' postcard-new':'')+'" id="'+(celebrate?'discover-new-region':'region-postcard')+'">'+
+        postcardCanvas(data.places[0][0])+'<span><small>'+postcardLabel(celebrate?'NOWY REGION ODBLOKOWANY!':'POCZTÓWKA Z PODRÓŻY',celebrate?'NEW REGION UNLOCKED!':'TRAVEL POSTCARD')+'</small><strong>'+data.name[lang]+'</strong><span>'+postcardLabel('Poznaj region','Discover the region')+' ›</span></span></button>';
+}
+function showRegionPostcard(id,{celebrate=false,play=()=>campaignPicker(id),back=()=>campaignPicker(id)}={}){
+    const data=postcardFor(gameCountry,id);
+    if(!data||!campaignAvailable(campaignProgress,id))return;
+    const lang=gameLanguage==='pl'?0:1;
+    markPostcardSeen(id);
+    show(data.name[lang],'<div class="postcard-intro"><span class="postcard-stamp">'+countryById(gameCountry).flag+' '+postcardLabel(celebrate?'ODŁÓŻ BILET, CZAS ODKRYWAĆ!':'PRZYSTANEK W PODRÓŻY',celebrate?'TICKET IN HAND, TIME TO EXPLORE!':'A STOP ALONG THE JOURNEY')+'</span><p>'+data.intro[lang]+'</p></div>'+
+        '<div class="postcard-figures">'+data.places.map(place=>'<figure>'+postcardCanvas(place[0])+'<figcaption><strong>'+place[1+lang]+'</strong><p>'+place[3+lang]+'</p></figcaption></figure>').join('')+'</div>'+
+        '<p class="postcard-note">'+postcardLabel('Ilustracje pixel art inspirowane rzeczywistymi miejscami.','Pixel-art illustrations inspired by real places.')+'</p>'+
+        choice('postcard-play',postcardLabel(celebrate?'Rozpocznij kampanię':'Wybierz trasę',celebrate?'Start campaign':'Choose a route'))+
+        choice('postcard-back',postcardLabel('Wróć','Back'),false),back);
+    paintPostcards();$('#postcard-play').onclick=play;$('#postcard-back').onclick=back;
+}
+function campaignPicker(id,back=picker){
     if(!campaignAvailable(campaignProgress,id))return;
     const c=campaignById(id);
     const routes=campaignRoutes(campaignProgress,id);
@@ -1504,13 +1637,14 @@ function campaignPicker(id){
     }).join('');
     const detail=gameCountry==='pl'?polishRegionDetails[id]:null;
     show(tr(campaignCity(id))+' · '+tr(detail?.region||c.name),'<div class="campaign-hero campaign-'+id+'"><span aria-hidden="true">'+c.icon+'</span><p>'+tr(c.description)+'</p></div>'+(detail?'<div class="region-fact"><strong>'+tr(detail.route)+'</strong><p>'+tr(detail.fact)+'</p></div>':'')+
-        '<div id="pick" class="campaign-pick">'+buttons+'</div><p>'+tr('Ukończone trasy: ') +routes.length+'/'+c.tiers.length+'</p>'+
+        postcardPreview(id)+'<div id="pick" class="campaign-pick">'+buttons+'</div><p>'+tr('Ukończone trasy: ') +routes.length+'/'+c.tiers.length+'</p>'+
         '<p>'+tr(campaignPrerequisites(campaignProgress,id)?'Każda plansza odblokowuje następną. Powtórz ją, żeby zdobyć więcej gwiazdek lub punktów.':'Dostępne ukończone trasy. Wróć po ukończeniu poprzednich kampanii, aby odblokować kolejne.')+'</p>'+
         choice('resume-stage',routes.length===c.tiers.length||!campaignPrerequisites(campaignProgress,id)?tr('Powtórz ostatnią trasę'):tr('Graj dalej'))+
-        choice('go-map',tr('Mapa kampanii'),false),mode!=='won'&&mode!=='lost');
+        choice('go-map',tr('Mapa kampanii'),false),back);
     modal.querySelectorAll('[data-stage]').forEach(button=>button.onclick=()=>startCampaign(id,Number(button.dataset.stage)));
+    paintPostcards();if($('#region-postcard'))$('#region-postcard').onclick=()=>{const reopen=()=>campaignPicker(id,back);showRegionPostcard(id,{play:reopen,back:reopen});};
     $('#resume-stage').onclick=()=>startCampaign(id,unlocked);
-    $('#go-map').onclick=picker;
+    $('#go-map').onclick=back;
 }
 function collectionType(model){return tr({steam:'Parowóz',diesel:'Spalinowóz',electric:'Elektrowóz',hybrid:'Spalinowo-elektryczna dwutrakcyjna'}[model.type])}
 function collectionGoal(model){
@@ -1587,7 +1721,7 @@ function seeCollection(ids){
     ids.filter(id=>earned.has(id)).forEach(id=>seen.add(id));collectionSeen[gameCountry]=[...seen];
     saveCollectionSeen();updateCollectionNotice();
 }
-function modelDetail(id){
+function modelDetail(id,back=profilePicker){
     const model=locomotiveById(id);if(!model)return;
     const earned=locomotiveProgress(model,campaignProgress),selected=campaignProgress.skin===id;
     if(earned.unlocked)seeCollection(['model:'+id]);
@@ -1597,13 +1731,14 @@ function modelDetail(id){
         '<div class="collection-facts"><div><small>'+tr('Trakcja')+'</small><strong>'+collectionType(model)+'</strong></div><div><small>'+tr('Data historyczna')+'</small><strong>'+model.year+'</strong></div><div><small>'+tr('Pochodzenie')+'</small><strong>'+model.origin[gameLanguage]+'</strong></div></div>'+
         (earned.unlocked?workshopEquipmentLabels(campaignProgress,id)+'<p class="collection-story">'+model[gameLanguage]+'</p>'+modelSpecs(model)+'<p class="collection-source">'+tr('Źródło: ')+researchLink+'<br>'+tr('Sylwetka pixel art jest interpretacją modelu.')+'</p>'+choice('equip-model',tr(selected?'Wybrana':'Wybierz do gry'))+choice('detail-workshop',tr('Otwórz warsztat'),false):
         '<p>'+tr('Odblokuj ten model podczas kampanii, by móc nim jeździć i poznać jego historię.')+'</p><p class="collection-goal">'+collectionGoal(model)+'</p><div class="collection-meter"><span style="width:'+(100*earned.value/earned.target)+'%"></span></div>')+
-        choice('back-collection',tr('Wróć do kolekcji'),false),homeVisible()||mode!=='won'&&mode!=='lost');
+        choice('back-collection',tr('Wróć do kolekcji'),false),back);
     drawCollectionArt();
-    if($('#equip-model'))$('#equip-model').onclick=()=>{selectLocomotive(id);profilePicker();};
-    if($('#detail-workshop'))$('#detail-workshop').onclick=()=>workshopPicker(()=>modelDetail(id),id);
-    $('#back-collection').onclick=profilePicker;
+    if($('#equip-model'))$('#equip-model').onclick=()=>{selectLocomotive(id);back();};
+    if($('#detail-workshop'))$('#detail-workshop').onclick=()=>workshopPicker(()=>modelDetail(id,back),id);
+    $('#back-collection').onclick=back;
 }
-function profilePicker(){
+function profilePicker(back=exitPicker){
+    const reopen=()=>profilePicker(back);
     const badges=badgeList(),unread=collectionUnread();
     const cards=locomotiveCollection.map(model=>{
         const p=locomotiveProgress(model,campaignProgress),selected=campaignProgress.skin===model.id,fresh=unread.includes('model:'+model.id),fitted=p.unlocked?workshopEquipment(campaignProgress,model.id).length:0;
@@ -1615,9 +1750,9 @@ function profilePicker(){
         return '<button data-skin="'+s.id+'" class="campaign-card skin-card" '+(unlocked?'':'disabled')+' aria-pressed="'+(s.id===campaignProgress.skin)+'"><canvas class="skin-art" data-train="'+s.id+'"></canvas><span class="campaign-info"><strong>'+tr(s.name)+'</strong><small>'+tr(unlocked?(s.id===campaignProgress.skin?'Wybrana':'Wybierz'):s.description)+'</small></span><span aria-hidden="true">'+(unlocked?s.id===campaignProgress.skin?'✓':'❯':'🔒')+'</span></button>';
     }).join('')+'</div></details><details class="collection-extras" data-extra="badge"><summary>'+tr('Odznaki')+(unread.some(id=>id.startsWith('badge:'))?' <span class="extra-new">'+tr('Nowe')+'</span>':'')+'</summary><div class="badge-list">'+badges.map(([key,name,desc,earned])=>
         '<div class="achievement '+(earned?'earned':'')+'"><span class="achievement-icon">'+(earned?'★':'☆')+'</span><span><strong>'+tr(name)+'</strong><small>'+tr(desc)+'</small></span></div>').join('')+'</div></details>'+
-        choice('collection-workshop',tr('Otwórz warsztat'),false)+choice('go-map',tr('Mapa kampanii'),false),homeVisible()||mode!=='won'&&mode!=='lost');
+        choice('collection-workshop',tr('Otwórz warsztat'),false)+choice('go-map',tr('Mapa kampanii'),false),back);
     drawCollectionArt();
-    modal.querySelectorAll('[data-model]').forEach(button=>button.onclick=()=>modelDetail(button.dataset.model));
+    modal.querySelectorAll('[data-model]').forEach(button=>button.onclick=()=>modelDetail(button.dataset.model,reopen));
     modal.querySelectorAll('[data-extra]').forEach(details=>details.addEventListener('toggle',()=>{
         if(!details.open||!details.isConnected)return;
         seeCollection(collectionUnread().filter(id=>id.startsWith(details.dataset.extra+':')));
@@ -1625,13 +1760,13 @@ function profilePicker(){
     }));
     modal.querySelectorAll('[data-skin]').forEach(button=>button.onclick=()=>{
         if(button.disabled)return;
-        selectLocomotive(button.dataset.skin);profilePicker();
+        selectLocomotive(button.dataset.skin);reopen();
         const extras=$('.collection-extras');if(extras)extras.open=true;
     });
-    $('#collection-workshop').onclick=()=>workshopPicker(profilePicker);
-    $('#go-map').onclick=picker;
+    $('#collection-workshop').onclick=()=>workshopPicker(reopen);
+    $('#go-map').onclick=()=>picker();
 }
-function classicPicker(){
+function classicPicker(back=picker){
     let buttons='';
     for(let i=0;i<levels.length;i++){
         const unlocked=i<=stamps.length;
@@ -1639,7 +1774,7 @@ function classicPicker(){
         buttons+='<button class="key '+(level===i?'gold':(stamps[i]?'passed':''))+tr('" aria-label="Poziom ')+(i+1)+(stamps[i]?tr('. Gwiazdki: ')+stamps[i]:'')+'" data-level="'+i+'" '+(unlocked?'':'disabled')+'>'+(unlocked?pad(i+1)+(stamps[i]?'<span class="stars">'+'★'.repeat(stamps[i])+'</span>':''):'<canvas data-icon="lock"></canvas>')+size+'</button>';
     }
     const extras=tr('<div class="practice"><strong>Trening bez zapisu</strong><div><button data-try="4">Objazd</button><button data-try="6">Premia</button><button data-try="7">2 pociągi</button><button data-try="13">Most</button><button data-try="16">Pętla</button><button data-try="19">Finał</button></div></div>');
-    show(tr('Wybierz poziom'),'<div id="pick">'+buttons+tr('</div><p>Ukończono ')+stamps.length+tr(' z 20 tras · ')+records.reduce((a,b)=>a+b,0)+tr(' pkt</p>')+extras+choice('go-map',tr('Kampanie i trening'),false),mode!=='won'&&mode!=='lost');
+    show(tr('Wybierz poziom'),'<div id="pick">'+buttons+tr('</div><p>Ukończono ')+stamps.length+tr(' z 20 tras · ')+records.reduce((a,b)=>a+b,0)+tr(' pkt</p>')+extras+choice('go-map',tr('Kampanie i trening'),false),back);
     $('.practice').onclick=e=>{
         const el=e.target.closest('button');
         if(el)startTraining(Number(el.dataset.try));
@@ -1648,7 +1783,7 @@ function classicPicker(){
         const el=e.target.closest('button');
         if(el&&!el.disabled)startClassic(Number(el.dataset.level));
     };
-    $('#go-map').onclick=picker;
+    $('#go-map').onclick=back;
 }
 // Reward cards show fixed, earned unlocks, not chance-based prizes. The same
 // underlying progress also drives the gallery, so skipping a card is harmless.
@@ -1701,8 +1836,8 @@ function bindRewardCards(){
         panel.querySelector('.reward-progress').textContent=tr('Wszystkie nagrody odkryte')+' · '+newRewards.length+' / '+newRewards.length;
         unopened[0]?.focus({preventScroll:true});
     };
-    if($('#reward-collection'))$('#reward-collection').onclick=profilePicker;
-    if($('#reward-driver'))$('#reward-driver').onclick=driverPicker;
+    if($('#reward-collection'))$('#reward-collection').onclick=()=>profilePicker(result);
+    if($('#reward-driver'))$('#reward-driver').onclick=()=>driverPicker(result);
     revealArt(panel);
 }
 function rating(){return 1+Number(hints===3)+Number(hints===3&&moves<=starLimit())}
@@ -1715,6 +1850,8 @@ function result(){
     const stats=tally()+(newRecord?tr('<b class="doneText">Nowy rekord poziomu!</b>'):'')+tr('<p>Ruchy <strong>')+moves+tr('</strong> &nbsp; Podpowiedzi <strong>')+(3-hints)+'</strong></p>';
     let body=win?tr('<div class="starbox" aria-label="Gwiazdki: ')+ratingNow+tr(' z 3">')+stars+'</div>'+stats:'<canvas class="art" id="engine"></canvas><p>'+reasonText()+' '+(issue==='gap'?tr('Sprawdź połączenie przy wykrzykniku.'):tr('Przestaw rozjazd, gdy zwolni go poprzedni skład.'))+'</p>';
     if(win&&newRewards.length)body+=rewardCardsMarkup();
+    const newRegion=win&&newRegions.find(id=>!postcardSeen(id));
+    if(newRegion)body+=postcardPreview(newRegion,true);
     if(issue==='mountain-detour')body='<canvas class="art" id="engine"></canvas><p>'+reasonText()+'</p><p>'+tr('Ustaw oba żółte rozjazdy na objazd.')+'</p>';
     if(issue==='bridge')body='<p>'+reasonText()+tr('</p><p>Kliknij pasek punktów, aby sprawdzić, jak otworzyć most.</p>');
     if(win&&l.bonus!==null&&!stationVisited)body+=tr('<p>Przez stację z gwiazdą możesz zdobyć dodatkowe <strong>')+stationPoints+tr(' pkt</strong>.</p>');
@@ -1730,23 +1867,26 @@ function result(){
     show(final?tr('Kampania ukończona!'):win?(fleet.length===1?tr('Pociąg na stacji!'):tr('Wszystkie na miejscu!')):failure,body+
         (onlineActive()?choice('online-done',tr('Ranking i pojedynki')):win&&practice?choice('browse',tr('Wróć do kampanii')):nextRegionAvailable?choice('next-campaign',tr('Następna kampania: ')+tr(nextRegion.name)):final||win&&!nextAllowed?choice('browse',tr('Kampanie i trening')):win?choice('next',tr('Następny poziom')):choice('again',tr('Spróbuj ponownie')))+
         (win||onlineActive()?choice('again',tr('Powtórz trasę'),false):choice('browse',tr('Kampanie i trening'),false))+
-        (onlineActive()?choice('browse',tr('Kampanie i trening'),false):campaignId?(win&&(!final&&nextAllowed||nextRegionAvailable)?choice('hub-end',tr('Mapa kampanii'),false):''):choice('roll',tr('Losuj nową trasę'),false)),false);
+        (onlineActive()?choice('browse',tr('Kampanie i trening'),false):campaignId?(win&&(!final&&nextAllowed||nextRegionAvailable)?choice('hub-end',tr('Mapa kampanii'),false):''):choice('roll',tr('Losuj nową trasę'),false)),showHome);
     if($('#reward-workshop'))$('#reward-workshop').onclick=()=>workshopPicker(result);
     bindRewardCards();
     if($('#roll'))$('#roll').onclick=newBoard;
     if($('#online-done'))$('#online-done').onclick=challengePanel;
-    if($('#hub-end'))$('#hub-end').onclick=picker;
+    if($('#hub-end'))$('#hub-end').onclick=()=>picker(result);
     if(!win&&issue!=='bridge'){
         const c=$('#engine');c.width=60;c.height=40;ctx(c).drawImage(engineArt(culprit,0),0,0);
     }
-    if($('#next-campaign'))$('#next-campaign').onclick=()=>startCampaign(nextRegion.id,campaignUnlocked(campaignProgress,nextRegion.id));
+    paintPostcards();
+    const openNewRegion=id=>showRegionPostcard(id,{celebrate:true,play:()=>startCampaign(id,campaignUnlocked(campaignProgress,id)),back:result});
+    if($('#discover-new-region'))$('#discover-new-region').onclick=()=>openNewRegion(newRegion);
+    if($('#next-campaign'))$('#next-campaign').onclick=()=>newRegions.includes(nextRegion.id)&&!postcardSeen(nextRegion.id)?openNewRegion(nextRegion.id):startCampaign(nextRegion.id,campaignUnlocked(campaignProgress,nextRegion.id));
     if($('#next'))$('#next').onclick=()=>campaignId?startCampaign(campaignId,campaignStage+1):startClassic(level+1);
-    if($('#browse'))$('#browse').onclick=picker;
+    if($('#browse'))$('#browse').onclick=()=>picker(result);
     if($('#again'))$('#again').onclick=retry;
     $('#content').insertAdjacentHTML('beforeend',choice('result-home',tr('Menu główne'),false));
     $('#result-home').onclick=showHome;
 }
-function help(){
+function help(back=dismiss){
     const row=(n,s)=>'<div class="row"><canvas data-icon="'+n+'"></canvas><p>'+s+'</p></div>';
     show(tr('Jak grać?'),row('flag',tr('Połącz tory od parowozu do stacji. Boczne tory mogą zostać niepołączone.'))+
         row('hand',tr(touchControls?'<strong>Krótkie dotknięcie</strong> obraca tor w prawo. <strong>Przytrzymanie</strong> obraca go w lewo.':'<strong>Lewy przycisk myszy</strong> obraca tor w prawo. <strong>Prawy przycisk myszy</strong> obraca go w lewo.'))+
@@ -1763,7 +1903,7 @@ function help(){
         row('bulb',tr(onlineActive()?'W wyzwaniu rankingowym podpowiedzi są wyłączone.':'Żarówka ustawia pierwszy błędny tor. Masz 3 podpowiedzi na próbę.'))+
         row('star',tr('Jedną gwiazdkę daje ukończenie trasy, dwie jazda bez podpowiedzi, a trzy dodatkowo zmieszczenie się w limicie ruchów. Teraz masz na to <strong>')+starLimit()+'</strong>.')+
         (touchControls?'':tr('<p>Spacja - odjazd lub pauza<br>P - pauza &nbsp; R - od nowa &nbsp; H - podpowiedź</p>'))+
-        choice('understood',tr('Gram!')));
+        choice('understood',tr('Gram!')),back);
     $('#understood').onclick=dismiss;
     modal.scrollTop=0;
 }
@@ -1775,31 +1915,43 @@ function soundState(){
 $('#sound').onclick=()=>{
     sound=!sound;enableAudio();soundState();save();tone(655,.14);
 };
-$('#help').onclick=help;
+$('#help').onclick=()=>help();
 $('#gameHome').onclick=showHome;
 $('#homePlay').onclick=()=>hasProgress()?resumeCurrent():openTutorial();
-$('#homeCampaigns').onclick=picker;
+$('#homeCampaigns').onclick=()=>picker();
 $('#homeCountry').onclick=()=>countryPicker();
-$('#homeDriver').onclick=driverPicker;
+$('#homeDriver').onclick=()=>driverPicker();
 $('#homeOnline').onclick=challengePanel;
+$('#homeGoogle').onclick=()=>window.SwitchyardOnline?.openGoogle?.();
 $('#homeTutorial').onclick=openTutorial;
-$('#homeProfile').onclick=profilePicker;
+$('#homeProfile').onclick=()=>profilePicker();
 $('#homeWorkshop').onclick=()=>workshopPicker();
 $('#workshopToggle').onclick=()=>{const panel=$('#workshopPanel');panel.hidden=!panel.hidden;syncWorkshopControls()};
-$('#workshopClose').onclick=()=>{$('#workshopPanel').hidden=true;syncWorkshopControls();$('#workshopToggle').focus()};
+function closeWorkshopPanel(){
+    const panel=$('#workshopPanel');
+    if(panel.hidden)return false;
+    panel.hidden=true;syncWorkshopControls();$('#workshopToggle').focus({preventScroll:true});return true;
+}
+$('#workshopClose').onclick=closeWorkshopPanel;
+document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&closeWorkshopPanel()){
+        e.preventDefault();e.stopImmediatePropagation();
+    }
+},true);
 $('#workshopTrains').onclick=e=>{const b=e.target.closest('[data-workshop-train]');if(!b||b.disabled)return;runWorkshop.selected=Number(b.dataset.workshopTrain);syncWorkshopControls()};
 $('#workshopActions').onclick=e=>{const b=e.target.closest('[data-workshop-action]');if(!b||b.disabled)return;activateWorkshop(b.dataset.workshopAction,runWorkshop.selected)};
 $('#privacyLink').onclick=e=>{if(window.SwitchyardOnline?.openPrivacy){e.preventDefault();window.SwitchyardOnline.openPrivacy();}};
 $('#homeSettings').onclick=homeSettings;
 
 $('#language').textContent=gameLanguage.toUpperCase();
-$('#language').onclick=()=>{
+$('#language').onclick=()=>languagePicker();
+function languagePicker(back=dismiss){
     show(tr('Język'),'<p>'+tr('Zmiana języka kończy bieżącą próbę. Ukończone poziomy i wyniki pozostają zapisane.')+'</p>'+
-        choice('lang-pl','Polski',gameLanguage==='pl')+choice('lang-en','English',gameLanguage==='en')+choice('back',tr('Wróć do gry'),false));
+        choice('lang-pl','Polski',gameLanguage==='pl')+choice('lang-en','English',gameLanguage==='en')+choice('back',tr('Wróć do gry'),false),back);
     $('#lang-pl').onclick=()=>chooseLanguage('pl');
     $('#lang-en').onclick=()=>chooseLanguage('en');
     $('#back').onclick=dismiss;
-};
+}
 function chooseLanguage(next){
     if(next===gameLanguage){dismiss();return}
     try{localStorage.setItem('zwrotnica:language',next)}catch{}
@@ -1808,20 +1960,20 @@ function chooseLanguage(next){
     location.replace(url.href);
 }
 $('#mission').onclick=missionDetails;
-$('#levels').onclick=picker;
-$('#difficulty').onclick=chooseDifficulty;
+$('#levels').onclick=()=>picker();
+$('#difficulty').onclick=()=>chooseDifficulty();
 $('#shuffle').onclick=newBoard;
 $('#go').onclick=drive;
 $('#portDispatch').onclick=manualDispatch;
 $('#fastForward').onclick=changePlayback;
 $('#retry').onclick=retry;
 $('#hint').onclick=hint;
-$('#close').onclick=dismiss;
-modal.oncancel=e=>{e.preventDefault();if(!$('#close').hidden)dismiss()};
+$('#close').onclick=requestModalClose;
+modal.oncancel=e=>{e.preventDefault();requestModalClose()};
 modal.addEventListener('click',e=>{
-    if(e.target!==modal||$('#close').hidden)return;
+    if(e.target!==modal||!modalCloseAction)return;
     const rect=modal.getBoundingClientRect();
-    if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dismiss();
+    if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)requestModalClose();
 });
 $('#expand').hidden=location.hostname==='appassets.androidplatform.net'||!document.fullscreenEnabled;
 $('#expand').onclick=async()=>{

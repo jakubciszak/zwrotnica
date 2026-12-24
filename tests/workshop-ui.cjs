@@ -6,6 +6,22 @@ const {join}=require('node:path');
 const http=require('node:http');
 const {chromium}=require('playwright');
 const assets=new Map([['index.html','text/html'],['style.css','text/css'],['campaign-map.css','text/css'],['international-map.css','text/css'],['online.css','text/css'],...['i18n.js','levels.js','countries.js','international-locomotives.js','locomotives.js','campaigns.js','international-locomotive-art.js','country-map.js','land.js','art.js','locomotive-art.js','icons.js','online.js','driver.js','driver-art.js','game.js'].map(x=>[x,'application/javascript'])]);
+async function browseTo(page,id){
+    await page.locator('#workshop-track').press('Home');
+    for(let i=0;i<40&&await page.locator('#workshop-current').getAttribute('data-model')!==id;i++){
+        assert.equal(await page.locator('#workshop-next').isEnabled(),true,'locomotive must be unlocked');
+        await page.locator('#workshop-next').tap();
+    }
+    assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),id);
+}
+async function touchSwipe(page,session,dx,dy=0){
+    const track=page.locator('#workshop-track');
+    await track.scrollIntoViewIfNeeded();
+    const box=await track.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    for(let i=1;i<=5;i++)await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx*i/5,y:y+dy*i/5}]});
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+}
 test('Workshop mobile entry, persistent loadout, abilities and online isolation',{timeout:90000},async()=>{
     const server=http.createServer(async(req,res)=>{
         const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
@@ -24,10 +40,38 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
             const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
             await page.goto('http://127.0.0.1:'+server.address().port+'/?lang='+language+'&country=pl');
             await page.locator('#home:not([hidden])').waitFor();
+            await page.locator('#homeWorkshop').tap();
+            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'classic');
+            assert.equal(await page.locator('#workshop-prev').isDisabled(),true);
+            assert.equal(await page.locator('#workshop-next').isDisabled(),true);
+            assert.equal(await page.locator('#content select').count(),0);
+            await page.locator('#workshop-back').tap();
             await page.evaluate(()=>{for(const id of ['city','mountain'])for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,id,stage,3,200);saveCampaignProgress(campaignProgress);showHome()});
             await page.locator('#homeWorkshop').tap();
             assert.match(await page.locator('#modalName').innerText(),language==='pl'?/Warsztat/:/Workshop/);
+            const layout=await page.evaluate(()=>{
+                const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+                const stage=rect('#workshop-track'),sprite=rect('.workshop-model canvas'),caption=rect('#workshop-current');
+                return {stage:stage.width,sprite:sprite.width,stacked:caption.top>=stage.bottom};
+            });
+            assert.ok(layout.stage>=125&&layout.sprite>=90&&layout.stacked,JSON.stringify(layout));
             const plain=await page.locator('.workshop-model canvas').evaluate(c=>c.toDataURL());
+            assert.match(await page.locator('#workshop-swipe-hint').innerText(),language==='pl'?/Przesuń palcem/:/Swipe left or right/);
+            const cdp=await context.newCDPSession(page);
+            await touchSwipe(page,cdp,-85);
+            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'brass');
+            assert.notEqual(await page.locator('.workshop-model canvas').evaluate(c=>c.toDataURL()),plain);
+            assert.equal(await page.evaluate(()=>campaignProgress.skin),'classic');
+            assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),560);
+            await touchSwipe(page,cdp,85);
+            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'classic');
+            await touchSwipe(page,cdp,3,-90);
+            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'classic');
+            await cdp.detach();
+            await page.locator('#workshop-next').tap();
+            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'brass');
+            await page.locator('#workshop-prev').tap();
+            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'classic');
             await page.locator('[data-buy-upgrade="precision"]').tap();
             assert.match(await page.locator('.workshop-purchase-success').innerText(),language==='pl'?/Ulepszenie kupione!/:/Upgrade purchased!/);
             assert.match(await page.locator('.workshop-transaction').innerText(),/−45/);
@@ -52,6 +96,10 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
                 return {i,need,old:tiles[i],left:workshopRemaining('switchman')};
             });
             assert.notEqual(initial.old,initial.need);assert.equal(initial.left,1);
+            await page.locator('#workshopToggle').tap();assert.equal(await page.locator('#workshopClose').getAttribute('aria-label'),language==='pl'?'Zamknij':'Close');
+            await page.keyboard.press('Escape');assert.equal(await page.locator('#workshopPanel').isHidden(),true);
+            await page.locator('#workshopToggle').tap();await page.evaluate(()=>closeWorkshopPanel());assert.equal(await page.locator('#workshopPanel').isHidden(),true);
+            await page.locator('#workshopToggle').tap();await page.locator('#workshopClose').tap();assert.equal(await page.locator('#workshopPanel').isHidden(),true);
             await page.locator('#workshopToggle').tap();await page.locator('[data-workshop-action="switchman"]').tap();
             assert.deepEqual(await page.evaluate(i=>({tile:tiles[i],left:workshopRemaining('switchman'),hints}),initial.i),{tile:initial.need,left:0,hints:3});
             // Train B can be stopped while A keeps moving; do not corrupt locked tiles.
@@ -150,7 +198,7 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
                 // the port manifest, and only actual arrivals award the cargo bonus.
                 await page.evaluate(()=>{while(!locomotiveProgress(locomotiveById('et22'),campaignProgress).unlocked){const {id,stage}=campaignResume(campaignProgress);awardCampaign(campaignProgress,id,stage,3,200)}saveCampaignProgress(campaignProgress);showHome()});await page.locator('#homeWorkshop').tap();
                 assert.equal(await page.locator('[data-buy-upgrade="freight"]').count(),0);
-                await page.locator('#workshopModel').selectOption('et22');
+                await browseTo(page,'et22');
                 await page.locator('[data-buy-upgrade="freight"]').tap();await page.locator('[data-buy-upgrade="freight"]').tap();
                 await page.locator('#workshop-equip').tap();
                 const cargo=await page.evaluate(()=>{
@@ -173,6 +221,29 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
             }
             await context.close();
         }
+        // Desktop: keyboard arrows, Home/End, mouse drag, and explicit
+        // selection of an already-unlocked model all share the same picker.
+        const desktop=await browser.newContext({locale:'en-GB',viewport:{width:1280,height:800}});
+        const page=await desktop.newPage();page.on('pageerror',err=>errors.push(String(err)));
+        await page.goto('http://127.0.0.1:'+server.address().port+'/?lang=en&country=pl');
+        await page.locator('#home:not([hidden])').waitFor();
+        await page.evaluate(()=>{for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,'city',stage,3,200);saveCampaignProgress(campaignProgress);showHome()});
+        await page.locator('#homeWorkshop').click();
+        await page.locator('#workshop-track').press('ArrowRight');
+        assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'brass');
+        await page.locator('#workshop-track').press('End');
+        assert.ok(await page.locator('#workshop-next').isDisabled());
+        await page.locator('#workshop-track').press('Home');
+        assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'classic');
+        const box=await page.locator('#workshop-track').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+        await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-85,y,{steps:5});await page.mouse.up();
+        assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'brass');
+        assert.equal(await page.evaluate(()=>campaignProgress.skin),'classic');
+        await page.locator('#workshop-equip').click();
+        assert.equal(await page.evaluate(()=>campaignProgress.skin),'brass');
+        await page.reload();await page.locator('#home:not([hidden])').waitFor();
+        assert.equal(await page.evaluate(()=>campaignProgress.skin),'brass');
+        await desktop.close();
         assert.deepEqual(errors,[]);
     }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 });

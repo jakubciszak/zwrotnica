@@ -16,7 +16,7 @@ Reverse proxy the dedicated HTTPS host to port 18083 on the host (or `switchyard
 
 `POST /api/v1/players` creates a generated alias and opaque bearer token, stored hashed by the service; no email, chat, user-customized profile, advertising or third-party tracking. Daily/season standings are visible to opted-in players, friend duels to participants. Invitation codes are random 64-bit capability strings, usable for one guest. Daily challenges are deterministic by UTC date, monthly score sums best daily points. Duels use same board, difficulty, fixed-step rules and best completed attempt; ties use fewer moves. Replays validate a complete legal win server-side rather than trusting supplied points. A valid replay demonstrates a valid solution, not that it was performed by a human without automation. No prizes or money.
 
-Results can be retried after temporary network failure (bounded local queue). A result is accepted only for the current UTC day or the previous day during the first UTC hour; each duel expires after 30 days. Daily data is pruned after 120 days; inactive unused profiles expire after 120 days. The player can delete their own online profile and duels. Offline campaign progress remains on-device. IP-based request limits are transient in memory; no request payload/token logs. Abuse is constrained by bounded request bodies, replay ticks and actions, per-player/IP rate limits, deterministic simulation and generated aliases; public internet scale may need stronger bot controls later.
+Results can be retried after temporary network failure (bounded local queue). A result is accepted only for the current UTC day or the previous day during the first UTC hour; each duel expires after 30 days. Daily data is pruned after 120 days; inactive unused profiles expire after 120 days. The player can delete their own online profile and duels. Offline campaign progress remains on-device unless a Google-linked adult opts in to private campaign backup. IP-based request limits are transient in memory; no request payload/token logs. Abuse is constrained by bounded request bodies, replay ticks and actions, per-player/IP rate limits, deterministic simulation and generated aliases; public internet scale may need stronger bot controls later.
 
 ```
 node --test tests/online.cjs
@@ -67,7 +67,7 @@ scopes are not requested, Google access/ID tokens are not stored. The app
 can link an existing guest alias and retain its scores, or sign into a previously
 linked alias from a new device. Google-linked players are excluded from stale
 anonymous-profile pruning; existing result retention still applies.
-Offline campaign progress is unchanged and remains local.
+Offline campaign play remains available independently of optional cloud backups.
 The service uses a single SQLite database instance and additive tables.
 The implementation follows [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
 with signature and claim validation using Google's public JWKs.
@@ -84,3 +84,14 @@ adb shell pm get-app-links pl.zwrotnica.game
 ```
 
 Wait for `switchyard.srv1201847.hstgr.cloud: verified`. On a real Android device, tap Google sign-in in Online play once, select an account in the external system browser, and verify that the game resumes with the correct profile. Test both a fresh guest and a previously linked account. Verify cancellation, locale, conflicting accounts, replay, and process recreation. If the browser suppresses automatic navigation, the return page offers a supported HTTPS link and explains enabling supported app links in Android. The return proof is temporary and useless without the independently held poll secret. Never substitute a custom scheme or expose a session token in a URL. See https://developer.android.com/training/app-links/verify-applinks and https://developer.android.com/training/app-links/configure-assetlinks.
+
+### Optional private campaign backup
+
+After the existing local adult declaration and verified Google sign-in, the client can opt in to backing up each country. Guest credentials are insufficient even if linked to a Google identity; a Google-issued game session is required. The server validates the canonical game-save schema with the shipped game validators, strips no unknown fields silently (invalid payloads are rejected), and does not receive driver name, avatar, age, or settings. Campaign scores never enter ranked standings.
+
+- `GET /api/v1/campaigns` returns `{campaigns:{pl:{revision,save},...}}` for the authenticated player only.
+- `POST /api/v1/campaigns/{pl|gb|us}` accepts `{revision,save}`. Revision zero creates a new row; an existing revision atomically replaces that row and returns the incremented revision. A stale revision yields `409 campaign_conflict`, never overwriting the newer save.
+- The client merges compatible layouts and purchases conservatively; unrelated worlds and overspent purchase merges remain separate until the player chooses a version while preserving the other on-device for recovery.
+- `DELETE /api/v1/me` cascades to campaign backups; backups stay in the same private SQLite volume until account deletion. No pruning or ranking policy changes.
+
+Deploy the backend from the complete repository before releasing the updated client. The Dockerfile includes `cloud-campaign.cjs` and the game validators (`levels.js`, `countries.js`, `international-locomotives.js`, `locomotives.js`, `campaigns.js`), and the additive schema creates `campaign_backups` without modifying existing records. No extra credentials, OAuth scopes, CORS origins, services or ports are required.

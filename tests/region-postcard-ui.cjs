@@ -1,0 +1,54 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const http=require('node:http');const fs=require('node:fs/promises');const path=require('node:path');const {chromium}=require('playwright');
+const assets=new Map([['index.html','text/html'],['style.css','text/css'],['online.css','text/css'],['campaign-map.css','text/css'],['international-map.css','text/css'],...['i18n.js','levels.js','countries.js','international-locomotives.js','locomotives.js','campaigns.js','international-locomotive-art.js','country-map.js','land.js','art.js','locomotive-art.js','icons.js','online.js','driver.js','driver-art.js','game.js'].map(x=>[x,'application/javascript'])]);
+test('Offline regional postcards: mobile victory, revisit and reload in Polish and English',{timeout:90000},async()=>{
+    const server=http.createServer(async(req,res)=>{const f=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!assets.has(f)){res.writeHead(404);res.end();return;}try{res.setHeader('content-type',assets.get(f)+'; charset=utf-8');res.end(await fs.readFile(path.join(__dirname,'..',f)))}catch{res.writeHead(404);res.end()}});
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+    const errors=[],external=[];
+    try{for(const [locale,city,mountain] of [['pl-PL','Mazowsze','Podhale i Tatry'],['en-GB','London & the Thames','Scottish Highlands']]){
+        const context=await browser.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:'reduce'});const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
+        await page.route('**/*',route=>{if(!route.request().url().startsWith(url)){external.push(route.request().url());return route.abort()}return route.continue()});
+        await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
+        const art=await page.evaluate(()=>Object.entries(regionPostcards).flatMap(([country,regions])=>Object.keys(regions).flatMap(id=>postcardFor(country,id).places.map(([scene])=>{const c=document.createElement('canvas');postcardArt(c,scene);return c.toDataURL()}))));
+        assert.equal(art.length,34);assert.equal(new Set(art).size,34);
+        await page.locator('#homeCampaigns').tap();await page.locator('[data-campaign=city]').tap();
+        const initialProgress=await page.evaluate(()=>JSON.stringify(loadCampaignProgress()));
+        assert.equal(await page.locator('#region-postcard strong').innerText(),city);
+        await page.locator('#region-postcard').tap();assert.equal(await page.locator('#modalName').innerText(),city);
+        assert.equal(await page.locator('.postcard-figures canvas').count(),2);
+        await page.locator('#postcard-back').tap();
+        assert.equal(await page.evaluate(()=>JSON.stringify(loadCampaignProgress())),initialProgress);
+        // Prepopulate seven completed routes; final route is won through real simulation.
+        await page.evaluate(()=>{for(let i=0;i<7;i++)awardCampaign(campaignProgress,'city',i,3,200);saveCampaignProgress(campaignProgress);campaignPicker('city')});
+        await page.locator('[data-stage="7"]').tap();
+        async function complete(){
+            // Align route before departure, re-align dynamically at switch occupancy.
+            await page.evaluate(()=>{for(let n=0;n<200&&corrections().length;n++){document.querySelector('[data-i="'+corrections()[0][0]+'"]').click()}});
+            assert.equal(await page.evaluate(()=>corrections().length),0);
+            await page.locator('#go').tap();
+            await page.evaluate(()=>{for(let i=0;i<12000&&mode==='run';i++){for(let n=0;n<200&&corrections().length;n++)document.querySelector('[data-i="'+corrections()[0][0]+'"]').click();advance(.025)}advance(1.05);});
+            await page.locator('#result-home').waitFor();assert.equal(await page.evaluate(()=>mode),'won');
+        }
+        await complete();
+        assert.equal(await page.locator('#discover-new-region strong').innerText(),mountain);
+        const before=await page.evaluate(()=>JSON.stringify(loadCampaignProgress()));
+        if(await page.locator('#reward-open-all').count())await page.locator('#reward-open-all').tap();
+        if(locale==='pl-PL')await page.locator('#discover-new-region').tap();
+        else await page.locator('#next-campaign').tap();
+        assert.equal(await page.locator('#modalName').innerText(),mountain);
+        assert.equal(await page.locator('.postcard-figures canvas').count(),2);
+        assert.equal(await page.evaluate(()=>postcardSeen('mountain')),true);
+        assert.equal(await page.evaluate(()=>JSON.stringify(loadCampaignProgress())),before);
+        if(process.env.POSTCARD_SCREENSHOT)await page.screenshot({path:process.env.POSTCARD_SCREENSHOT+'-'+locale+'.png'});
+        await page.locator('#postcard-back').tap();
+        assert.equal(await page.locator('#discover-new-region').count(),0);
+        await page.locator('#result-home').tap();
+        await page.reload();await page.locator('#home:not([hidden])').waitFor();assert.equal(await page.evaluate(()=>postcardSeen('mountain')),true);
+        await page.locator('#homeCampaigns').tap();await page.locator('[data-campaign=mountain]').tap();
+        await page.locator('#region-postcard').tap();assert.equal(await page.locator('#modalName').innerText(),mountain);
+        await page.locator('#postcard-back').tap();await page.locator('#go-map').tap();await page.locator('[data-campaign=city]').tap();await page.locator('[data-stage="7"]').tap();
+        await complete();assert.equal(await page.locator('#discover-new-region').count(),0);
+        await context.close();
+    }assert.deepEqual(external,[]);assert.deepEqual(errors,[]);}finally{await browser.close();await new Promise(r=>server.close(r));}
+});
