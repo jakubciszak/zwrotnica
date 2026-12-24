@@ -95,6 +95,7 @@ test('Port dispatcher: safe manual releases, real PL/EN UI, all regional routes 
                                     document.querySelector('#portDispatch').click();releaseCount++;
                                     if(nextPortDispatch()&&portDispatchStatus().ready)throw Error('following train bypassed safe clearance');
                                 }
+                                if(operation&&['waiting','ready'].includes(operation.phase))document.querySelector('#operationAction').click();
                                 advance(.025);
                             }
                             played.push({country,stage,mode,issue,releaseCount,expected:fleet.length-1,arrived:fleet.filter(f=>f.arrived).length,required:fleet.length,points:points().total});

@@ -125,6 +125,10 @@
                 <small id="workshopNote"></small>
             </div>
         </section>
+        <section id="operationBar" class="panel operation-bar" hidden aria-label="Zadanie kolejowe">
+            <span class="operation-info"><strong id="operationName"></strong><small id="operationState" role="status" aria-live="polite"></small></span>
+            <button type="button" class="key" id="operationAction" disabled></button>
+        </section>
         <div class="tip"><canvas data-icon="hand"></canvas><span id="message" aria-live="polite"></span></div>
     </main>
     <dialog id="modal" class="panel" aria-labelledby="modalName">

@@ -308,3 +308,48 @@ function campaignLoopBoard(board) {
     const services=board.services.map((s,i)=>i===d.train?{...s,loopAlternative:{end:s.end,path,turns:turns.join('')}}:s);
     return {...board,services,sw,optionalLoop:{train:d.train,left:d.left,right:d.right,returnTurn,exit,first,last,sideLength:side.length}};
 }
+
+// Later regions teach a different operational skill without changing a route's
+// generated geometry or saved identity. Use a private, first-visit straight
+// on every solution for the chosen train; never place an operation on a key,
+// bridge, switch, another train's route, or close to the destination.
+function campaignOperation(board,region,stage) {
+    const kind=['port','zachodnie-pomorze','gorny-slask'].includes(region)&&stage>=2?'cargo':
+        ['podlasie','wielkopolska','mazury'].includes(region)&&stage>=2?'crossing':
+        ['mountain','dolny-slask','bieszczady','malopolska'].includes(region)&&stage>=3?'station':null;
+    if(!kind)return null;
+    const paths=s=>[s.path,s.alternative?.path,s.loopAlternative?.path].filter(Boolean);
+    const forbidden=new Set([board.bonus,board.detour?.marker,board.gate?.key,board.gate?.bridge]);
+    // Later freight stages may place their terminal on the private side
+    // branch: both the forward detour and the real return loop can serve it,
+    // while the shortcut misses the mandatory load. Keep the same grid.
+    if(kind==='cargo'&&stage>=5&&board.optionalLoop){
+        const train=board.optionalLoop.train,s=board.services[train],via=s.alternative,loop=s.loopAlternative;
+        const other=new Set(board.services.flatMap((v,i)=>i===train?[]:paths(v).flat()));
+        for(const [k,i] of via.path.entries()){
+            if(s.path.includes(i)||forbidden.has(i)||board.sw?.[i]||Number(via.turns[k])<4)continue;
+            const visits=[via,loop];
+            if(!visits.every(r=>{const j=r.path.indexOf(i);return j>=4&&j<=r.path.length-4&&j===r.path.lastIndexOf(i)&&Number(r.turns[j])===Number(via.turns[k])&&!other.has(r.path[j-1])&&!other.has(r.path[j-2]);}))continue;
+            return {kind,train,tile:i,track:Number(via.turns[k]),branchRequired:true,window:null,dwell:4};
+        }
+    }
+    const candidates=[];
+    for(const [train,s] of board.services.entries()){
+        const other=new Set(board.services.flatMap((v,i)=>i===train?[]:paths(v).flat()));
+        for(const [k,i] of s.path.entries()){
+            if(k<4||k>s.path.length-4||other.has(i)||forbidden.has(i)||board.sw?.[i])continue;
+            const variants=paths(s);
+            if(!variants.every(p=>{const j=p.indexOf(i);return j>=4&&j<=p.length-4&&j===p.lastIndexOf(i)&&!other.has(p[j-1])&&!other.has(p[j-2]);}))continue;
+            if(Number(s.turns[k])<4)continue;
+            // Every variant must enter/leave in the same direction. Avoid
+            // operations on parts of the loop traversed in reverse.
+            if(!variants.every(p=>{const j=p.indexOf(i);return p[j-1]===s.path[k-1]&&p[j+1]===s.path[k+1]}))continue;
+            candidates.push({train,tile:i,track:Number(s.turns[k]),offset:k,remaining:s.path.length-k});
+        }
+    }
+    // Prefer a private section sufficiently far from the shared approach.
+    candidates.sort((a,b)=>b.offset-a.offset||a.train-b.train||a.tile-b.tile);
+    if(!candidates.length)return null;
+    const selected=candidates[0];
+    return {kind,train:selected.train,tile:selected.tile,track:selected.track,window:kind==='crossing'?{near:1.5,far:5.5}:null,dwell:kind==='cargo'?4:kind==='station'?3:0};
+}
