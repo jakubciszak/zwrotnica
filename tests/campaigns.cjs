@@ -56,14 +56,14 @@ test('campaign unlocks are sequential and preserve best stars and points',()=>{
     assert.equal(campaignUnlocked(data,'port'),0);
     data.skin='midnight';
     const restored=createCampaignProgress(JSON.parse(JSON.stringify(data)));
-    assert.equal(restored.skin,'midnight');
+    assert.equal(restored.skin,'pt47');
     assert.equal(campaignTotals(restored).completed,16);
 });
 test('malformed progression cannot unlock a locked stage or skin',()=>{
     const data=createCampaignProgress({version:1,routes:{city:[{stars:1,points:5},null,{stars:3,points:999}]},last:{id:'city',stage:99},skin:'midnight'});
     assert.equal(campaignRoutes(data,'city').length,1);
     assert.equal(data.last.stage,1);
-    assert.equal(data.skin,'classic');
+    assert.equal(data.skin,'pt47');
 });
 
 test('new players cannot bypass either regional gate, and a locked last selection resets',()=>{
@@ -107,7 +107,7 @@ test('regional expansion appends all eight new campaigns without changing initia
     assert.deepEqual(Array.from(campaignList.slice(0,3),c=>Array.from(c.tiers)),[[0,1,2,3,4,5,6,7],[4,5,6,8,9,10,12,13],[7,10,11,12,14,15,16,19]]);
     const old={version:1,routes:Object.fromEntries(['city','mountain','port'].map(id=>[id,Array.from({length:8},()=>({stars:2,points:123}))])),last:{id:'port',stage:7},skin:'midnight'};
     const data=createCampaignProgress(old);
-    assert.equal(data.skin,'midnight');assert.equal(campaignTotals(data).completed,24);
+    assert.equal(data.skin,'pt47');assert.equal(campaignTotals(data).completed,24);
     assert.equal(campaignTotals(data).points,24*123);assert.equal(campaignTotals(data).total,88);
     assert.equal(campaignUnlocked(data,'mazury'),0);assert.equal(campaignUnlocked(data,'podlasie'),-1);
     assert.equal(campaignResume(data).id,'mazury');

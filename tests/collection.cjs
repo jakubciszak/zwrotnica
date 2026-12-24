@@ -8,13 +8,13 @@ test('twelve documented models unlock through normal campaign play and remain se
     for(const m of locomotiveCollection){assert.ok(m.name&&m.year&&m.pl&&m.en&&m.origin.pl&&m.origin.en&&m.source.url.startsWith('https://'));assert.equal(locomotiveProgress(m,data).unlocked,false);}
     const first=awardCampaign(data,'city',0,2,100);assert.ok(first.unlocks.includes('pt47'));assert.equal(collectionCount(data),1);
     data.skin='pt47';assert.equal(createCampaignProgress(JSON.parse(JSON.stringify(data))).skin,'pt47');
-    const invalid={...data,skin:'eu160'};assert.equal(createCampaignProgress(invalid).skin,'classic');
+    const invalid={...data,skin:'eu160'};assert.equal(createCampaignProgress(invalid).skin,'pt47');
     // Models are earned once even if the player repeats a route.
     assert.ok(!awardCampaign(data,'city',0,3,200).unlocks.includes('pt47'));
     for(const c of campaignList){for(let stage=0;stage<8;stage++){if(c.id==='city'&&stage===0)continue;assert.ok(awardCampaign(data,c.id,stage,3,120));}}
     assert.equal(collectionCount(data),12);for(const m of locomotiveCollection)assert.ok(campaignSkins.find(s=>s.id===m.id).unlocked(data));
     data.skin='eu160';assert.equal(createCampaignProgress(data).skin,'eu160');
-    data.skin='midnight';assert.equal(createCampaignProgress(data).skin,'midnight');
+    data.skin='midnight';assert.equal(createCampaignProgress(data).skin,'pt47');
 });
 test('one distinct locomotive per route milestone, no replay farming, no star collision, all countries',()=>{
     const api=vm.runInNewContext(source+'\n({createCampaignProgress,awardCampaign,campaignResume,campaignTotals,selectCampaignCountry,locomotiveProgress,collectionCount,models:()=>locomotiveCollection})');
