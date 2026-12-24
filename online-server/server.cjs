@@ -10,9 +10,9 @@ const hash=s=>createHash('sha256').update(s).digest('hex');
 const day=(date=new Date())=>date.toISOString().slice(0,10);
 const DAY=86400000;
 const difficulties=['easy','normal','hard'];
-const dailyConfig=date=>{
+const dailyConfig=(date,rules=1)=>{
     const seed=parseInt(hash('switchyard-v1:'+date).slice(0,8),16)>>>0;
-    return {id:'d:'+date,kind:'daily',level:seed%20,seed,difficulty:'normal'};
+    return {id:(rules===2?'d2:':'d:')+date,kind:'daily',level:seed%20,seed,difficulty:'normal',...(rules===2?{rules:2}:{})};
 };
 function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.github.io','https://appassets.androidplatform.net'],trustProxy=false,clock=()=>new Date(),googleOptions={}}={}){
     const db=new DatabaseSync(dbPath);
@@ -25,12 +25,15 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
         CREATE INDEX IF NOT EXISTS result_challenge ON results(challenge,points DESC,moves ASC);
         CREATE TABLE IF NOT EXISTS campaign_backups(player INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
             country TEXT NOT NULL, revision INTEGER NOT NULL, save TEXT NOT NULL, PRIMARY KEY(player,country));`);
+    // Existing duels retain their original scoring and challenge identifiers.
+    if(!db.prepare('PRAGMA table_info(duels)').all().some(c=>c.name==='rules'))db.exec('ALTER TABLE duels ADD COLUMN rules INTEGER NOT NULL DEFAULT 1');
     const st=sql=>db.prepare(sql);
     const showResult=r=>({alias:r.alias,points:r.points,moves:r.moves,stars:r.stars});
     const getDuel=code=>st('SELECT * FROM duels WHERE code=?').get(code);
-    const duelConfig=d=>({id:'f:'+d.code,kind:'duel',code:d.code,level:d.level,seed:d.seed,difficulty:d.difficulty});
+    const duelId=d=>(d.rules===2?'f2:':'f:')+d.code;
+    const duelConfig=d=>({id:duelId(d),kind:'duel',code:d.code,level:d.level,seed:d.seed,difficulty:d.difficulty,...(d.rules===2?{rules:2}:{})});
     const duelView=d=>({config:duelConfig(d),players:[d.host,d.guest].filter(x=>x!==null).map(id=>{
-        const p=st('SELECT alias FROM players WHERE id=?').get(id),r=st('SELECT points,moves,stars FROM results WHERE challenge=? AND player=?').get('f:'+d.code,id);
+        const p=st('SELECT alias FROM players WHERE id=?').get(id),r=st('SELECT points,moves,stars FROM results WHERE challenge=? AND player=?').get(duelId(d),id);
         return {alias:p.alias,result:r||null};
     })});
     const expires=now=>new Date(now.getTime()-30*DAY).toISOString();
@@ -42,7 +45,8 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
         db.exec('BEGIN');
         try{
             st("DELETE FROM results WHERE challenge LIKE 'd:%' AND challenge < ?").run('d:'+oldDate);
-            st("DELETE FROM results WHERE challenge LIKE 'f:%' AND challenge IN (SELECT 'f:'||code FROM duels WHERE created < ?)").run(expires(now));
+            st("DELETE FROM results WHERE challenge LIKE 'd2:%' AND challenge < ?").run('d2:'+oldDate);
+            st("DELETE FROM results WHERE challenge IN (SELECT (CASE WHEN rules=2 THEN 'f2:' ELSE 'f:' END)||code FROM duels WHERE created < ?)").run(expires(now));
             st('DELETE FROM duels WHERE created < ?').run(expires(now));
             st('DELETE FROM players WHERE last_seen < ? AND id NOT IN (SELECT player FROM results) AND id NOT IN (SELECT player FROM google_identities)').run(new Date(t-120*DAY).toISOString());
             google.prune(now);
@@ -69,14 +73,15 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
         if(!p)throw error(401,'unauthorized');
         st('UPDATE players SET last_seen=? WHERE id=?').run(now.toISOString(),p.id);return p;
     }
-    function getConfig(id,p,now){
+    function getConfig(id,p,now,requestedRules){
         if(typeof id!=='string')throw error(400,'invalid_challenge');
-        if(id===`d:${day(now)}`)return dailyConfig(day(now));
-        // A round started before midnight can finish on the next day (UTC).
-        if(id===`d:${day(new Date(now.getTime()-DAY))}`&&now.getUTCHours()===0)return dailyConfig(id.slice(2));
-        const code=id.match(/^f:([0-9a-f]{16})$/)?.[1];
+        // New clients still submit already queued legacy replays unchanged.
+        const daily=id.match(/^(d2|d):(\d{4}-\d{2}-\d{2})$/);
+        if(daily){const rules=daily[1]==='d2'?2:1,date=daily[2];if(rules>requestedRules)throw error(426,'scoring_update_required');
+            if(date===day(now)||(date===day(new Date(now.getTime()-DAY))&&now.getUTCHours()===0))return dailyConfig(date,rules);}
+        const code=id.match(/^f2?:([0-9a-f]{16})$/)?.[1];
         const d=code&&getDuel(code);
-        if(d&&(p.id===d.host||p.id===d.guest)&&d.created>=expires(now))return duelConfig(d);
+        if(d&&id===duelId(d)&&(p.id===d.host||p.id===d.guest)&&d.created>=expires(now)){if(d.rules>requestedRules)throw error(426,'scoring_update_required');return duelConfig(d);}
         throw error(404,'challenge_unavailable');
     }
     const family=createFamilyRooms({dailyConfig,day,body,error,limited,replay});
@@ -94,10 +99,11 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
             const url=new URL(req.url,'http://localhost'),urlPath=url.pathname;
             if(!urlPath.startsWith('/api/'))throw error(404,'not_found');
             const path=urlPath.slice(4);
-            if(path==='/health'&&req.method==='GET')return send(200,{ok:true,rules:1});
+            if(path==='/health'&&req.method==='GET')return send(200,{ok:true,rules:2});
+            const requestedRules=url.searchParams.get('rules')==='2'?2:1;
             if(limited('ip:'+ip,120,now))throw error(429,'rate_limited');
             prune(now);
-            if(await family.route({req,path,send,now,ip}))return;
+            if(await family.route({req,path,send,now,ip,requestedRules}))return;
             if(await google.route({req,res,url,path,send,now,ip}))return;
             if(path==='/v1/players'&&req.method==='POST'){
                 if(limited('new:'+ip,8,now,3600000))throw error(429,'rate_limited');
@@ -113,7 +119,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
                 // Remove the deleted player's private matches, including their opponent's round.
                 db.exec('BEGIN');
                 try{
-                    st("DELETE FROM results WHERE challenge IN (SELECT 'f:'||code FROM duels WHERE host=? OR guest=?)").run(p.id,p.id);
+                    st("DELETE FROM results WHERE challenge IN (SELECT (CASE WHEN rules=2 THEN 'f2:' ELSE 'f:' END)||code FROM duels WHERE host=? OR guest=?)").run(p.id,p.id);
                     st('DELETE FROM duels WHERE host=? OR guest=?').run(p.id,p.id);
                     st('DELETE FROM players WHERE id=?').run(p.id);db.exec('COMMIT');
                 }catch(e){db.exec('ROLLBACK');throw e;}
@@ -153,10 +159,10 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
                 return send(200,{revision:b.revision+1});
             }
             if(path==='/v1/daily'&&req.method==='GET'){
-                const config=dailyConfig(day(now));
+                const config=dailyConfig(day(now),requestedRules);
                 const rows=st('SELECT p.alias,r.points,r.moves,r.stars FROM results r JOIN players p ON p.id=r.player WHERE challenge=? ORDER BY points DESC,moves ASC,r.submitted ASC LIMIT 50').all(config.id).map(showResult);
                 const own=st('SELECT points,moves,stars FROM results WHERE challenge=? AND player=?').get(config.id,p.id)||null;
-                const prefix='d:'+day(now).slice(0,7)+'-%';
+                const prefix=(requestedRules===2?'d2:':'d:')+day(now).slice(0,7)+'-%';
                 const standings=st('SELECT p.alias,SUM(r.points) AS points,SUM(r.moves) AS moves,COUNT(*) AS rounds FROM results r JOIN players p ON p.id=r.player WHERE challenge LIKE ? GROUP BY r.player ORDER BY points DESC,moves ASC,p.alias ASC LIMIT 50').all(prefix);
                 return send(200,{config,date:day(now),season:day(now).slice(0,7),rows,own,standings});
             }
@@ -165,17 +171,18 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
                 if(!Number.isSafeInteger(b.level)||b.level<0||b.level>19||!difficulties.includes(b.difficulty))throw error(400,'invalid_level');
                 if(limited('duel:'+p.id,15,now,3600000))throw error(429,'rate_limited');
                 const code=randomBytes(8).toString('hex');
-                st('INSERT INTO duels(code,host,level,seed,difficulty,created) VALUES (?,?,?,?,?,?)').run(code,p.id,b.level,randomInt(0,2**32),b.difficulty,now.toISOString());
+                st('INSERT INTO duels(code,host,level,seed,difficulty,created,rules) VALUES (?,?,?,?,?,?,?)').run(code,p.id,b.level,randomInt(0,2**32),b.difficulty,now.toISOString(),requestedRules);
                 return send(201,duelView(getDuel(code)));
             }
             if(path==='/v1/duels'&&req.method==='GET'){
-                const list=st('SELECT * FROM duels WHERE (host=? OR guest=?) AND created >= ? ORDER BY created DESC LIMIT 20').all(p.id,p.id,expires(now));
+                const list=st('SELECT * FROM duels WHERE (host=? OR guest=?) AND created >= ? AND rules<=? ORDER BY created DESC LIMIT 20').all(p.id,p.id,expires(now),requestedRules);
                 return send(200,{duels:list.map(duelView)});
             }
             const match=path.match(/^\/v1\/duels\/([0-9a-f]{16})(\/join)?$/);
             if(match){
                 const d=getDuel(match[1]);
                 if(!d||d.created<expires(now))throw error(404,'duel_unavailable');
+                if(d.rules>requestedRules)throw error(426,'scoring_update_required');
                 if(req.method==='POST'&&match[2]){
                     await body(req);
                     if(p.id!==d.host&&p.id!==d.guest){
@@ -189,7 +196,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
             }
             if(path==='/v1/results'&&req.method==='POST'){
                 if(limited('result:'+p.id,8,now))throw error(429,'rate_limited');
-                const b=await body(req),config=getConfig(b.id,p,now);
+                const b=await body(req),config=getConfig(b.id,p,now,requestedRules);
                 let result;try{result=replay(config,b.proof);}catch{throw error(422,'invalid_replay');}
                 const existing=st('SELECT points,moves,stars FROM results WHERE challenge=? AND player=?').get(config.id,p.id);
                 // Duels use the same best-of-attempts rule for both participants;

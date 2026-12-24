@@ -1,5 +1,9 @@
 'use strict';
 const english = Object.freeze({
+    "Oszczędność ruchów (": "Move efficiency (",
+    "Czas na liczniku (": "Time left (",
+    "Po ukończeniu trasy otrzymasz do 600 pkt premii za małą liczbę ruchów oraz 4 pkt za każdą pełną sekundę z pierwotnego licznika pozostałą w chwili odjazdu. Dodatkowy czas z warsztatu nie zwiększa tej premii.": "After completing a route, earn up to 600 points for efficient moves and 4 points per full second left on the original countdown at departure. Extra workshop time does not increase this bonus.",
+    "Ten pojedynek korzysta ze starszej punktacji: przy remisie wygrywa gracz z mniejszą liczbą ruchów.": "This duel uses legacy scoring: fewer moves break ties.",
     "Wznów bieżącą trasę": "Resume current route",
     "25% wolniej": "25% slower",
     "35% szybciej": "35% faster",

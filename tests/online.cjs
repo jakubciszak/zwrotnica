@@ -43,6 +43,23 @@ test('Fixed seed, independent legal routes and scoring; reject forged or altered
     assert.throws(()=>replay(fixture,{...short,actions:[{tick:0,i:0,sign:1,target:3},...short.actions]}),/invalid_replay/);
     assert.throws(()=>replay(fixture,{...short,actions:[{tick:-1,depart:true},...short.actions]}),/invalid_replay/);
 });
+test('Rules 2 reward fewer rotations, new tracks, stations and time remaining at departure',()=>{
+    const config={...fixture,rules:2},short=solve(config),fast=replay(config,short);
+    // Four useless rotations on an unused or reusable corner return the same tile.
+    const board=boardFor(config),i=[...board.grid].findIndex((v,i)=>'0123'.includes(v)&&!board.sw?.[i]);
+    const waste={...short,actions:[...Array.from({length:4},()=>({tick:0,i,sign:1})),...short.actions]};
+    const inefficient=replay(config,waste);
+    assert.equal(inefficient.fields,fast.fields);assert.equal(inefficient.moves,fast.moves+4);assert.ok(inefficient.points<fast.points);
+    const delayed={ticks:short.ticks+80,actions:short.actions.map(e=>e.depart?{...e,tick:80}:e)};
+    const slow=replay(config,delayed);assert.equal(slow.seconds,fast.seconds-2);assert.equal(slow.points,fast.points-8);
+    const automatic={ticks:short.ticks+1681,actions:short.actions.filter(e=>!e.depart)};
+    // Floating point count advances using the same actual loop as the replay.
+    let remain=42,wait=0;while(remain>0){remain=Math.max(0,remain-TICK);wait++;}automatic.ticks=short.ticks+wait;
+    assert.equal(replay(config,automatic).timeBonus,0);
+    const long=replay(config,solve(config,true));assert.ok(long.fields>fast.fields);assert.ok(long.station);assert.ok(long.points>fast.points);
+    assert.equal(fast.points,fast.fields*10+fast.efficiency+fast.timeBonus);
+    assert.equal(replay(fixture,short).points,170);
+});
 test('Countdown auto departure matches fixed tick server simulation',()=>{
     const proof=solve(fixture);proof.actions.pop();
     let remaining=42,wait=0;while(remaining>0){remaining=Math.max(0,remaining-TICK);wait++;}
@@ -176,4 +193,35 @@ test('Family rooms isolate one match, verify scores, reject free text and expire
         await listener.close();listener=await open({dbPath,clock:()=>date});base=listener.base;
         assert.equal((await call('room',{token:d.token})).status,404);
     }finally{await listener.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('Versioned online scoring isolates daily standings and preserves legacy duels; new family room rejects old clients',async()=>{
+    let date=new Date('2026-12-01T10:00:00Z');while(dailyConfig(date.toISOString().slice(0,10)).level!==6)date=new Date(date.getTime()+86400000);
+    const listener=await open({clock:()=>date});const {base}=listener;
+    try{
+        const a=(await req(base,'/v1/players',{method:'POST',data:{}})).body,b=(await req(base,'/v1/players',{method:'POST',data:{}})).body;
+        let old=(await req(base,'/v1/daily',{token:a.token})).body.config,modern=(await req(base,'/v1/daily?rules=2',{token:a.token})).body.config;
+        assert.equal(modern.rules,2);assert.equal(old.seed,modern.seed);assert.notEqual(old.id,modern.id);
+        const proof=solve(old);const result=(path,id,token=a.token)=>req(base,path,{method:'POST',token,data:{id,proof}});
+        const legacy=await result('/v1/results',old.id);assert.equal(legacy.status,200);
+        assert.equal((await result('/v1/results',modern.id)).status,426);
+        let v2=await result('/v1/results?rules=2',modern.id,b.token);assert.equal(v2.status,200);assert.ok(v2.body.result.points>legacy.body.result.points);
+        assert.equal((await req(base,'/v1/daily',{token:a.token})).body.rows[0].alias,a.alias);
+        assert.equal((await req(base,'/v1/daily?rules=2',{token:a.token})).body.rows[0].alias,b.alias);
+        assert.equal((await req(base,'/v1/daily?rules=2',{token:a.token})).body.standings.length,1);
+        const legacyDuel=(await req(base,'/v1/duels',{method:'POST',token:a.token,data:{level:0,difficulty:'normal'}})).body.config;
+        const newDuel=(await req(base,'/v1/duels?rules=2',{method:'POST',token:a.token,data:{level:0,difficulty:'normal'}})).body.config;
+        assert.equal((await req(base,'/v1/duels/'+newDuel.code+'/join',{method:'POST',token:b.token,data:{}})).status,426);
+        assert.equal((await req(base,'/v1/duels/'+newDuel.code+'/join?rules=2',{method:'POST',token:b.token,data:{}})).status,200);
+        assert.equal((await req(base,'/v1/duels/'+legacyDuel.code+'/join?rules=2',{method:'POST',token:b.token,data:{}})).status,200);
+        assert.equal((await req(base,'/v1/duels',{token:b.token})).body.duels.length,1);
+        assert.equal((await req(base,'/v1/duels?rules=2',{token:b.token})).body.duels.length,2);
+        const room=(await req(base,'/v1/family/create?rules=2',{method:'POST',data:{level:0,difficulty:'normal'}})).body;
+        assert.equal(room.config.rules,2);assert.equal((await req(base,'/v1/family/join',{method:'POST',data:{code:room.config.code}})).status,426);
+        const guest=(await req(base,'/v1/family/join?rules=2',{method:'POST',data:{code:room.config.code}})).body;
+        const solution=solve(room.config),r=await req(base,'/v1/family/result?rules=2',{method:'POST',token:guest.token,data:{proof:solution}});
+        assert.equal(r.status,200);assert.equal(r.body.result.points,replay(room.config,solution).points);
+        assert.equal((await req(base,'/v1/family/result',{method:'POST',token:guest.token,data:{proof:solution}})).status,426);
+    }finally{await listener.close();}
 });

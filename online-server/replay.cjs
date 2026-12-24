@@ -4,7 +4,7 @@
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const vm=require('node:vm');
-const {generateLevel,timetable}=vm.runInNewContext(readFileSync(join(__dirname,'../levels.js'),'utf8')+'\n({generateLevel,timetable})');
+const {generateLevel,timetable,routeScore}=vm.runInNewContext(readFileSync(join(__dirname,'../levels.js'),'utf8')+'\n({generateLevel,timetable,routeScore})');
 const TICK=.025, MAX_TICKS=24000, MAX_ACTIONS=2048;
 function seededRandom(seed){return ()=> (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32;}
 function boardFor(config){return generateLevel(config.level,seededRandom(config.seed));}
@@ -14,7 +14,7 @@ function replay(config,proof){
     const l=boardFor(config),tiles=[...l.grid].map(v=>v==='.'?-1:Number(v)),t=timetable(config.level,config.difficulty);
     const dx=[0,1,0,-1],dy=[-1,0,1,0],occupied=new Map();
     const fleet=l.services.map((route,id)=>({id,route,release:t.spacing*id,arrived:false,exiting:false,pos:-.58,edge:0,passed:new Set(),next:{i:l.start*l.w,from:3}}));
-    let mode='ready',remaining=t.limit,elapsed=0,moves=0,station=false,bridge=false,finished=false,index=0;
+    let mode='ready',remaining=t.limit,departureRemaining=0,elapsed=0,moves=0,station=false,bridge=false,finished=false,index=0;
     function step(){
         if(mode==='count'){
             remaining=Math.max(0,remaining-TICK);
@@ -59,7 +59,7 @@ function replay(config,proof){
             if(finished)fail();
             if(event.depart===true&&Object.keys(event).length===2){
                 if(mode!=='ready'&&mode!=='count')fail();
-                mode='run';remaining=0;
+                departureRemaining=remaining;mode='run';remaining=0;
             }else{
                 const {i,sign}=event;
                 if(Object.keys(event).length!==3||!Number.isSafeInteger(i)||i<0||i>=tiles.length||![-1,1].includes(sign)||tiles[i]<0||occupied.has(i)||i===l.gate?.bridge)fail();
@@ -74,8 +74,8 @@ function replay(config,proof){
     }
     if(mode!=='won'||index!==proof.actions.length)fail();
     const fields=fleet.reduce((total,f)=>total+f.passed.size,0);
-    const points=fields*10+(station?150:0)+(bridge?100:0);
     const limit=l.m+(l.detour&&fleet[l.detour.train].passed.has(l.detour.marker)?2:0);
-    return {points,moves,stars:moves<=limit?3:2,fields,station,bridge};
+    const score=routeScore({fields,station,bridge,moves,target:limit,remaining:departureRemaining,won:true,rules:config.rules??1});
+    return {points:score.total,moves,stars:moves<=limit?3:2,fields,station,bridge,...(config.rules===2?{efficiency:score.efficiency,seconds:score.seconds,timeBonus:score.timeBonus}:{})};
 }
 module.exports={replay,boardFor,MAX_ACTIONS,MAX_TICKS,TICK};

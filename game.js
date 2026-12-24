@@ -6,6 +6,7 @@ const touchControls=location.hostname==='appassets.androidplatform.net'||matchMe
 const holdDelay=460;
 const pad=n=>String(n).padStart(2,'0');
 let level=0,l,tiles,terrain,mode,moves,hints,remaining,limit,speed,elapsed,stageT=0;
+let originalPlanningLimit=0,departureRemaining=0;
 let difficulty='normal',occupied,fleet,issue,culprit,finished,practice=false,tipTimeout,timerIcon='',portrait=false;
 let rotated=new Map(),paused=false,focused=0,last=0,stamps=[],effect=0,audio,sound=true;
 const fieldPoints=10, stationPoints=150, bridgePoints=100;
@@ -304,8 +305,9 @@ function points(){
     const fields=fleet.reduce((total,f)=>total+f.passed.size,0);
     const station=stationVisited?stationPoints:0;
     const bridge=bridgeOpen?bridgePoints:0;
-    const base=fields*fieldPoints+station+bridge,precision=workshopBonus(),cargo=workshopCargoBonus(),perfect=workshopPerfectBonus(base);
-    return {fields,station,bridge,workshop:precision+cargo+perfect,precision,cargo,perfect,total:base+precision+cargo+perfect};
+    const score=routeScore({fields,station:stationVisited,bridge:bridgeOpen,moves,target:starLimit(),remaining:departureRemaining,won:mode==='won',rules:onlineActive()?(challengeConfig.rules??1):2});
+    const precision=workshopBonus(),cargo=workshopCargoBonus(),perfect=workshopPerfectBonus(score.trackPoints+score.stationBonus+score.bridgeBonus);
+    return {fields,station,bridge,efficiency:score.efficiency,seconds:score.seconds,timeBonus:score.timeBonus,workshop:precision+cargo+perfect,precision,cargo,perfect,total:score.total+precision+cargo+perfect};
 }
 function starLimit(){
     const d=l.detour;
@@ -362,6 +364,7 @@ function tally(){
     const p=points();
     const row=(name,value)=>'<div><span>'+name+'</span><b>'+value+tr(' pkt</b></div>');
     return '<div class="tally">'+row(tr('Pola (')+p.fields+' × '+fieldPoints+')',p.fields*fieldPoints)+
+        ((!onlineActive()||challengeConfig.rules===2)&&mode==='won'?row(tr('Oszczędność ruchów (')+moves+')',p.efficiency)+row(tr('Czas na liczniku (')+p.seconds+' s × 4)',p.timeBonus):'')+
         (l.bonus!==null?row(tr('Stacja premiowa'),p.station):'')+
         (l.gate?row(tr('Otwarcie mostu'),p.bridge):'')+(p.precision?row(tr('Precyzyjny rozjazd'),p.precision):'')+(p.cargo?row(tr('Premia towarowa'),p.cargo):'')+(p.perfect?row(tr('Mistrz przejazdu'),p.perfect):'')+row(tr('Suma'),p.total)+'</div>';
 }
@@ -385,6 +388,8 @@ function missionDetails(){
             (l.bonus!==null?tr(' i <strong>150 pkt</strong> za stację ze złotą gwiazdą.'):'.')+tr(' Na trzy gwiazdki masz wtedy o dwa ruchy więcej.'));
     }
     details.push(tr('Każdy skład zdobywa 10 pkt za każde nowe pole. Kolejne okrążenia nie powiększają wyniku. Rekord zapisuje się po ukończeniu poziomu w kampanii.'));
+    if(!onlineActive()||challengeConfig.rules===2)details.push(tr('Po ukończeniu trasy otrzymasz do 600 pkt premii za małą liczbę ruchów oraz 4 pkt za każdą pełną sekundę z pierwotnego licznika pozostałą w chwili odjazdu. Dodatkowy czas z warsztatu nie zwiększa tej premii.'));
+    else details.push(tr('Ten pojedynek korzysta ze starszej punktacji: przy remisie wygrywa gracz z mniejszą liczbą ruchów.'));
     show(tr('Cele trasy'),tally()+'<div class="rules">'+details.map(t=>'<p>'+t+'</p>').join('')+'</div>'+
         (onlineActive()?'<p>'+tr('Wynik wyzwania trafia do rankingu online.')+'</p>':practice?tr('<p>Trening bez zapisu</p>'):tr('<p>Rekord poziomu <strong>')+stageBest()+tr(' pkt</strong></p>'))+
         choice('back',tr('Wróć do gry')));
@@ -488,7 +493,7 @@ function reset(n=level,training=practice,boardData=null){
     tiles=Array.from(l.grid,v=>v==='.'?-1:Number(v));
     runWorkshop={owned:workshopActive()?Object.fromEntries(workshopEquipment(campaignProgress,campaignProgress.skin).map(id=>[id,workshopRanks(campaignProgress,campaignProgress.skin)[id]])):{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,skin:campaignProgress.skin};
     $('#workshopPanel').hidden=true;
-    mode='ready';moves=0;hints=3;remaining=limit=settings.limit+([0,3,6,10][workshopRank('departure')]);
+    mode='ready';moves=0;hints=3;originalPlanningLimit=settings.limit;departureRemaining=0;remaining=limit=originalPlanningLimit+([0,3,6,10][workshopRank('departure')]);
     speed=settings.speed;
     elapsed=0;stageT=0;effect=0;
     fleet=makeFleet(settings.spacing);occupied=new Map();finished=false;
@@ -1034,6 +1039,7 @@ function hint(){
 }
 function depart(){
     if(zoomed)setZoom(false);
+    departureRemaining=Math.max(0,Math.min(originalPlanningLimit,remaining-(limit-originalPlanningLimit)));
     remaining=0;mode='run';whistle();action();defaultTip();timer();updateQueue();
 }
 function drive(){
