@@ -10,7 +10,7 @@ let difficulty='normal',occupied,fleet,issue,culprit,finished,practice=false,tip
 let rotated=new Map(),paused=false,focused=0,last=0,stamps=[],effect=0,audio,sound=true;
 const fieldPoints=10, stationPoints=150, bridgePoints=100;
 let records=[],stationVisited=false,bridgeOpen=false,newRecord=false;
-let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null,newUnlocks=[],newOutfits=[];
+let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null,newRewards=[],revealedRewards=new Set();
 let campaignProgress=loadCampaignProgress();
 let driverProfile=loadDriver();
 let onlineAccumulator=0;
@@ -463,7 +463,7 @@ function reset(n=level,training=practice,boardData=null){
     level=n;
     l=boardData??(onlineActive()?window.SwitchyardOnline.board(challengeConfig):campaignId?campaignBoard(campaignId,campaignStage).board:generateLevel(n));
     onlineAccumulator=0;
-    newUnlocks=[];newOutfits=[];
+    newRewards=[];revealedRewards.clear();
     if(onlineActive())window.SwitchyardOnline?.begin(challengeConfig);
     $('#difficulty').disabled=onlineActive();
     $('#shuffle').disabled=onlineActive()||!!campaignId;
@@ -1123,13 +1123,16 @@ function endGame(win){
             window.SwitchyardOnline?.finish();
         }else if(campaignId){
             const beforeGold=workshopEarned(campaignProgress);
-            const oldOutfits=new Set(driverUniforms.filter(u=>driverUniformProgress(u).unlocked).map(u=>u.id));
+            // Initialize seen state before granting new rewards, including on the first run.
+            collectionUnread();
+            const beforeRewards=new Set(earnedRewardKeys());
             const result=awardCampaign(campaignProgress,campaignId,campaignStage,rating(),points().total);
-            newOutfits=driverUniforms.filter(u=>driverUniformProgress(u).unlocked&&!oldOutfits.has(u.id));
             runWorkshop.goldGain=workshopEarned(campaignProgress)-beforeGold;
             newRecord=result?.newRecord||false;
-            newUnlocks=result?.unlocks||[];
             saveCampaignProgress(campaignProgress);
+            // Rewards are already owned; revealing a card never grants or consumes anything.
+            newRewards=earnedRewardKeys().filter(key=>!beforeRewards.has(key));
+            updateCollectionNotice();
         }else if(!practice){
             stamps[level]=Math.max(stamps[level]||0,rating());
             newRecord=points().total>(records[level]||0);
@@ -1647,6 +1650,61 @@ function classicPicker(){
     };
     $('#go-map').onclick=picker;
 }
+// Reward cards show fixed, earned unlocks, not chance-based prizes. The same
+// underlying progress also drives the gallery, so skipping a card is harmless.
+function earnedRewardKeys(){
+    return [...earnedCollectionKeys(),...driverUniforms.filter(u=>u.country===gameCountry&&driverUniformProgress(u).unlocked).map(u=>'outfit:'+u.id)];
+}
+function rewardCard(key){
+    const [type,id]=key.split(':');
+    if(type==='model')return {title:tr('Lokomotywa'),name:locomotiveById(id).name,art:'<canvas data-train="'+id+'" aria-hidden="true"></canvas>'};
+    if(type==='skin')return {title:tr('Malowanie'),name:tr(campaignSkins.find(s=>s.id===id).name),art:'<canvas data-train="'+id+'" aria-hidden="true"></canvas>'};
+    if(type==='badge')return {title:tr('Odznaka'),name:tr(badgeList().find(b=>b[0]===id)[1]),art:'<span class="reward-medal" aria-hidden="true">★</span>'};
+    const u=driverUniforms.find(uniform=>uniform.id===id);
+    return {title:tr('Strój'),name:countryById(u.country).flag+' '+tr(u.name),art:'<canvas data-reward-outfit="'+id+'" width="64" height="64" aria-hidden="true"></canvas>'};
+}
+function rewardCardInner(key){
+    const card=rewardCard(key),opened=revealedRewards.has(key);
+    return '<span class="reward-kind">'+card.title+'</span>'+(opened?'<span class="reward-art">'+card.art+'</span><strong>'+card.name+'</strong><small>✓ '+tr('Zdobyto')+'</small>':'<span class="reward-packet" aria-hidden="true"><i></i></span><strong>'+tr('Otwórz kartę')+'</strong><small>'+tr('Już zdobyta')+'</small>');
+}
+function rewardCardsMarkup(){
+    const count=revealedRewards.size;
+    return '<div class="reward reward-cards"><h3>'+tr('Zdobyte nagrody')+'</h3><p>'+tr('Nagrody są już Twoje. Otwórz karty, by je zobaczyć.')+'</p><div class="reward-grid">'+newRewards.map((key,i)=>{
+        const card=rewardCard(key),opened=revealedRewards.has(key);
+        return '<button type="button" class="reward-card'+(opened?' revealed':'')+'" data-reward-key="'+key+'" aria-disabled="'+opened+'" aria-label="'+(opened?card.name+' · '+tr('Zdobyto'):tr('Otwórz kartę')+' '+(i+1)+' · '+card.title)+'">'+rewardCardInner(key)+'</button>';
+    }).join('')+'</div><p class="reward-progress" role="status">'+count+' / '+newRewards.length+' '+tr('odkrytych kart')+'</p><button class="key reward-open-all" id="reward-open-all" '+(count===newRewards.length?'disabled':'')+'>'+tr('Otwórz wszystkie')+'</button>'+
+        (newRewards.some(key=>!key.startsWith('outfit:'))?choice('reward-collection',tr('Otwórz kolekcję'),false):'')+
+        (newRewards.some(key=>key.startsWith('outfit:'))?choice('reward-driver',tr('Otwórz garderobę'),false):'')+'</div>';
+}
+function bindRewardCards(){
+    const panel=$('.reward-cards');if(!panel)return;
+    const cards=[...panel.querySelectorAll('[data-reward-key]')];
+    const revealArt=scope=>{
+        drawCollectionArt(scope);
+        scope.querySelectorAll('canvas[data-reward-outfit]').forEach(c=>ctx(c).drawImage(driverAvatarSprite({...driverProfile,uniform:c.dataset.rewardOutfit}),0,0));
+    };
+    function reveal(button){
+        const key=button.dataset.rewardKey;if(revealedRewards.has(key))return false;
+        const card=rewardCard(key);revealedRewards.add(key);
+        button.innerHTML=rewardCardInner(key);button.classList.add('revealed','just-revealed');
+        button.setAttribute('aria-disabled','true');button.setAttribute('aria-label',card.name+' · '+tr('Zdobyto'));
+        revealArt(button);
+        if(!key.startsWith('outfit:'))seeCollection([key]);
+        panel.querySelector('.reward-progress').textContent=tr('Odkryto: ')+card.name+' · '+revealedRewards.size+' / '+newRewards.length;
+        $('#reward-open-all').disabled=revealedRewards.size===newRewards.length;
+        return true;
+    }
+    cards.forEach(button=>button.onclick=()=>reveal(button));
+    $('#reward-open-all').onclick=()=>{
+        const unopened=cards.filter(button=>!revealedRewards.has(button.dataset.rewardKey));
+        unopened.forEach(reveal);
+        panel.querySelector('.reward-progress').textContent=tr('Wszystkie nagrody odkryte')+' · '+newRewards.length+' / '+newRewards.length;
+        unopened[0]?.focus({preventScroll:true});
+    };
+    if($('#reward-collection'))$('#reward-collection').onclick=profilePicker;
+    if($('#reward-driver'))$('#reward-driver').onclick=driverPicker;
+    revealArt(panel);
+}
 function rating(){return 1+Number(hints===3)+Number(hints===3&&moves<=starLimit())}
 function result(){
     const win=mode==='won',final=win&&!practice&&!onlineActive()&&stageIndex()===stageCount()-1,ratingNow=rating();
@@ -1656,6 +1714,7 @@ function result(){
     const stars=[1,2,3].map(n=>'<canvas data-icon="star" class="'+(n>ratingNow?'off':'')+'"></canvas>').join('');
     const stats=tally()+(newRecord?tr('<b class="doneText">Nowy rekord poziomu!</b>'):'')+tr('<p>Ruchy <strong>')+moves+tr('</strong> &nbsp; Podpowiedzi <strong>')+(3-hints)+'</strong></p>';
     let body=win?tr('<div class="starbox" aria-label="Gwiazdki: ')+ratingNow+tr(' z 3">')+stars+'</div>'+stats:'<canvas class="art" id="engine"></canvas><p>'+reasonText()+' '+(issue==='gap'?tr('Sprawdź połączenie przy wykrzykniku.'):tr('Przestaw rozjazd, gdy zwolni go poprzedni skład.'))+'</p>';
+    if(win&&newRewards.length)body+=rewardCardsMarkup();
     if(issue==='mountain-detour')body='<canvas class="art" id="engine"></canvas><p>'+reasonText()+'</p><p>'+tr('Ustaw oba żółte rozjazdy na objazd.')+'</p>';
     if(issue==='bridge')body='<p>'+reasonText()+tr('</p><p>Kliknij pasek punktów, aby sprawdzić, jak otworzyć most.</p>');
     if(win&&l.bonus!==null&&!stationVisited)body+=tr('<p>Przez stację z gwiazdą możesz zdobyć dodatkowe <strong>')+stationPoints+tr(' pkt</strong>.</p>');
@@ -1664,11 +1723,6 @@ function result(){
         body+=tr('<p>Za Tobą wszystkie trasy!<br>Zdobyte gwiazdki <strong>')+earned+' / '+(stageCount()*3)+'</strong></p>';
     }
     if(win&&campaignId&&!onlineActive()&&!practice)body+='<div class="workshop-reward"><strong>🟡 +'+runWorkshop.goldGain+' '+tr('złota')+'</strong><small>'+tr(runWorkshop.goldGain?'Nagroda za nowe postępy kampanii.':'Za tę trasę i zdobyte gwiazdki odebrano już złoto.')+'</small><small>'+tr('Saldo: ')+workshopBalance(campaignProgress)+' '+tr('złota')+'</small>'+choice('reward-workshop',tr('Otwórz warsztat'),false)+'</div>';
-    if(newUnlocks.length){
-        const real=newUnlocks.filter(id=>locomotiveById(id));
-        body+='<div class="reward">'+tr('Nowa lokomotywa!')+' '+newUnlocks.map(id=>tr(campaignSkins.find(s=>s.id===id).name)).join(', ')+
-            (real.length?'<div class="collection-rewards">'+real.map(id=>'<div><canvas data-train="'+id+'" aria-hidden="true"></canvas><strong>'+locomotiveById(id).name+'</strong></div>').join('')+'</div>'+choice('reward-collection',tr('Otwórz kolekcję'),false):'')+'</div>';
-    }
     if(onlineActive())body+='<p>'+tr(win?'Wynik wyzwania jest rozliczany online.':'Powtórz tę samą trasę, aby poprawić wynik.')+'</p>';
     if(win&&ratingNow<3)body+=tr('<p>Zdobądź 3 gwiazdki w maksymalnie ')+starLimit()+tr(' ruchach bez podpowiedzi.</p>');
     if(practice)body+=tr('<p>Trening nie zmienia wyniku kampanii.</p>');
@@ -1678,7 +1732,7 @@ function result(){
         (win||onlineActive()?choice('again',tr('Powtórz trasę'),false):choice('browse',tr('Kampanie i trening'),false))+
         (onlineActive()?choice('browse',tr('Kampanie i trening'),false):campaignId?(win&&(!final&&nextAllowed||nextRegionAvailable)?choice('hub-end',tr('Mapa kampanii'),false):''):choice('roll',tr('Losuj nową trasę'),false)),false);
     if($('#reward-workshop'))$('#reward-workshop').onclick=()=>workshopPicker(result);
-    if($('#reward-collection')){drawCollectionArt();$('#reward-collection').onclick=profilePicker;}
+    bindRewardCards();
     if($('#roll'))$('#roll').onclick=newBoard;
     if($('#online-done'))$('#online-done').onclick=challengePanel;
     if($('#hub-end'))$('#hub-end').onclick=picker;
@@ -1689,10 +1743,6 @@ function result(){
     if($('#next'))$('#next').onclick=()=>campaignId?startCampaign(campaignId,campaignStage+1):startClassic(level+1);
     if($('#browse'))$('#browse').onclick=picker;
     if($('#again'))$('#again').onclick=retry;
-    if(newOutfits.length){
-        $('#content').insertAdjacentHTML('beforeend','<div class="reward">'+tr('Nowy strój!')+' '+newOutfits.map(u=>countryById(u.country).flag+' '+tr(u.name)).join(', ')+choice('reward-driver',tr('Otwórz garderobę'),false)+'</div>');
-        $('#reward-driver').onclick=driverPicker;
-    }
     $('#content').insertAdjacentHTML('beforeend',choice('result-home',tr('Menu główne'),false));
     $('#result-home').onclick=showHome;
 }
