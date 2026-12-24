@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-test('optional title and all portrait features are independent, legacy profile is preserved',()=>{
+test('female portrait silhouette is distinct, customization stays unrestricted, legacy profile is preserved',()=>{
     const pixels=[];
     const context=vm.createContext({
         countryList:[{id:'pl'},{id:'gb'},{id:'us'}],gameCountry:'pl',
@@ -32,11 +32,15 @@ test('optional title and all portrait features are independent, legacy profile i
         const unique=new Set();
         for(const hair of ['short','swept','curly','long','bald','bob','braids','ponytail']){
             const portrait=render('female',hair,'glasses');
-            assert.equal(portrait,render('male',hair,'glasses'));
-            assert.equal(portrait,render('neutral',hair,'glasses'));
+            assert.notEqual(portrait,render('male',hair,'glasses'));
+            assert.notEqual(portrait,render('neutral',hair,'glasses'));
+            assert.equal(render('male',hair,'glasses'),render('neutral',hair,'glasses'));
             unique.add(portrait);
         }
         assert.equal(unique.size,8);
-        assert.notEqual(render('female','braids','none'),render('female','braids','freckles'));
+        for(const title of ['female','male','neutral']){
+            const variants=new Set(['none','glasses','freckles','beard'].map(a=>render(title,'braids',a)));
+            assert.equal(variants.size,4);
+        }
     }
 });
