@@ -74,8 +74,9 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
             assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'classic');
             await page.locator('[data-buy-upgrade="precision"]').tap();
             assert.match(await page.locator('.workshop-purchase-success').innerText(),language==='pl'?/Ulepszenie kupione!/:/Upgrade purchased!/);
-            assert.match(await page.locator('.workshop-transaction').innerText(),/−45/);
-            assert.match(await page.locator('.workshop-transaction').innerText(),/560 → 515/);
+            const tx=await page.locator('.workshop-transaction').innerText();
+            assert.ok(tx.includes(await page.evaluate(()=> '−'+formatGameCurrency(45))));
+            assert.ok(tx.includes(await page.evaluate(()=>formatGameCurrency(560)+' → '+formatGameCurrency(515))));
             assert.notEqual(await page.locator('.workshop-model canvas').evaluate(c=>c.toDataURL()),plain);
             assert.match(await page.locator('.workshop-fitted').innerText(),/1\/3/);
             await page.locator('[data-equip-upgrade="precision"]').tap();
