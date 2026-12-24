@@ -61,7 +61,12 @@ canvas#total{height:calc(21 * var(--unit))}
 .tip canvas{height:1.6em}
 dialog{z-index:4;border:0;padding:26px 26px 30px;text-align:center;color:#fff4d2;width:min(440px,92vw);max-height:91dvh;overflow:auto;--px:4px}
 dialog::backdrop{background:#10182a99}
-#close{position:absolute;right:14px;top:14px;width:32px;height:32px;--p:2px}
+/* Keep the title and touch-sized X onscreen even in long, scrolling dialogs.
+   Separate grid cells keep long names from hiding underneath the close button. */
+#modal{padding-top:0;overscroll-behavior:contain;scroll-padding-top:80px}
+.modal-heading{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;margin:0 0 8px;background:var(--surface);border-bottom:1px solid #596685}
+#modalName{margin:0;text-align:left;overflow-wrap:anywhere;line-height:1.15}
+#close{position:relative;width:44px;height:44px;--p:2px}
 h2{font-size:clamp(21px,5vw,27px);margin:7px 14px 20px;letter-spacing:.01em;text-shadow:0 3px #151a2e}
 dialog p{line-height:1.45;font-weight:500;color:#e3eaf9;font-size:16px}
 dialog p strong{color:#ffd05c}
@@ -510,7 +515,7 @@ canvas{width:auto}
 #workshopToggle{font-size:clamp(20px,calc(30 * var(--unit)),32px);min-width:44px;min-height:44px}
 #workshopPanel{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);z-index:5;width:min(320px,92vw);padding:10px;border:1px solid #90a5be;max-height:min(310px,55dvh);overflow:auto;text-align:left}
 #workshopPanel[hidden]{display:none}
-.workshop-panel-heading{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.workshop-panel-heading{position:sticky;top:0;z-index:3;background:var(--surface);display:flex;justify-content:space-between;align-items:center;font-size:14px}
 #workshopClose{width:44px;height:44px;font-size:23px}
 #workshopTrains{display:flex;gap:8px;margin:8px 0;justify-content:center}
 #workshopTrains button{width:44px;height:44px}

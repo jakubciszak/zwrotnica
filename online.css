@@ -25,3 +25,9 @@
 .sw-google-brand{width:20px;height:20px;flex-shrink:0}
 
 .sw-age-fields{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:12px 0}.sw-age-fields label{display:flex;flex-direction:column;flex:1 1 80px;min-width:0;font-size:14px;gap:4px}.sw-age-fields input{width:100%;text-align:center;font-variant-numeric:tabular-nums}
+
+/* Sticky title and close button for online, privacy and the local age screen. */
+.sw-online-dialog{padding-top:0;scroll-padding-top:80px}
+.sw-online-dialog>.sw-online-heading{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;background:#fff3d3;padding:10px 0;margin:0 0 8px;border-bottom:1px solid #d5bd98}
+.sw-online-dialog .sw-online-heading h2{margin:0;line-height:1.15;font-size:clamp(21px,5vw,26px)}
+.sw-online-dialog .sw-online-close{position:relative;inset:auto;width:44px;height:44px;min-width:44px;margin:0}
