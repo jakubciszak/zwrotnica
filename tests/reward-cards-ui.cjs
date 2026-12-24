@@ -29,6 +29,11 @@ test('Earned reward cards: open all after real mobile win, preserve earned progr
         assert.equal(await page.evaluate(()=>collectionUnread().length),0);
         await page.locator('#again').tap();await complete();assert.equal(await page.locator('.reward-card').count(),0);
         assert.equal(await page.evaluate(()=>runWorkshop.goldGain),0);
+        await page.evaluate(()=>startCampaign('city',1));await complete();
+        assert.equal(await page.locator('[data-reward-key^="model:"]').count(),0);
+        await page.evaluate(()=>startCampaign('city',2));await complete();
+        assert.equal(await page.locator('[data-reward-key^="model:"]').count(),language==='pl'?0:1);
+        if(await page.locator('#reward-open-all').count())await page.locator('#reward-open-all').tap();
         await page.locator('#result-home').tap();await page.reload();await page.locator('#home:not([hidden])').waitFor();
         assert.equal(await page.evaluate(()=>locomotiveProgress(locomotiveById(''+campaignSkins.find(s=>locomotiveById(s.id)&&s.unlocked(campaignProgress)).id),campaignProgress).unlocked),true);
         assert.equal(await page.locator('#collectionUnread').isHidden(),true);

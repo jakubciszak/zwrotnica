@@ -45,7 +45,7 @@ test('collection: earn a real locomotive, preview its facts, equip and preserve 
         await page.locator('#close').tap();await page.locator('#homeDriver').tap();assert.equal(await page.locator('[data-uniform=pl-steam]').isEnabled(),true);await page.locator('#driverBack').tap();
         // Fixture progress grants an electric locomotive; both home and in-game steam depend on traction.
         const steamChecks=await page.evaluate(()=>{
-            for(let stage=1;stage<8;stage++)awardCampaign(campaignProgress,'city',stage,3,200);
+            while(campaignTotals(campaignProgress).completed<locomotiveProgress(locomotiveById('eu07'),campaignProgress).target){const {id,stage}=campaignResume(campaignProgress);awardCampaign(campaignProgress,id,stage,3,200);}
             selectLocomotive('eu07');
             const electricHome=document.querySelector('.home-engine').classList.contains('no-steam');
             const ctx2=ctx(game),f=fleet[0],original=oval;let smoke=0;

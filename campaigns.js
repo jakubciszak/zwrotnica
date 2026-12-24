@@ -240,7 +240,7 @@ function selectCampaignCountry(id){
     return true;
 }
 function createCampaignProgress(saved){
-    const data={version:1,routes:{},last:null,skin:'classic',upgrades:[],equipment:{}};
+    const data={version:1,locomotiveUnlockVersion:2,retainedLocomotives:[],routes:{},last:null,skin:'classic',upgrades:[],equipment:{}};
     if(!saved||saved.version!==1)return data;
     for(const c of campaignList){
         const src=saved.routes?.[c.id];
@@ -252,6 +252,12 @@ function createCampaignProgress(saved){
         }
         data.routes[c.id]=routes;
     }
+    // Old goals were implicit in routes/stars; capture entitlements exactly
+    // once, before validating selected locomotives and paid workshop items.
+    const prior=saved.locomotiveUnlockVersion===2
+        ? (Array.isArray(saved.retainedLocomotives)?saved.retainedLocomotives:[])
+        : locomotiveCollection.map(m=>m.id);
+    data.retainedLocomotives=locomotiveCollection.filter(m=>prior.includes(m.id)&&legacyLocomotiveUnlocked(m,data)).map(m=>m.id);
     const last=saved.last;
     if(last?.id==='classic')data.last={id:'classic',stage:Number.isInteger(last.stage)?Math.max(0,Math.min(19,last.stage)):0};
     else if(campaignById(last?.id)&&campaignAvailable(data,last.id))data.last={id:last.id,stage:Number.isInteger(last.stage)?Math.max(0,Math.min(campaignUnlocked(data,last.id),last.stage)):0};

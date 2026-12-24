@@ -8,7 +8,7 @@ const source=['levels.js','countries.js','international-locomotives.js','locomot
 function context(){
     const saved=new Map();
     const localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
-    return vm.runInNewContext(source+'\n({createCampaignProgress,awardCampaign,workshopEarned,workshopBalance,workshopPurchase,workshopOwned,workshopRanks,workshopEquip,workshopEquipment,loadCampaignProgress,saveCampaignProgress,selectCampaignCountry})',{localStorage});
+    return vm.runInNewContext(source+'\n({createCampaignProgress,awardCampaign,workshopEarned,workshopBalance,workshopPurchase,workshopOwned,workshopRanks,workshopEquip,workshopEquipment,loadCampaignProgress,saveCampaignProgress,selectCampaignCountry,campaignResume})',{localStorage});
 }
 test('gold migrates from real achievements, first clear and incremental best stars only',()=>{
     const api=context(),p=api.createCampaignProgress(null);
@@ -62,7 +62,7 @@ test('purchases persist atomically, unlock prerequisites, three ranks and equipm
 });
 test('freight bonus can only be purchased on freight-capable locomotives, with sequential ranks',()=>{
     const api=context();let p=api.createCampaignProgress(null);
-    for(const id of ['city','mountain'])for(let j=0;j<8;j++)api.awardCampaign(p,id,j,3,200);
+    for(let i=0;i<41;i++){const {id,stage}=api.campaignResume(p);api.awardCampaign(p,id,stage,3,200);}
     assert.equal(api.workshopPurchase(p,'classic','freight'),null);
     assert.equal(api.workshopPurchase(p,'pt47','freight'),null);
     for(let i=1;i<=3;i++){
