@@ -282,3 +282,29 @@ function generateLevel(n, random = Math.random) {
         grid: grid.map(t => t < 0 ? '.' : t).join('')
     };
 }
+
+
+// The campaign adds a third legal way around the existing private rectangle:
+// take the straight, take the detour forwards, or go straight then circle back.
+// This does not change board geometry, initial rails, IDs or classic/online
+// generator output. The return is an actual connected sequence, not a teleport.
+function campaignLoopBoard(board) {
+    const d=board.detour;
+    if(!d||board.optionalLoop)return board;
+    const service=board.services[d.train],via=service.alternative;
+    if(!via)return board;
+    const first=service.path.indexOf(d.left),last=service.path.indexOf(d.right);
+    const viaFirst=via.path.indexOf(d.left),viaLast=via.path.indexOf(d.right);
+    if(first<0||last<=first||viaFirst<0||viaLast<=viaFirst)return board;
+    const straight=service.path.slice(first,last+1),side=via.path.slice(viaFirst+1,viaLast);
+    if(straight.length<3||side.length<3)return board;
+    const path=[...service.path.slice(0,last+1),...side.slice().reverse(),...service.path.slice(first)];
+    const offsets=[-board.w,1,board.w,-1];
+    const piece=(a,b)=>(a+2)%4===b?4+a%2:(a+1)%4===b?a:b;
+    const turns=path.map((i,k)=>piece(k?offsets.indexOf(path[k-1]-i):3,k+1<path.length?offsets.indexOf(path[k+1]-i):1));
+    const exit=turns[last],returnTurn=turns[last+side.length+1];
+    const sw={...board.sw,[d.left]:[...board.sw[d.left],returnTurn],[d.right]:[...board.sw[d.right],exit]};
+    if(new Set(sw[d.left]).size!==3||new Set(sw[d.right]).size!==3)return board;
+    const services=board.services.map((s,i)=>i===d.train?{...s,loopAlternative:{end:s.end,path,turns:turns.join('')}}:s);
+    return {...board,services,sw,optionalLoop:{train:d.train,left:d.left,right:d.right,returnTurn,exit,first,last,sideLength:side.length}};
+}
