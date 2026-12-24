@@ -5,8 +5,12 @@ const driverAppearance=Object.freeze({
     face:Object.freeze(['round','square','oval','heart']),
     skin:Object.freeze(['light','warm','tan','brown','deep']),
     hair:Object.freeze(['short','swept','curly','long','bald','bob','braids','ponytail']),
-    accessory:Object.freeze(['none','glasses','freckles','beard'])
+    hairColor:Object.freeze(['brown','chestnut','black','plum','blond','ginger','grey','white']),
+    facialHair:Object.freeze(['none','stubble','moustache','beard']),
+    accessory:Object.freeze(['none','glasses','freckles'])
 });
+// Preserve the original color of each hairstyle when loading a pre-color profile.
+const legacyDriverHairColors=Object.freeze({short:'brown',swept:'chestnut',curly:'black',long:'plum',bald:'brown',bob:'chestnut',braids:'brown',ponytail:'black'});
 const driverUniforms=Object.freeze([
     {id:'classic',name:'Klasyczny mundur',country:null,goal:0},
     ...countryList.flatMap(country=>[
@@ -36,8 +40,10 @@ function normalizedDriverName(value){
     return typeof value==='string'?Array.from(value.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,'').trim().replace(/\s+/g,' ')).slice(0,24).join(''):'';
 }
 function normalizeDriver(saved){
-    const profile={version:1,name:normalizedDriverName(saved?.name),title:'neutral',face:'round',skin:'warm',hair:'short',accessory:'none',uniform:'classic'};
+    const profile={version:1,name:normalizedDriverName(saved?.name),title:'neutral',face:'round',skin:'warm',hair:'short',hairColor:'brown',facialHair:'none',accessory:'none',uniform:'classic'};
     for(const [key,allowed] of Object.entries(driverAppearance))if(allowed.includes(saved?.[key]))profile[key]=saved[key];
+    if(!driverAppearance.hairColor.includes(saved?.hairColor))profile.hairColor=legacyDriverHairColors[profile.hair];
+    if(!driverAppearance.facialHair.includes(saved?.facialHair)&&saved?.accessory==='beard')profile.facialHair='beard';
     const uniform=driverUniforms.find(u=>u.id===saved?.uniform);
     if(uniform&&driverUniformProgress(uniform).unlocked)profile.uniform=uniform.id;
     return profile;
