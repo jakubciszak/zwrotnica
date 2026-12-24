@@ -114,3 +114,27 @@ test('regional expansion appends all eight new campaigns without changing initia
     for(let i=0;i<8;i++)awardCampaign(data,'mazury',i,2,123);
     assert.equal(campaignUnlocked(data,'podlasie'),0);
 });
+
+test('campaign save salt persists, while migration retains legacy completed and potentially attempted routes',()=>{
+    const old={version:1,routes:{city:[{stars:3,points:100}]},last:{id:'classic',stage:0},skin:'pt47'};
+    const data=createCampaignProgress(old);
+    assert.equal(data.legacyRouteCounts.city,2);
+    for(let i=0;i<2;i++)assert.deepEqual(campaignBoard('city',i,data),campaignBoard('city',i));
+    assert.notEqual(campaignBoard('city',2,data).seed,campaignBoard('city',2).seed);
+    const clone=createCampaignProgress(JSON.parse(JSON.stringify(data)));
+    assert.equal(clone.layoutSeed,data.layoutSeed);
+    assert.deepEqual(clone.legacyRouteCounts,data.legacyRouteCounts);
+    assert.deepEqual(campaignBoard('city',2,clone),campaignBoard('city',2,data));
+    assert.equal(campaignTotals(clone).points,100);
+    const fresh=createCampaignProgress(null);
+    for(const seed of [-1,0,Infinity,1.2,'123',0x100000000]){
+        const malformed=createCampaignProgress({...old,layoutSeed:seed,legacyRouteCounts:{city:1000,port:1000}});
+        assert.ok(malformed.layoutSeed>0&&malformed.layoutSeed<=0xffffffff);
+        assert.equal(malformed.legacyRouteCounts.city,2);assert.equal(malformed.legacyRouteCounts.port,undefined);
+    }
+    assert.deepEqual(Object.keys(fresh.legacyRouteCounts),[]);
+    assert.notEqual(campaignBoard('city',0,fresh).seed,campaignBoard('city',0).seed);
+    const malformed=createCampaignProgress({...fresh,legacyRouteCounts:{city:99,port:-1,mountain:'8'}});
+    assert.deepEqual(Object.keys(malformed.legacyRouteCounts),[]);
+    assert.equal(campaignUnlocked(malformed,'port'),-1);
+});

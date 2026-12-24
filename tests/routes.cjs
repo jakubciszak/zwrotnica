@@ -144,3 +144,27 @@ test('All 40 mountain missions provide a distinct mandatory detour',()=>{
         assert.ok(simulate(board,true)>simulate(board,false));
     }
 });
+
+test('24 independently salted saves preserve every route constraint and generate distinct layouts',()=>{
+    const worlds=vm.runInNewContext(source+'\n'+campaignSource+`\nArray.from({length:24},(_,i)=>countryList.flatMap(country=>{
+        selectCampaignCountry(country.id);
+        const p=createCampaignProgress(null);
+        p.layoutSeed=(Math.imul(i+1,0x9e3779b9) ^ country.seeds[0])>>>0 || 1;
+        return campaignList.flatMap(c=>c.tiers.map((_,stage)=>campaignBoard(c.id,stage,p)));
+    }))`);
+    const seen=Array.from({length:136},()=>new Set());
+    for(const world of worlds){
+        assert.equal(world.length,136);
+        for(const [i,{level,board}] of world.entries()){
+            const baseline=allCampaignBoards[i];
+            assert.equal(board.w,baseline.w);assert.equal(board.h,baseline.h);
+            assert.equal(board.m,baseline.m);assert.equal(board.services.length,baseline.services.length);
+            assert.equal(Boolean(board.detour),Boolean(baseline.detour));assert.equal(Boolean(board.gate),Boolean(baseline.gate));
+            assert.equal(Boolean(board.gate?.loop),Boolean(baseline.gate?.loop));
+            const direct=simulate(board);
+            if(board.detour)assert.ok(simulate(board,true)>direct);
+            seen[i].add(board.services.map(s=>s.path.join(',')).join('|'));
+        }
+    }
+    assert.ok(seen.every(layouts=>layouts.size>1));
+});
