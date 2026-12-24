@@ -72,13 +72,13 @@ test('new freight rewards depend on route milestones not currency, and old saves
         const {run}=game('pl-PL');
         run("selectCampaignCountry('"+country+"')");
         const results=run(`(()=>{
-            const ids=${JSON.stringify(models)},old=${JSON.stringify(old)};
+            const ids=${JSON.stringify(models)},old=${JSON.stringify(old)},milestones=gameCountry==='pl'?[48,64,72]:[12,19,22];
             const p=createCampaignProgress(null),state=[];
             for(const campaign of campaignList)for(let stage=0;stage<8;stage++){
                 const award=awardCampaign(p,campaign.id,stage,1,1);
                 const n=campaignTotals(p).completed;
-                if([11,12,17,18,21,22].includes(n))state.push(ids.map(id=>locomotiveProgress(locomotiveById(id),p).unlocked));
-                if([12,18,22].includes(n)&&!award.unlocks.includes(ids[[12,18,22].indexOf(n)]))throw Error('missing new reward');
+                if(milestones.flatMap(m=>[m-1,m]).includes(n))state.push(ids.map(id=>locomotiveProgress(locomotiveById(id),p).unlocked));
+                if(milestones.includes(n)&&!award.unlocks.includes(ids[milestones.indexOf(n)]))throw Error('missing new reward');
             }
             p.skin=old;
             if(createCampaignProgress(JSON.parse(JSON.stringify(p))).skin!==old)throw Error('old skin lost');

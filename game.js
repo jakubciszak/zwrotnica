@@ -461,7 +461,7 @@ function reset(n=level,training=practice,boardData=null){
     playbackRate=1;
     dismiss();
     level=n;
-    l=boardData??(onlineActive()?window.SwitchyardOnline.board(challengeConfig):campaignId?campaignBoard(campaignId,campaignStage).board:generateLevel(n));
+    l=boardData??(onlineActive()?window.SwitchyardOnline.board(challengeConfig):campaignId?campaignBoard(campaignId,campaignStage,campaignProgress).board:generateLevel(n));
     onlineAccumulator=0;
     newRewards=[];revealedRewards.clear();
     if(onlineActive())window.SwitchyardOnline?.begin(challengeConfig);
@@ -1515,7 +1515,7 @@ function campaignPicker(id){
 function collectionType(model){return tr({steam:'Parowóz',diesel:'Spalinowóz',electric:'Elektrowóz',hybrid:'Spalinowo-elektryczna dwutrakcyjna'}[model.type])}
 function collectionGoal(model){
     const p=locomotiveProgress(model,campaignProgress);
-    return (model.goal.metric==='stars'?tr('Zdobądź gwiazdki: '):tr('Ukończ trasy: '))+p.value+'/'+p.target;
+    return tr('Ukończ trasy: ')+p.value+'/'+p.target;
 }
 function drawCollectionArt(scope=modal){
     scope.querySelectorAll('canvas[data-train]').forEach(canvas=>{

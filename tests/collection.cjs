@@ -16,3 +16,41 @@ test('twelve documented models unlock through normal campaign play and remain se
     data.skin='eu160';assert.equal(createCampaignProgress(data).skin,'eu160');
     data.skin='midnight';assert.equal(createCampaignProgress(data).skin,'midnight');
 });
+test('one distinct locomotive per route milestone, no replay farming, no star collision, all countries',()=>{
+    const api=vm.runInNewContext(source+'\n({createCampaignProgress,awardCampaign,campaignResume,campaignTotals,selectCampaignCountry,locomotiveProgress,collectionCount,models:()=>locomotiveCollection})');
+    for(const id of ['pl','gb','us']){
+        api.selectCampaignCountry(id);
+        const data=api.createCampaignProgress(null), total=api.campaignTotals(data).total, models=api.models();
+        const expected=id==='pl'?[1,9,17,25,33,41,48,56,64,72,80,88]:[1,3,6,8,10,12,16,17,19,22,24];
+        const unlocked=[];
+        for(let i=1;i<=total;i++){
+            const {id,stage}=api.campaignResume(data);
+            const first=api.awardCampaign(data,id,stage,1,100);
+            const actual=first.unlocks.filter(k=>models.some(m=>m.id===k));
+            assert.equal(actual.length,Number(expected.includes(i)),'unexpected reward count at '+i);
+            if(actual.length)unlocked.push(actual[0]);
+            assert.equal(api.awardCampaign(data,id,stage,3,300).unlocks.filter(k=>models.some(m=>m.id===k)).length,0);
+            const restored=api.createCampaignProgress(JSON.parse(JSON.stringify(data)));
+            assert.equal(api.collectionCount(restored),unlocked.length,'normalization must never apply legacy goals');
+        }
+        assert.equal(new Set(unlocked).size,models.length);
+        assert.equal(api.collectionCount(data),models.length);
+    }
+});
+test('existing star-earned model, selected locomotive, paid gold and equipped upgrades survive once-only migration',()=>{
+    const api=vm.runInNewContext(source+'\n({createCampaignProgress,awardCampaign,locomotiveProgress,collectionCount,locomotiveById,workshopBalance,workshopRanks,workshopEquipment,campaignResume})');
+    const old={version:1,routes:{city:[{stars:3,points:100},{stars:3,points:100},{stars:3,points:100}]},skin:'ol49',upgrades:[{skin:'ol49',id:'precision',rank:1,cost:20}],equipment:{ol49:['precision']}};
+    const data=api.createCampaignProgress(old);
+    assert.deepEqual(Array.from(data.retainedLocomotives),['pt47','ty2','ol49']);
+    assert.equal(data.skin,'ol49');assert.equal(api.workshopBalance(data),85);
+    assert.equal(api.workshopRanks(data,'ol49').precision,1);
+    assert.deepEqual(Array.from(api.workshopEquipment(data,'ol49')),['precision']);
+    for(let i=3;i<18;i++){
+        const {id,stage}=api.campaignResume(data);
+        const reward=api.awardCampaign(data,id,stage,3,200);
+        assert.equal(reward.unlocks.filter(k=>api.locomotiveById(k)).length,0);
+    }
+    const restored=api.createCampaignProgress(JSON.parse(JSON.stringify(data)));
+    assert.deepEqual(Array.from(restored.retainedLocomotives),['pt47','ty2','ol49']);
+    assert.equal(restored.skin,'ol49');assert.equal(api.workshopBalance(restored),18*35-20);
+});
