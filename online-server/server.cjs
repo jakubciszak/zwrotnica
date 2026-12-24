@@ -5,6 +5,7 @@ const {createHash,randomBytes,randomInt}=require('node:crypto');
 const {replay}=require('./replay.cjs');
 const {createGoogleAuth}=require('./google-auth.cjs');
 const {canonical,countryOK}=require('./cloud-campaign.cjs');
+const {createFamilyRooms}=require('./family-rooms.cjs');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const day=(date=new Date())=>date.toISOString().slice(0,10);
 const DAY=86400000;
@@ -78,6 +79,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
         if(d&&(p.id===d.host||p.id===d.guest)&&d.created>=expires(now))return duelConfig(d);
         throw error(404,'challenge_unavailable');
     }
+    const family=createFamilyRooms({dailyConfig,day,body,error,limited,replay});
     const google=createGoogleAuth({db,options:googleOptions,clock,body,auth,limited});
     const server=http.createServer(async(req,res)=>{
         res.setHeader('content-type','application/json; charset=utf-8');res.setHeader('cache-control','no-store');res.setHeader('x-content-type-options','nosniff');res.setHeader('referrer-policy','no-referrer');res.setHeader('vary','Origin');
@@ -95,6 +97,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
             if(path==='/health'&&req.method==='GET')return send(200,{ok:true,rules:1});
             if(limited('ip:'+ip,120,now))throw error(429,'rate_limited');
             prune(now);
+            if(await family.route({req,path,send,now,ip}))return;
             if(await google.route({req,res,url,path,send,now,ip}))return;
             if(path==='/v1/players'&&req.method==='POST'){
                 if(limited('new:'+ip,8,now,3600000))throw error(429,'rate_limited');
@@ -187,8 +190,8 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
         }
     });
     server.requestTimeout=15000;server.headersTimeout=10000;
-    const pruning=setInterval(()=>{try{prune(clock());}catch(e){console.error('Online prune error:',e.name);}},3600000);pruning.unref();
-    server.on('close',()=>{clearInterval(pruning);db.close();});
+    const pruning=setInterval(()=>{try{prune(clock());family.prune(clock());}catch(e){console.error('Online prune error:',e.name);}},3600000);pruning.unref();
+    server.on('close',()=>{clearInterval(pruning);family.clear();db.close();});
     return server;
 }
 if(require.main===module){

@@ -208,14 +208,14 @@ test('Unknown and underage users make zero API or third-party requests, even wit
         await page.getByLabel('Day',{exact:true}).fill('31');await page.getByLabel('Month',{exact:true}).fill('2');await page.getByLabel('Year',{exact:true}).fill('2016');await page.getByRole('button',{name:'Continue',exact:true}).click();
         await page.getByText('Check the date you entered.').waitFor();assert.equal(external.length,0);
         await page.getByLabel('Day',{exact:true}).fill('10');await page.getByLabel('Month',{exact:true}).fill('4');await page.getByLabel('Year',{exact:true}).fill(String(new Date().getFullYear()-10));await page.getByRole('button',{name:'Continue',exact:true}).click();
-        await page.getByRole('heading',{name:'Play locally'}).waitFor();assert.equal(await page.getByRole('button',{name:'Continue with Google'}).count(),0);assert.equal(external.length,0);
+        await page.getByRole('heading',{name:'Play without an account'}).waitFor();assert.equal(await page.getByRole('button',{name:'Continue with Google'}).count(),0);assert.equal(external.length,0);
         await page.getByRole('button',{name:'Privacy and deleting data'}).click();await page.getByText(/Ask a parent or guardian/).waitFor();
         assert.equal(await page.locator('#switchyard-online-dialog a').count(),0);
         const state=await page.evaluate(({keys,nativeKey,restrictionKey})=>({profile:JSON.parse(localStorage.getItem(keys.profile)),pending:JSON.parse(localStorage.getItem(keys.pending)),native:localStorage.getItem(nativeKey),restricted:JSON.parse(localStorage.getItem(restrictionKey)),keys:Object.keys(localStorage)}),{keys,nativeKey,restrictionKey});
         assert.deepEqual(state.profile,guest);assert.equal(state.pending.length,1);assert.equal(state.native,null);assert.equal(state.restricted,true);assert.ok(!state.keys.some(k=>/birth|dob/i.test(k)));
         await page.getByRole('button',{name:'Return to game'}).click();await page.goto(nativeOrigin+'/assets/index.html?duel=0123456789abcdef');await nativeBridge();
         await page.evaluate(()=>window.testNative.postMessage('proof:'+'r'.repeat(43)));
-        await page.locator('#home:not([hidden])').waitFor();await page.getByRole('heading',{name:'Play locally'}).waitFor();
+        await page.locator('#home:not([hidden])').waitFor();await page.getByRole('heading',{name:'Play without an account'}).waitFor();
         assert.equal(await page.getByRole('heading',{name:'Date of birth'}).count(),0);assert.equal(await page.getByRole('button',{name:'Enable rankings and duels'}).count(),0);
         await page.getByRole('button',{name:'Return to game'}).click();
         await page.locator('#privacyLink').click();await page.getByRole('heading',{name:'Privacy and deleting data'}).waitFor();

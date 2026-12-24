@@ -22,7 +22,7 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
             const context=await browser.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2.75});
             const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
             await page.route('https://switchyard.srv1201847.hstgr.cloud/**',async route=>{
-                const path=new URL(route.request().url()).pathname;network.push([route.request().method(),path]);
+                const path=new URL(route.request().url()).pathname;network.push([route.request().method(),path,route.request().headers().authorization||null]);
                 const headers={...route.request().headers(),origin:url};delete headers.host;delete headers['content-length'];
                 const response=await fetch(api+path,{method:route.request().method(),headers,body:route.request().postDataBuffer()??undefined});
                 await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
@@ -36,7 +36,7 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
         await panel(b.page);await declareAdult(b.page,true);await b.page.getByRole('button',{name:'Włącz ranking i pojedynki'}).click();await b.page.getByRole('button',{name:'Zagraj wyzwanie dnia'}).waitFor();
         // Guard actual panel geometry against the game's global section flex
         // rule. A clipped overflow is still a failure, even with no scrollbar.
-        async function onlineLayout(page, width, height){
+        async function onlineLayout(page, width, height, count=3){
             await page.setViewportSize({width,height});
             const geometry=await page.locator('#switchyard-online-dialog').evaluate(dialog=>{
                 const outer=dialog.getBoundingClientRect(), left=outer.left+dialog.clientLeft, right=left+dialog.clientWidth;
@@ -46,13 +46,13 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
                 return {width:outer.width,left:outer.left,right:outer.right,viewport:innerWidth,scrollWidth:dialog.scrollWidth,clientWidth:dialog.clientWidth,sections:sections.length,stacked:sections.every(s=>getComputedStyle(s).display==='block'&&s.getBoundingClientRect().width>=dialog.clientWidth*.8),out};
             });
             assert.ok(geometry.width>0&&geometry.left>=-1&&geometry.right<=geometry.viewport+1,JSON.stringify(geometry));
-            assert.equal(geometry.sections,3,JSON.stringify(geometry));assert.ok(geometry.stacked,JSON.stringify(geometry));
+            assert.equal(geometry.sections,count,JSON.stringify(geometry));assert.ok(geometry.stacked,JSON.stringify(geometry));
             assert.ok(geometry.scrollWidth<=geometry.clientWidth+1,JSON.stringify(geometry));assert.deepEqual(geometry.out,[],JSON.stringify(geometry));
         }
         await onlineLayout(a.page,393,873);await onlineLayout(a.page,873,393);await onlineLayout(a.page,393,873);
         await onlineLayout(b.page,393,873);await onlineLayout(b.page,873,393);await onlineLayout(b.page,393,873);
         // Solve via the actual game rotate and drive controls, without assigning tile state.
-        async function complete(page,long=false){
+        async function complete(page,long=false,local=false){
             await page.evaluate(long=>{
                 const service=l.services[0],route=long&&service.alternative?service.alternative:service;
                 if(l.services.length!==1)throw Error('test expects one train');
@@ -67,7 +67,7 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
                 while(mode==='run'&&elapsed<180){SwitchyardOnline.tick();advance(.025);}
                 if(mode!=='won')throw Error('not won');
             },long);
-            await page.waitForFunction(()=>SwitchyardOnline.status().includes(document.documentElement.lang==='en'?'Score submitted':'Wynik zapisany'));
+            await page.waitForFunction(local=>SwitchyardOnline.status().includes(local?'Score stays':document.documentElement.lang==='en'?'Score submitted':'Wynik zapisany'),local);
         }
         await a.page.getByRole('button',{name:'Play daily challenge'}).click();assert.equal(await a.page.locator('#hint').isDisabled(),true);await complete(a.page);
         // Open the panel from the run afterward; wait result dialog first.
@@ -81,5 +81,43 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
         assert.equal(errors.length,0,errors.join('\n'));
         // Actual server network calls only occur after explicit opt-in.
         assert.equal(network.filter(x=>x[0]==='POST'&&x[1]==='/api/v1/results').length,3);
+        // A familiar adult and a younger player can duel without creating or
+        // communicating a profile. No data leaves the device before opt-in.
+        const c=await newPage('en'),d=await newPage('pl-PL');
+        await c.page.evaluate(()=>{localStorage.setItem('switchyard:online:profile:1',JSON.stringify({alias:'Rail-AAAAAAAAAAAA',token:'a'.repeat(64)}));});
+        // Reload to exercise a legacy account present on a restricted device.
+        await c.page.reload();await c.page.locator('#home:not([hidden])').waitFor();
+        const from=network.length;
+        async function family(page,pl){
+            await panel(page);
+            await page.getByLabel(pl?'Dzień':'Day',{exact:true}).fill('10');
+            await page.getByLabel(pl?'Miesiąc':'Month',{exact:true}).fill('4');
+            await page.getByLabel(pl?'Rok':'Year',{exact:true}).fill(String(new Date().getFullYear()-10));
+            await page.getByRole('button',{name:pl?'Dalej':'Continue',exact:true}).click();
+            await page.getByRole('button',{name:pl?'Graj online bez konta':'Play online without an account'}).click();
+            assert.ok(network.slice(from).every(x=>x[1].startsWith('/api/v1/family/')));
+            await page.getByRole('button',{name:pl?'Rozpocznij grę online':'Start online play'}).click();
+            await page.getByRole('button',{name:pl?'Zagraj wyzwanie dnia':'Play daily challenge'}).waitFor();
+        }
+        await family(c.page,false);await family(d.page,true);
+        await onlineLayout(c.page,393,873,2);await onlineLayout(c.page,873,393,2);await onlineLayout(c.page,393,873,2);
+        const beforeDaily=network.length;
+        await c.page.getByRole('button',{name:'Play daily challenge'}).click();await complete(c.page,false,true);
+        assert.equal(network.length,beforeDaily);
+        await c.page.waitForFunction(()=>document.querySelector('#modal[open]')!==null);await c.page.evaluate(()=>{dismiss();SwitchyardOnline.open();});
+        await c.page.getByRole('button',{name:'New duel'}).waitFor();await c.page.getByLabel('Duel level').selectOption('6');await c.page.getByRole('button',{name:'New duel'}).click();
+        await c.page.getByLabel('Duel code').waitFor();const familyCode=await c.page.getByLabel('Duel code').inputValue();
+        await d.page.getByLabel('Kod zaproszenia').fill(familyCode);await d.page.getByRole('button',{name:'Dołącz',exact:true}).click();
+        await d.page.getByRole('button',{name:'Graj / popraw wynik'}).click();await complete(d.page,true);
+        await c.page.getByRole('button',{name:'Play / improve score'}).click();await complete(c.page);
+        await c.page.waitForFunction(()=>document.querySelector('#modal[open]')!==null);await c.page.evaluate(()=>{dismiss();SwitchyardOnline.open();});
+        await c.page.getByText('Winner:',{exact:false}).waitFor();await onlineLayout(c.page,393,873,2);
+        assert.ok(network.slice(from).every(x=>x[1].startsWith('/api/v1/family/')&&x[2]!=='Bearer '+'a'.repeat(64)));
+        assert.ok(network.slice(from).filter(x=>['/api/v1/family/create','/api/v1/family/join','/api/v1/family/daily'].includes(x[1])).every(x=>x[2]===null));
+        assert.equal(network.slice(from).filter(x=>x[1]==='/api/v1/family/result').length,2);
+        assert.equal(await c.page.evaluate(code=>Object.values(localStorage).some(v=>v.includes(code)),familyCode),false);
+        await c.page.getByRole('button',{name:'End duel'}).click();await c.page.getByRole('button',{name:'New duel'}).waitFor();
+        assert.equal(errors.length,0,errors.join('\n'));
+
     }finally{if(browser)await browser.close();await new Promise(r=>frontend.close(r));await new Promise(r=>backend.close(r));}
 });

@@ -95,3 +95,6 @@ After the existing local adult declaration and verified Google sign-in, the clie
 - `DELETE /api/v1/me` cascades to campaign backups; backups stay in the same private SQLite volume until account deletion. No pruning or ranking policy changes.
 
 Deploy the backend from the complete repository before releasing the updated client. The Dockerfile includes `cloud-campaign.cjs` and the game validators (`levels.js`, `countries.js`, `international-locomotives.js`, `locomotives.js`, `campaigns.js`), and the additive schema creates `campaign_backups` without modifying existing records. No extra credentials, OAuth scopes, CORS origins, services or ports are required.
+
+### Account-free family play
+`/v1/family/daily` fetched anonymously; `/v1/family/create` and `/v1/family/join` accept only level/difficulty or random code. Room capability in Authorization header, no player row. `/v1/family/room` GET and DELETE, `/v1/family/result` accepts strict replay proof only. Rooms expire in two hours; no DB writes or replay retention. Do not configure access logs containing family IP addresses, request headers or bodies.

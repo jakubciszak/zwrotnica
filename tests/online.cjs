@@ -144,3 +144,36 @@ test('Multi-train replay verifies gate and repeated loop using dynamic legal swi
     const broken={...proof,actions:proof.actions.filter((a,i)=>i!==firstDynamic)};
     assert.throws(()=>replay(config,broken),/invalid_replay/);
 });
+
+test('Family rooms isolate one match, verify scores, reject free text and expire without a persisted profile',async()=>{
+    const {DatabaseSync}=require('node:sqlite');
+    const dir=mkdtempSync(join(tmpdir(),'switchyard-family-')),dbPath=join(dir,'test.db');
+    let date=new Date('2026-12-01T10:00:00Z');
+    let listener=await open({dbPath,clock:()=>date});
+    try{
+        let {base}=listener;const call=(path,options)=>req(base,'/v1/family/'+path,options);
+        const daily=await call('daily');assert.equal(daily.status,200);assert.deepEqual(daily.body.config,{...dailyConfig('2026-12-01'),family:true});
+        assert.equal((await call('create',{method:'POST',data:{level:6,difficulty:'normal',name:'test'}})).status,400);
+        const a=(await call('create',{method:'POST',data:{level:6,difficulty:'normal'}})).body;
+        assert.match(a.token,/^[0-9a-f]{64}$/);assert.equal(a.seat,1);assert.deepEqual(a.results,[null]);
+        assert.equal((await call('room')).status,404);
+        assert.equal((await call('daily',{token:a.token})).status,400);
+        assert.equal((await req(base,'/v1/me',{token:a.token})).status,401);
+        const b=(await call('join',{method:'POST',data:{code:a.config.code}})).body;
+        assert.equal(b.seat,2);assert.notEqual(b.token,a.token);assert.deepEqual(b.config,a.config);
+        assert.equal((await call('join',{method:'POST',data:{code:a.config.code}})).status,409);
+        const proof=solve(a.config);
+        assert.equal((await call('result',{method:'POST',token:a.token,data:{proof,points:999}})).status,400);
+        assert.equal((await call('result',{method:'POST',token:a.token,data:{proof:{ticks:5,actions:[]}}})).status,422);
+        const first=await call('result',{method:'POST',token:a.token,data:{proof}});assert.equal(first.status,200);assert.ok(first.body.result.points>0);
+        const second=await call('result',{method:'POST',token:b.token,data:{proof:solve(b.config)}});assert.equal(second.status,200);
+        const view=await call('room',{token:a.token});assert.equal(view.status,200);assert.ok(view.body.results.every(Boolean));assert.deepEqual(Object.keys(view.body).sort(),['config','expiresAt','results','seat']);
+        const db=new DatabaseSync(dbPath);try{for(const t of ['players','duels','results','campaign_backups','google_identities','player_sessions'])assert.equal(db.prepare('SELECT count(*) n FROM '+t).get().n,0);}finally{db.close();}
+        assert.equal((await call('room',{method:'DELETE',token:b.token})).status,200);assert.equal((await call('room',{token:a.token})).status,404);
+        const c=(await call('create',{method:'POST',data:{level:0,difficulty:'easy'}})).body;
+        date=new Date(date.getTime()+2*60*60*1000);assert.equal((await call('room',{token:c.token})).status,404);
+        const d=(await call('create',{method:'POST',data:{level:0,difficulty:'easy'}})).body;
+        await listener.close();listener=await open({dbPath,clock:()=>date});base=listener.base;
+        assert.equal((await call('room',{token:d.token})).status,404);
+    }finally{await listener.close();rmSync(dir,{recursive:true,force:true});}
+});

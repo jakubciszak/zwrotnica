@@ -34,7 +34,7 @@ test('0.7 integration: legacy progress, real regional routes, new freight and sh
         assert.doesNotMatch(await page.locator('#switchyard-online-dialog').innerText(),/18|adult|minimum age/i);
         await page.getByLabel('Day',{exact:true}).fill('2');await page.getByLabel('Month',{exact:true}).fill('3');
         await page.getByLabel('Year',{exact:true}).fill(String(new Date().getFullYear()-10));
-        await page.getByRole('button',{name:'Continue',exact:true}).tap();await page.getByRole('heading',{name:'Play locally'}).waitFor();
+        await page.getByRole('button',{name:'Continue',exact:true}).tap();await page.getByRole('heading',{name:'Play without an account'}).waitFor();
         assert.equal(await page.evaluate(()=>window.SwitchyardOnline.externalAllowed()),false);
         assert.equal(await page.getByRole('button',{name:'Continue with Google'}).count(),0);
         assert.equal(await page.evaluate(()=>{try{window.SwitchyardOnline.board({kind:'daily',id:'d:integration',level:0,seed:1,difficulty:'normal'});return false}catch{return true}}),true);
@@ -98,7 +98,7 @@ test('0.7 integration: legacy progress, real regional routes, new freight and sh
         await page.evaluate(()=>showHome());await page.locator('#homeCountry').tap();await page.locator('[data-country="gb"]').tap();
         assert.equal(await page.locator('#homeRoutes').innerText(),'0/24');assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),0);
         await page.locator('#homeCountry').tap();await page.locator('[data-country="pl"]').tap();assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),port.first.gold);
-        await page.locator('#homeOnline').tap();await page.getByRole('heading',{name:'Play locally'}).waitFor();
+        await page.locator('#homeOnline').tap();await page.getByRole('heading',{name:'Play without an account'}).waitFor();
         assert.deepEqual(external,[]);assert.deepEqual(errors,[]);await context.close();
     }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 });
