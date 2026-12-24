@@ -36,11 +36,13 @@ function driverAvatarSprite(options={}){
     const uniform=own(uniforms,options?.uniform,'classic');
     const [sk,shade,deep,lit]=skinPalettes[skin],[body,hi,lo,trim,hat,hatHi,cut]=uniforms[uniform];
     const hp=hairPalettes[hair];
+    // The title chooses a portrait silhouette, not the available hair, clothes or accessories.
+    const feminine=options?.title==='female';
     function B(col,x,y,w=1,h=1){g.fillStyle=col;g.fillRect(x,y,w,h)}
     function row(col,y,left,right){B(col,left,y,right-left+1)}
     // Shoulders and torso; transparent corners, broad grounded silhouette.
     for(let y=43;y<64;y++){
-        const side=Math.max(2,15-Math.floor((y-43)*1.3));
+        const side=Math.max(2,15-Math.floor((y-43)*1.3))+(feminine?2:0);
         row(ink,y,side,63-side);
         if(y>43)row(body,y,side+2,61-side);
         if(y>=50)B(lo,side+2,y,3);
@@ -48,8 +50,9 @@ function driverAvatarSprite(options={}){
     }
     B(hi,14,47,10,2);B(hi,40,47,10,2);
     // Neck, collar, garment construction.
-    B(ink,24,37,16,10);B(sk,26,38,12,10);B(shade,26,38,12,4);
-    B(lit,27,42,6,2);B(lo,16,46,5,4);B(lo,43,46,5,4);
+    const neck=feminine?26:24;
+    B(ink,neck,37,64-neck*2,10);B(sk,neck+2,38,60-neck*2,10);B(shade,neck+2,38,60-neck*2,4);
+    B(lit,neck+3,42,feminine?4:6,2);B(lo,16,46,5,4);B(lo,43,46,5,4);
     if(cut==='steam'||cut==='heritage'||cut==='formal'||cut==='classic'||cut==='work'){
         B(ink,25,48,14,16);B('#e6dcc3',27,47,10,17);
         B(ink,30,49,4,14);B(cut==='formal'?'#9b453d':trim,31,49,2,12);
@@ -99,15 +102,16 @@ function driverAvatarSprite(options={}){
         face==='heart'?[23,20,18,16,15,15,15,15,15,15,15,15,15,15,15,16,16,17,17,18,19,20,21,22,23,24,26,27,28,30]:
         [23,20,18,17,16,15,15,15,15,15,15,15,15,15,15,15,15,15,15,16,16,17,18,19,20,21,23,25,27,29];
     for(let i=0;i<edges.length;i++){
-        const x=edges[i],y=13+i;row(ink,y,x,63-x);
+        const x=Math.min(31,edges[i]+(feminine?(i>=20&&i<=25&&face!=='heart'?2:i>=9&&i<=19?1:0):0)),y=13+i;row(ink,y,x,63-x);
         if(i>0&&i<edges.length-1){
             row(sk,y,x+1,62-x);B(shade,61-x,y);
             if(i<18)B(lit,x+1,y);
         }
     }
-    // Ears, highlights and small facial features follow the same proportions for all palettes.
-    B(ink,12,26,5,9);B(shade,13,27,4,7);B(sk,13,27,2,5);
-    B(ink,47,26,5,9);B(shade,47,27,4,7);B(sk,48,27,2,5);
+    // Ears sit closer to the slimmer portrait shape, regardless of skin or hair choice.
+    const ear=feminine?14:12, earRight=59-ear,earHeight=feminine?7:9;
+    B(ink,ear,26,5,earHeight);B(shade,ear+1,27,4,earHeight-2);B(sk,ear+1,27,2,earHeight-4);
+    B(ink,earRight,26,5,earHeight);B(shade,earRight,27,4,earHeight-2);B(sk,earRight+1,27,2,earHeight-4);
     B(lit,19,20,25,2);B(lit,20,23,3,3);
     if(hp){
         if(hair==='curly'){
@@ -125,12 +129,25 @@ function driverAvatarSprite(options={}){
     }
     // Eyes, brow, nose and relaxed neutral expression.
     const eyebrow=hp?hp[0]:deep;
-    B(eyebrow,21,26,8,2);B(eyebrow,35,26,8,2);
-    B(ink,22,29,6,3);B('#f2e5ce',23,30,4);B('#374958',25,29,2,3);
-    B(ink,36,29,6,3);B('#f2e5ce',37,30,4);B('#374958',39,29,2,3);
-    B(lit,31,28,2,5);B(shade,33,30,2,5);B(deep,31,34,4);
-    B(shade,20,35,3,1);B(shade,41,35,3,1);
-    B(deep,27,37,10);B(lit,28,38,8);B(shade,30,40,4);
+    if(feminine){
+        // A softer jaw, arched brow, lifted eye shape and small smile read at
+        // thumbnail size even with short or no hair, glasses or every uniform.
+        B(eyebrow,21,27,2);B(eyebrow,23,26,5);B(eyebrow,28,27,2);
+        B(eyebrow,34,27,2);B(eyebrow,36,26,5);B(eyebrow,41,27,2);
+        B(ink,21,29,7);B(ink,22,30,1);B('#f2e5ce',23,30,5,2);B('#374958',25,30,2,2);
+        B(ink,36,29,7);B(ink,41,30,1);B('#f2e5ce',36,30,5,2);B('#374958',38,30,2,2);
+        B(shade,23,32,4);B(shade,37,32,4);
+        B(lit,31,28,2,5);B(shade,33,32,1,3);B(deep,31,34,3);
+        B(shade,21,34,3);B(shade,40,34,3);
+        B(deep,27,36,1);B(deep,28,37,8);B(deep,36,36,1);B(lit,30,38,4);B(shade,30,40,4);
+    }else{
+        B(eyebrow,21,26,8,2);B(eyebrow,35,26,8,2);
+        B(ink,22,29,6,3);B('#f2e5ce',23,30,4);B('#374958',25,29,2,3);
+        B(ink,36,29,6,3);B('#f2e5ce',37,30,4);B('#374958',39,29,2,3);
+        B(lit,31,28,2,5);B(shade,33,30,2,5);B(deep,31,34,4);
+        B(shade,20,35,3,1);B(shade,41,35,3,1);
+        B(deep,27,37,10);B(lit,28,38,8);B(shade,30,40,4);
+    }
 
     if(hair==='braids'){
         for(const x of [13,45]){
@@ -139,7 +156,7 @@ function driverAvatarSprite(options={}){
             B(trim,x+1,47,5,2);B(ink,x+2,50,3,3);
         }
     }
-    // All facial features are independent of appearance, role and uniforms.
+    // Accessories remain available with every portrait silhouette and uniform.
     if(options.accessory==='glasses'){
         B(ink,19,27,12,1);B(ink,33,27,12,1);B(ink,19,28,1,6);B(ink,30,28,1,6);
         B(ink,33,28,1,6);B(ink,44,28,1,6);B(ink,19,34,12,1);B(ink,33,34,12,1);B(ink,31,30,2,1);
