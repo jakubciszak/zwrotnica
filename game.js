@@ -102,6 +102,7 @@ function showHome(){
     $('#homeCollection').textContent=collectionCount(campaignProgress)+'/'+locomotiveCollection.length;
     updateWorkshopHome();
     updateCollectionNotice();
+    window.SwitchyardOnline?.cloudLabel?.();window.SwitchyardOnline?.campaignChanged?.();
     const country=countryById(gameCountry);
     $('#homeCountry').textContent=country.flag+' '+tr(country.name)+' ▾';
     $('#homeCountry').disabled=onlineActive();
@@ -277,6 +278,15 @@ function challengePanel(){
 }
 window.SwitchyardGame={
     startChallenge,showCampaigns:picker,
+    cloudSafe:()=>homeVisible()&&!onlineActive(),
+    cloudReload:()=>{
+        if(!homeVisible()||onlineActive())return;
+        campaignProgress=loadCampaignProgress();
+        const last=campaignProgress.last;
+        if(last?.id==='classic')startClassic(last.stage);
+        else {const route=last&&campaignAvailable(campaignProgress,last.id)?last:campaignResume(campaignProgress);startCampaign(route.id,Math.min(route.stage,campaignUnlocked(campaignProgress,route.id)));}
+        showHome();
+    },
     exitChallenge:()=>{
         if(!onlineActive())return;const wasHome=homeVisible();
         const last=campaignProgress.last;
@@ -1854,6 +1864,7 @@ $('#homeCampaigns').onclick=picker;
 $('#homeCountry').onclick=()=>countryPicker();
 $('#homeDriver').onclick=driverPicker;
 $('#homeOnline').onclick=challengePanel;
+$('#homeGoogle').onclick=()=>window.SwitchyardOnline?.openGoogle?.();
 $('#homeTutorial').onclick=openTutorial;
 $('#homeProfile').onclick=profilePicker;
 $('#homeWorkshop').onclick=()=>workshopPicker();

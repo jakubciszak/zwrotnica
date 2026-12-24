@@ -349,7 +349,7 @@ function loadCampaignProgress(){
     try{return createCampaignProgress(JSON.parse(localStorage.getItem(campaignStorageKey())))}catch{return createCampaignProgress(null)}
 }
 function saveCampaignProgress(data){
-    try{localStorage.setItem(campaignStorageKey(),JSON.stringify(data));return true}catch{return false}
+    try{localStorage.setItem(campaignStorageKey(),JSON.stringify(data));if(typeof window!=='undefined')window.SwitchyardOnline?.campaignChanged?.();return true}catch{return false}
 }
 
 // Gold is earned from existing canonical campaign achievements, not from
@@ -428,3 +428,38 @@ function workshopPurchase(data,skin,id){
     if(rank===1&&workshopEquipment(data,skin).length<3)return workshopEquip(next,skin,id);
     return next;
 }
+// Synchronous, isolated country context for validating and merging saves from
+// the other maps without changing the player's selected country or UI.
+function withCampaignCountry(country,fn){
+    const prior=gameCountry;
+    if(!countryById(country))throw Error('Unknown country');
+    try{gameCountry=country;selectLocomotiveCountry(country);campaignList=campaignsForCountry(country);campaignSkins=makeCampaignSkins();return fn();}
+    finally{gameCountry=prior;selectLocomotiveCountry(prior);campaignList=campaignsForCountry(prior);campaignSkins=makeCampaignSkins();}
+}
+function cloudNormalizeCampaign(country,save){return withCampaignCountry(country,()=>createCampaignProgress(save));}
+function cloudCampaignEmpty(data){return !data||(!Object.values(data.routes||{}).some(r=>r.length)&&!data.upgrades?.length&&!data.retainedLocomotives?.length);}
+function mergeCloudCampaign(country,local,remote){return withCampaignCountry(country,()=>{
+    const a=createCampaignProgress(local),b=createCampaignProgress(remote);
+    if(JSON.stringify(a)===JSON.stringify(b))return a;
+    if(cloudCampaignEmpty(a))return b;
+    if(cloudCampaignEmpty(b))return a;
+    // Never attach achievements to a different seed or legacy board.
+    if(a.layoutSeed!==b.layoutSeed||JSON.stringify(a.legacyRouteCounts)!==JSON.stringify(b.legacyRouteCounts))return null;
+    const routes={};
+    for(const c of campaignList){
+        const x=campaignRoutes(a,c.id),y=campaignRoutes(b,c.id);
+        if(x.length||y.length)routes[c.id]=Array.from({length:Math.max(x.length,y.length)},(_,i)=>({stars:Math.max(x[i]?.stars||0,y[i]?.stars||0),points:Math.max(x[i]?.points||0,y[i]?.points||0)}));
+    }
+    const purchases=new Map();
+    for(const p of [...a.upgrades,...b.upgrades]){
+        const key=p.skin+':'+p.id+':'+p.rank,old=purchases.get(key);
+        if(old&&(old.cost!==p.cost||old.priceVersion!==p.priceVersion))return null;
+        if(!old)purchases.set(key,p);
+    }
+    const upgrades=[...purchases.values()];
+    const candidate={...a,routes,upgrades,equipment:{...b.equipment,...a.equipment},retainedLocomotives:[...new Set([...a.retainedLocomotives,...b.retainedLocomotives])]};
+    const normalized=createCampaignProgress(candidate);
+    // Do not silently drop a purchase or allow double-spending the same gold.
+    if(normalized.upgrades.length!==upgrades.length)return null;
+    return normalized;
+});}

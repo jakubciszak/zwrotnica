@@ -23,7 +23,7 @@ test('Google sign-in is explicit, retains guest scores, supports safe conflict, 
     let browser;
     try{
         browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
-        async function create({seedGuest=false,disabled=false,invalidURL=false,conflict=false}={}){
+        async function create({seedGuest=false,disabled=false,invalidURL=false,conflict=false,mainEntry=false}={}){
             const context=await browser.newContext({locale:'en',viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});
             let starts=0,polls=0,opens=0,requests=[],errors=[],logout=0,allowResult=false;
             await context.route(api+'/**',async route=>{
@@ -53,8 +53,8 @@ test('Google sign-in is explicit, retains guest scores, supports safe conflict, 
                 }
             },{keys,guest});
             const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
-            assert.equal(requests.length,0);await page.locator('#homeOnline').click();await page.getByRole('heading',{name:'Date of birth'}).waitFor();assert.equal(requests.length,0);await declareAdult(page);
-            const btn=page.getByRole('button',{name:seedGuest?'Link Google account':'Sign in with Google',exact:true});await btn.waitFor();
+            assert.equal(requests.length,0);await page.locator(mainEntry?'#homeGoogle':'#homeOnline').click();await page.getByRole('heading',{name:'Date of birth'}).waitFor();assert.equal(requests.length,0);await declareAdult(page);
+            const btn=page.getByRole('button',{name:seedGuest?'Link Google account':'Sign in with Google',exact:true});if(!mainEntry)await btn.waitFor();
             const storage=key=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
             const stats=()=>({starts,polls,opens,requests,errors,logout});
             return {context,page,btn,storage,stats,allowResults:()=>{allowResult=true;}};
@@ -80,12 +80,12 @@ test('Google sign-in is explicit, retains guest scores, supports safe conflict, 
         linked.allowResults();
         await linked.page.getByRole('button',{name:'Sign out of Google'}).click();
         await linked.page.getByRole('button',{name:'Sign out of Google'}).click();
-        await linked.page.getByRole('button',{name:'Sign in with Google'}).waitFor();
+        await linked.page.getByRole('button',{name:'Sign in with Google',exact:true}).waitFor();
         assert.equal(await linked.storage(keys.profile),null);assert.equal(linked.stats().logout,1);
         assert.deepEqual(linked.stats().errors,[]);await linked.context.close();
 
-        const newUser=await create();
-        await newUser.btn.click();await externalAndPoll(newUser);await newUser.page.getByText('Waiting for confirmation in browser.').waitFor();
+        const newUser=await create({mainEntry:true});
+        await externalAndPoll(newUser);await newUser.page.getByText('Waiting for confirmation in browser.').waitFor();
         await newUser.page.getByRole('button',{name:'Check sign-in'}).click();await newUser.page.getByRole('button',{name:'Sign out of Google'}).waitFor();
         assert.equal((await newUser.storage(keys.profile)).token,tokenGoogle);await newUser.context.close();
 
