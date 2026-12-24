@@ -352,7 +352,7 @@ function visit(f,i,correctSwitch=false){
     }
     if(i===l.gate?.key&&f.id===l.gate.from&&!bridgeOpen){
         bridgeOpen=true;
-        nameCell(l.gate.bridge);
+        nameCell(l.gate.key);nameCell(l.gate.bridge);
         tone(330,.16);tone(494,.2,.04,'triangle',.14);tone(660,.25,.04,'triangle',.28);
         showMessage(tr('Most otwarty! +')+bridgePoints+tr(' pkt')+(l.gate.loop?tr(' Wyprowadź B z pętli.'):''),2100);
     }
@@ -376,6 +376,7 @@ function missionDetails(){
     if(portDispatchMode())details.push(tr('<strong>Dyspozytura portu.</strong> A rusza normalnie. Ustaw tory dla B i C, a następnie wypuszczaj je ręcznie przyciskiem odjazdu kolejnego składu. Przycisk odblokuje się po zwolnieniu toru wjazdowego i upływie odstępu od poprzedniego odjazdu.'))
     if(workshopCargoActive())details.push(tr('Każdy skład przewozi ładunek. Bonus otrzymasz za dotarcie do przypisanej stacji.'));
     if(hasWorkshop('shield'))details.push(tr('Pozostałe użycia tarczy: ')+workshopRemaining('shield')+'/'+workshopRank('shield'));
+    if(g)details.push(tr('Klucz ma kolor i literę stacji, do której prowadzi odblokowany most.'));
     if(g)details.push(tr('Otwórz most przed wjazdem na czerwone pole. Za otwarcie dostaniesz <strong>100 pkt</strong>.'));
     if(d){
         if(mountainMission())details.push('<strong>'+tr('Misja górska')+'</strong>: '+tr('Pociąg ')+letters[d.train]+tr(' musi przejechać przez oznaczony objazd; skrót kończy próbę niepowodzeniem.')+(l.bonus!==null?' '+tr('Odwiedź stację ze złotą gwiazdą.'):''));
@@ -441,7 +442,7 @@ function defaultTip(){
     }
     if(l.detour&&fleet.length===1)s=l.bonus===null?tr('Dwa żółte rozjazdy prowadzą na dłuższy objazd.'):tr('Wybierz skrót lub objazd przez stację ze złotą gwiazdą.');
     if(l.bonus!==null&&fleet.length===2&&mode==='ready')s=tr('Skład ')+letters[l.detour.train]+tr(' może zdobyć 150 pkt za stację z gwiazdą. Kliknij pasek punktów.');
-    if(l.gate&&!bridgeOpen)s=l.gate.loop?tr('Skieruj B w pętlę po klucz. Przestaw oba rozjazdy po przejeździe.'):tr('Skieruj A przez turkusowy klucz, by otworzyć most dla C.');
+    if(l.gate&&!bridgeOpen)s=l.gate.loop?tr('Skieruj B w pętlę po klucz B. Przestaw oba rozjazdy po przejeździe.'):tr('Skieruj A przez klucz C, by otworzyć most dla C.');
     if(l.gate?.loop&&bridgeOpen&&!fleet[l.gate.from].exiting)s=tr('Wyprowadź B z pętli na wprost do mostu.');
     if(l.gate&&!l.gate.loop&&bridgeOpen)s=tr('Most otwarty. Doprowadź wszystkie składy do ich stacji.');
     if(mountainMission()&&!mountainDetourDone()&&['ready','count','run'].includes(mode))s=tr('Pociąg ')+letters[l.detour.train]+tr(l.bonus===null?' musi przejechać przez oznaczony objazd.':' musi odwiedzić stację ze złotą gwiazdą.')+(l.gate&&!bridgeOpen?' '+tr('Pamiętaj o kluczu do mostu.'):'');
@@ -691,8 +692,8 @@ function nameCell(i){
     if(!c)return;
     const dir=[tr('góra'),tr('prawo'),tr('dół'),tr('lewo')],a=(tiles[i]+Number(portrait))%4,b=(a+(tiles[i]<4?1:2))%4;
     c.disabled=occupied.has(i)||i===l.gate?.bridge;
-    const label=i===l.gate?.left||i===l.gate?.right?tr('Rozjazd przy kluczu. '):mountainMission()&&i===l.detour.marker?tr('Wymagany przystanek pociągu ')+letters[l.detour.train]+'. ':i===l.bonus?tr('Stacja premiowa. '):i===l.gate?.key?tr('Klucz do mostu. '):
-        i===l.gate?.bridge?(bridgeOpen?tr('Most otwarty. '):tr('Most zamknięty. ')):'';
+    const label=i===l.gate?.left||i===l.gate?.right?tr('Rozjazd przy kluczu. '):mountainMission()&&i===l.detour.marker?tr('Wymagany przystanek pociągu ')+letters[l.detour.train]+'. ':i===l.bonus?tr('Stacja premiowa. '):i===l.gate?.key?tr('Klucz do stacji ')+letters[l.gate.to]+(bridgeOpen?tr(' zebrany. '):tr('. Zbiera skład ')+letters[l.gate.from]+'. '):
+        i===l.gate?.bridge?(bridgeOpen?tr('Most otwarty. '):tr('Most zamknięty. '))+tr('Stacja ')+letters[l.gate.to]+'. ':'';
     c.setAttribute('aria-label',label+tr('Rząd ')+c.style.gridRowStart+tr(', kolumna ')+c.style.gridColumnStart+(l.sw?.[i]?tr('. Rozjazd: '):tr('. Tor: '))+dir[a]+', '+dir[b]);
 }
 function rotate(i,sign=1,target=null,workshop=false){
@@ -1301,8 +1302,11 @@ function engineArt(id,frame){
 // Pixel markers sit on the platform side of the rails. Keep the signs
 // upright when the board is turned for a portrait screen.
 function landmark(g,x,y,key,done){
-    const trim=done?'#5cefab':key?'#55f9ee':'#ffce38';
-    const wall=done?'#137358':key?'#027f90':'#c2511e';
+    // The destination is gate.to, not the train collecting it (gate.from).
+    // Keep that station's palette and letter visible even after pickup.
+    const palette=key?fleetColors[l.gate.to]:null;
+    const trim=key?palette[2]:done?'#5cefab':'#ffce38';
+    const wall=key?palette[1]:done?'#137358':'#c2511e';
     g.save();
     g.translate(x+24,y+24);
     g.strokeStyle=ink;g.lineWidth=4;g.strokeRect(-22,-22,44,44);
@@ -1315,18 +1319,25 @@ function landmark(g,x,y,key,done){
     box(g,trim,-17,-23,34,3);
     box(g,ink,-18,14,36,6);
     box(g,trim,-16,15,32,3);
-    g.translate(0,-12);
+    // The wider key + letter badge stays within its own 48px tile.
+    g.translate(0,key?-5:-12);
     if(portrait)g.rotate(-PI/2);
-    bevel(g,-12,-12,24,24,wall,trim,ink,ink,2);
-    if(done){
+    if(key){
+        bevel(g,-18,-12,36,24,wall,trim,palette[0],ink,2);
+        if(done){
+            line(g,cream,-14,-1,-10,4,3);line(g,cream,-10,4,-3,-5,3);
+        }else{
+            oval(g,trim,-10,-3,5);box(g,wall,-12,-5,4,4);
+            line(g,trim,-7,0,-1,6,3);box(g,trim,-1,1,3,5);
+        }
+        const rows=glyphs[letters[l.gate.to]].split('/');
+        rows.forEach((v,j)=>[...v].forEach((a,i)=>{if(a==='1')box(g,cream,5+i*2,-7+j*2,2,2)}));
+    }else if(done){
+        bevel(g,-12,-12,24,24,wall,trim,ink,ink,2);
         line(g,cream,-7,-1,-2,4,3);
         line(g,cream,-2,4,5,-5,3);
-    }else if(key){
-        oval(g,trim,-4,-3,5);
-        box(g,wall,-6,-5,4,4);
-        line(g,trim,-1,0,5,6,3);
-        box(g,trim,5,1,3,5);
     }else{
+        bevel(g,-12,-12,24,24,wall,trim,ink,ink,2);
         poly(g,'#ffec64',0,-9,3,-3,10,-3,5,2,6,9,0,5,-6,9,-5,2,-10,-3,-3,-3);
         box(g,cream,-2,-3,4,4);
     }
@@ -1899,7 +1910,7 @@ function help(back=dismiss){
         row('flag',tr('<strong>Od poziomu 5</strong> przełączaj żółte rozjazdy. Dwie turkusowe kropki pokazują, którędy pojedzie pociąg.'))+
         row('clock',tr('<strong>Od poziomu 8</strong> jadą dwa składy, a od 14 trzy. Każdy ma własną stację z tą samą literą. Poczekaj, aż pociąg zjedzie z rozjazdu, i przestaw go dla następnego. Na zajęty tor nie wolno wjechać.'))+
         row('star',tr('Każde nowe pole daje 10 pkt za skład. Od poziomu 5 są dwie trasy, od 7 objazd przez stację z gwiazdą daje 150 pkt premii. Za dodatkowe dwa przełączenia dostajesz dwa ruchy więcej na trzy gwiazdki.'))+
-        row('flag',tr('Od poziomu 14 turkusowy klucz otwiera most. Na poziomach 17, 19 i 20 przejedź pętlę składem B i przestaw oba rozjazdy przed jego powrotem. Kliknij pasek punktów, aby zobaczyć cele trasy.'))+
+        row('flag',tr('Od poziomu 14 klucz otwiera most. Ma kolor i literę stacji, do której otwiera dojazd. Na poziomach 17, 19 i 20 przejedź pętlę składem B i przestaw oba rozjazdy przed jego powrotem. Kliknij pasek punktów, aby zobaczyć cele trasy.'))+
         row('bulb',tr(onlineActive()?'W wyzwaniu rankingowym podpowiedzi są wyłączone.':'Żarówka ustawia pierwszy błędny tor. Masz 3 podpowiedzi na próbę.'))+
         row('star',tr('Jedną gwiazdkę daje ukończenie trasy, dwie jazda bez podpowiedzi, a trzy dodatkowo zmieszczenie się w limicie ruchów. Teraz masz na to <strong>')+starLimit()+'</strong>.')+
         (touchControls?'':tr('<p>Spacja - odjazd lub pauza<br>P - pauza &nbsp; R - od nowa &nbsp; H - podpowiedź</p>'))+
