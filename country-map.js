@@ -324,3 +324,161 @@ function renderInternationalMap(countryId,nodesHtml,openSegments=[],translate=tr
         '<g class="map-compass" transform="translate(327 29)"><circle r="17" fill="#192c3c" stroke="#839da3"/><path d="M0 -12L5 5 0 2 -5 5z" fill="#e1dcaf"/><text x="0" y="-20" text-anchor="middle" fill="#c6d9db">N</text></g></svg>'+
         nodesHtml+'</div>';
 }
+
+// Offline regional postcards. Original interpretations, not exact photographic
+// reproductions or real rail schedules. Sources are documented in docs/geography.md.
+const regionPostcards=Object.freeze({
+    pl:{
+        city:{name:['Mazowsze','Mazovia'],intro:['Nad Wisłą spotykają się królewska historia Warszawy i zieleń miejskich parków.','Royal Warsaw meets green city parks on the banks of the Vistula.'],places:[
+            ['warsaw','Stare Miasto w Warszawie','Warsaw Old Town','Odbudowana Starówka z kolorowymi kamienicami jest wpisana na listę UNESCO.','The rebuilt Old Town with its colourful townhouses is a UNESCO World Heritage Site.'],
+            ['lazienki','Łazienki Królewskie','Royal Łazienki Park','Pałac na Wyspie otaczają ogrody dawnej rezydencji królewskiej.','Gardens surround the Palace on the Isle, part of a former royal residence.']]},
+        mountain:{name:['Podhale i Tatry','Podhale & Tatras'],intro:['Z dolin Podhala pociąg zabiera nas pod najwyższe góry Polski.','Trains cross the Podhale valleys beneath Poland’s highest mountains.'],places:[
+            ['rysy','Rysy','Rysy','Na granicy polsko-słowackiej Rysy osiągają 2499 m po polskiej stronie.','Rysy on the Polish–Slovak border reaches 2,499 m on the Polish side.'],
+            ['morskie','Morskie Oko','Morskie Oko','Górskie jezioro leży poniżej skalnych grani Tatr Wysokich.','The mountain lake lies below the rocky ridges of the High Tatras.']]},
+        port:{name:['Pomorze i Hel','Pomerania & Hel'],intro:['Bałtyk, żaglowce i sosnowe wydmy towarzyszą kolejowej podróży na Hel.','The Baltic, sailing ships and pine-covered dunes accompany the railway journey to Hel.'],places:[
+            ['dar','Dar Pomorza','Dar Pomorza','Dawny żaglowiec szkolny jest dziś statkiem-muzeum przy nabrzeżu w Gdyni.','The former training sailing ship is now a museum ship on Gdynia’s waterfront.'],
+            ['hel','Latarnia morska Hel','Hel Lighthouse','Ciemnoczerwona ceglana wieża stoi na cyplu Półwyspu Helskiego.','The dark red brick lighthouse stands near the tip of the Hel Peninsula.']]},
+        mazury:{name:['Warmia i Mazury','Warmia & Masuria'],intro:['Pomiędzy lasami, jeziorami i kanałami odkryjesz wodną krainę północnej Polski.','Discover northern Poland’s waterways amid lakes, forests and canals.'],places:[
+            ['lakes','Wielkie Jeziora Mazurskie','Great Masurian Lakes','Giżycko leży między jeziorami Kisajno i Niegocin, na popularnym szlaku żeglarskim.','Giżycko lies between lakes Kisajno and Niegocin along a popular sailing route.'],
+            ['boyen','Twierdza Boyen','Boyen Fortress','Zabytkowa twierdza w Giżycku powstała w XIX wieku.','The historic fortress in Giżycko dates from the nineteenth century.']]},
+        podlasie:{name:['Podlasie','Podlasie'],intro:['Puszcze, żubry i misternie zdobione drewniane domy tworzą mozaikę Podlasia.','Ancient forest, bison and ornate wooden houses form the mosaic of Podlasie.'],places:[
+            ['bison','Puszcza Białowieska','Białowieża Forest','Chroniona przez UNESCO puszcza jest ostoją żubra europejskiego.','This UNESCO-listed forest is home to the European bison.'],
+            ['shutters','Kraina Otwartych Okiennic','Land of Open Shutters','W okolicach Trześcianki, Soc i Puchłów domy wyróżniają się kolorowymi okiennicami.','Houses around Trześcianka, Soce and Puchły stand out for their colourful shutters.']]},
+        wielkopolska:{name:['Wielkopolska','Greater Poland'],intro:['Pola i stare miasta Wielkopolski przypominają o początkach polskiej państwowości.','Fields and historic towns recall the beginnings of the Polish state.'],places:[
+            ['poznan','Ratusz w Poznaniu','Poznań Town Hall','Na Starym Rynku słynne koziołki pojawiają się przy zegarze ratuszowym.','At the Old Market Square, the famous mechanical goats appear by the town hall clock.'],
+            ['gniezno','Katedra gnieźnieńska','Gniezno Cathedral','Historyczna katedra była miejscem koronacji polskich królów.','The historic cathedral hosted coronations of Polish kings.']]},
+        'dolny-slask':{name:['Dolny Śląsk','Lower Silesia'],intro:['Od gotyckiego Wrocławia po sudeckie doliny kolej kryje tu wiele historii.','From Gothic Wrocław to the Sudeten valleys, railways hold many stories.'],places:[
+            ['wroclaw','Stary Ratusz we Wrocławiu','Wrocław Old Town Hall','Gotycki ratusz stoi w sercu wrocławskiego Rynku.','The Gothic town hall stands at the heart of Wrocław’s market square.'],
+            ['jaworzyna','Muzeum Kolejnictwa, Jaworzyna Śląska','Railway Museum, Jaworzyna Śląska','Muzeum gromadzi zabytkowe pojazdy i przypomina tradycje kolei na Śląsku.','The museum preserves historic rolling stock and Silesia’s railway heritage.']]},
+        'gorny-slask':{name:['Górny Śląsk','Upper Silesia'],intro:['Czerwona cegła, szyby kopalń i kolej opowiadają dzieje przemysłowego regionu.','Red brick, mine headframes and railways tell the industrial region’s story.'],places:[
+            ['nikisz','Nikiszowiec','Nikiszowiec','Ceglane osiedle górnicze w Katowicach zachowało charakterystyczne dziedzińce i detale.','Katowice’s brick mining district retains distinctive courtyards and architectural details.'],
+            ['mine','Muzeum Śląskie','Silesian Museum','Dawna kopalnia Katowice stała się muzeum z salami wystawowymi pod ziemią.','The former Katowice mine became a museum with exhibition halls underground.']]},
+        bieszczady:{name:['Bieszczady','Bieszczady'],intro:['Łagodne grzbiety, złote połoniny i leśne doliny tworzą pejzaż Karpat.','Gentle ridges, golden mountain meadows and wooded valleys form this Carpathian landscape.'],places:[
+            ['poloniny','Połoniny Bieszczadów','Bieszczady mountain meadows','Rozległe górskie łąki są charakterystycznym elementem Bieszczadzkiego Parku Narodowego.','Expansive mountain meadows are characteristic of Bieszczady National Park.'],
+            ['forest-rail','Bieszczadzka Kolejka Leśna','Bieszczady Forest Railway','Wąskotorowa kolejka w okolicach Cisnej przypomina dawne lokalne koleje leśne.','The narrow-gauge railway near Cisna recalls historic local forest railways.']]},
+        'zachodnie-pomorze':{name:['Pomorze Zachodnie','West Pomerania'],intro:['Na zachodnim wybrzeżu Bałtyku spotykają się porty, wyspy, klifowe plaże i lasy.','Ports, islands, cliff-lined beaches and forests meet on the western Baltic coast.'],places:[
+            ['wolin','Klify wyspy Wolin','Cliffs of Wolin','W Wolińskim Parku Narodowym lasy rosną nad wysokimi klifami Bałtyku.','In Wolin National Park, forests overlook the high Baltic cliffs.'],
+            ['swinoujscie','Latarnia morska Świnoujście','Świnoujście Lighthouse','W połowie XIX wieku powstała tu najwyższa latarnia morska w Polsce.','Poland’s tallest lighthouse was built here in the mid-nineteenth century.']]},
+        malopolska:{name:['Małopolska','Lesser Poland'],intro:['Kraków i okolice łączą królewskie zabytki z niezwykłym dziedzictwem górniczym.','Kraków and its surroundings connect royal landmarks with remarkable mining heritage.'],places:[
+            ['wawel','Zamek Królewski na Wawelu','Wawel Royal Castle','Dawna siedziba polskich monarchów góruje nad Wisłą.','The former residence of Polish monarchs overlooks the Vistula.'],
+            ['wieliczka','Kopalnia Soli Wieliczka','Wieliczka Salt Mine','Zabytkowe komory i rzeźby wykute w soli należą do obiektu UNESCO.','Historic chambers and sculptures carved from salt belong to the UNESCO-listed site.']]}
+    },
+    gb:{
+        city:{name:['Londyn i Tamiza','London & the Thames'],intro:['Londyn łączy historię królewskiej stolicy z niezwykłą inżynierią mostów i kolei.','London blends the history of the royal capital with remarkable bridge and railway engineering.'],places:[
+            ['bigben','Big Ben','Big Ben','Big Ben to wielki dzwon w wieży Elizabeth Tower obok parlamentu.','Big Ben is the great bell inside Elizabeth Tower beside Parliament.'],
+            ['towerbridge','Tower Bridge','Tower Bridge','Wiktoriański most zwodzony ma dwie wieże i górne chodniki.','The Victorian bascule bridge has two towers and elevated walkways.']]},
+        mountain:{name:['Szkockie Highlands','Scottish Highlands'],intro:['Wśród wrzosowisk, skalistych szczytów i jezior odkryj piękno kolei w Highlands.','Discover Highland railways among heather, rocky summits and lochs.'],places:[
+            ['nevis','Ben Nevis','Ben Nevis','Najwyższy szczyt Wielkiej Brytanii wznosi się nieopodal Fort William.','Britain’s highest peak rises near Fort William.'],
+            ['glenfinnan','Wiadukt Glenfinnan','Glenfinnan Viaduct','Kolej między Fort William i Mallaig przebiega po łukowym wiadukcie.','The railway between Fort William and Mallaig crosses this curving viaduct.']]},
+        port:{name:['Liverpool i Mersey','Liverpool & the Mersey'],intro:['Liverpool wyrosło nad rzeką Mersey. Jego nabrzeża zachowały świadectwa morskiej historii.','Liverpool grew along the Mersey, and its waterfront preserves reminders of its maritime past.'],places:[
+            ['liver','Royal Liver Building','Royal Liver Building','Dwie wieże z zegarami wyróżniają budynek wśród zabytkowej zabudowy nabrzeża.','Twin clock towers distinguish this landmark among the historic waterfront buildings.'],
+            ['albert','Royal Albert Dock','Royal Albert Dock','Historyczne ceglane magazyny przy basenie portowym przypominają handel morski.','Historic brick warehouses around the dock recall maritime trade.']]}
+    },
+    us:{
+        city:{name:['Chicago i jezioro Michigan','Chicago & Lake Michigan'],intro:['W mieście nad Wielkimi Jeziorami wieżowce spotykają się z nabrzeżami i wielkomiejską koleją.','In this Great Lakes city, skyscrapers meet waterfronts and urban railways.'],places:[
+            ['willis','Willis Tower','Willis Tower','Charakterystyczny wieżowiec z dwoma masztami należy do panoramy Chicago.','The distinctive skyscraper with twin antennae forms part of Chicago’s skyline.'],
+            ['riverwalk','Chicago Riverwalk','Chicago Riverwalk','Promenada nad rzeką pozwala podziwiać architekturę centrum miasta.','The riverside promenade offers views of the city centre’s architecture.']]},
+        mountain:{name:['Denver i Góry Skaliste','Denver & the Rockies'],intro:['Z wyżyny Kolorado wyrusz w stronę gór; ta kraina od dawna przyciąga miłośników kolei.','Set out from Colorado’s high plains towards mountains long loved by railway enthusiasts.'],places:[
+            ['union','Denver Union Station','Denver Union Station','W 1914 roku otwarto przebudowaną kamienną halę historycznego dworca.','The rebuilt stone hall of the historic station opened in 1914.'],
+            ['redrocks','Red Rocks Park','Red Rocks Park','Między wielkimi czerwonymi formacjami piaskowcowymi znajduje się amfiteatr.','An amphitheatre sits between immense red sandstone formations.']]},
+        port:{name:['Seattle i Puget Sound','Seattle & Puget Sound'],intro:['Woda, statki i górskie sylwetki otaczają miasto w północno-zachodniej części Stanów Zjednoczonych.','Water, ships and mountain silhouettes surround this city in the Pacific Northwest.'],places:[
+            ['needle','Space Needle','Space Needle','Wieżę z charakterystycznym tarasem zbudowano na światową wystawę w 1962 roku.','The tower with its distinctive observation deck was built for the 1962 World’s Fair.'],
+            ['pike','Pike Place Market','Pike Place Market','Zabytkowy targ powstał w 1907 roku i nadal służy lokalnym kupcom i rolnikom.','The historic market opened in 1907 and still serves local merchants and farmers.']]}
+    }
+});
+function postcardFor(country,id){return regionPostcards[country]?.[id]||null}
+
+// A deliberately low-resolution painting kit. All compositions are authored
+// locally, with no image downloads, fonts, location or network dependencies.
+function postcardArt(canvas,scene){
+    const W=160,H=92,g=canvas.getContext('2d');canvas.width=W;canvas.height=H;
+    const ink='#29333d',cream='#fff0c8';
+    const r=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+    function p(c,points){ // Integer scanlines give crisp pixel-art slopes.
+        const ymin=Math.max(0,Math.floor(Math.min(...points.map(q=>q[1])))),ymax=Math.min(H-1,Math.ceil(Math.max(...points.map(q=>q[1]))));
+        for(let y=ymin;y<=ymax;y++){
+            const hits=[];for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];if((a[1]<=y+.5&&b[1]>y+.5)||(b[1]<=y+.5&&a[1]>y+.5))hits.push(a[0]+(y+.5-a[1])*(b[0]-a[0])/(b[1]-a[1]))}
+            hits.sort((a,b)=>a-b);for(let i=0;i+1<hits.length;i+=2){const left=Math.ceil(hits[i]),right=Math.floor(hits[i+1]);if(right>=left)r(c,left,y,right-left+1,1)}
+        }
+    }
+    const disk=(c,x,y,rad)=>{for(let dy=-rad;dy<=rad;dy++){const width=Math.floor(Math.sqrt(rad*rad-dy*dy));r(c,x-width,y+dy,width*2+1,1)}};
+    function sky(kind='day'){
+        const palette=kind==='sunset'?['#765b91','#bd82ac','#edb78f','#f3d9aa']:kind==='mist'?['#80a2b3','#9eb9c4','#bdd0cf','#e6e2ca']:['#6796bf','#8ab9d4','#aed2dc','#dce9d9'];
+        palette.forEach((c,i)=>r(c,0,Math.floor(i*H/4),W,Math.ceil(H/4)));
+        disk(kind==='sunset'?'#ffcf88':'#f9e9b0',128,18,11);
+        for(const [x,y,w] of [[12,12,24],[65,21,30]]){r('#d9e8e4',x,y,w,4);r('#eaf1e7',x+5,y-3,w-12,3);r('#b9d1da',x+3,y+4,w-7,1)}
+    }
+    function mountains(snow=false,shift=0){
+        p('#77929e',[[0,49],[25,24],[47,40],[76,12+shift],[98,37],[128,23],[160,51],[160,91],[0,91]]);
+        p('#526f80',[[0,59],[36,43],[59,51],[88,30],[114,46],[139,34],[160,58],[160,92],[0,92]]);
+        if(snow){p('#e2e8de',[[55,35],[76,12+shift],[92,31],[83,28],[78,32],[72,26],[66,34]]);p('#c1d9e0',[[105,42],[128,23],[144,40],[133,35],[129,38],[122,32]])}
+        p('#527659',[[0,67],[30,58],[55,69],[82,61],[105,70],[145,57],[160,64],[160,92],[0,92]]);
+    }
+    function ground(c='#66885a',y=68){r(c,0,y,W,H-y);for(let i=0;i<24;i++)r('#405e4e',(i*43+11)%W,y+2+(i*17)%Math.max(1,H-y-3),2+(i%3),1)}
+    function water(y=67,c='#3d7993'){r(c,0,y,W,H-y);for(let i=0;i<26;i++){let x=(i*37+7)%W,yy=y+3+(i*11)%Math.max(1,H-y-3);r(i%3?'#7fb0b4':'#c7ddd4',x,yy,3+i%11,1)}}
+    function pine(x,y,h){r('#634835',x-1,y-h+6,3,h-6);p('#2b5447',[[x,y-h],[x+Math.round(h*.36),y-6],[x-Math.round(h*.36),y-6]]);p('#3c7457',[[x,y-h],[x+1,y-7],[x-Math.round(h*.28),y-7]])}
+    function elm(x,y,h){r('#71513b',x-1,y-h+8,3,h-8);disk('#335b49',x,y-h+5,Math.round(h*.28));disk('#648050',x-3,y-h+3,Math.round(h*.24));r('#99ad68',x-4,y-h+1,4,2)}
+    function house(x,y,w,h,body,roof='#965b4b',windows=2){
+        r(ink,x-1,y-h-1,w+2,h+2);r(body,x,y-h,w,h);r(cream,x+1,y-h+1,w-2,2);
+        p(ink,[[x-3,y-h],[x+w/2,y-h-11],[x+w+3,y-h]]);p(roof,[[x-1,y-h-1],[x+w/2,y-h-9],[x+w+1,y-h-1]]);
+        for(let sy=y-h+5;sy<y-5;sy+=10)for(let i=0;i<windows;i++){const sx=x+3+Math.floor(i*(w-6)/windows);r('#354c5d',sx,sy,4,6);r('#a1b3ad',sx,sy,3,2)}r('#654832',x+w/2-2,y-8,5,8);
+    }
+    function tower(x,y,w,h,body,roof='#40585f',clock=false){
+        r(ink,x-1,y-h-1,w+2,h+2);r(body,x,y-h,w,h);r('#824e44',x+w-3,y-h,3,h);
+        p(ink,[[x-3,y-h+1],[x+w/2,y-h-14],[x+w+3,y-h+1]]);p(roof,[[x-1,y-h],[x+w/2,y-h-12],[x+w+1,y-h]]);
+        r(cream,x-1,y-h+1,w+2,2);if(clock){disk(ink,x+w/2,y-h+9,5);disk(cream,x+w/2,y-h+9,4);r(ink,x+w/2,y-h+6,1,4);r(ink,x+w/2,y-h+9,3,1)}else{r('#283e4a',x+w/2-2,y-h+8,4,8);r('#b2c5bd',x+w/2-1,y-h+9,2,2)}
+    }
+    function facade(x,y,w,h,c,cols=6,roof='#776357'){
+        r(ink,x-1,y-h-1,w+2,h+2);r(c,x,y-h,w,h);r(roof,x-2,y-h-4,w+4,4);r('#eee0b7',x,y-h+2,w,2);
+        for(let yy=y-h+8;yy<y-6;yy+=10)for(let i=0;i<cols;i++){const xx=x+5+Math.floor(i*(w-8)/cols);r(ink,xx,yy,5,7);r('#89acbc',xx+1,yy+1,3,4);r(cream,xx-1,yy+7,7,1)}
+        r('#504032',x+w/2-4,y-10,9,10);
+    }
+    function train(x,y,body='#285b52',steam=true){
+        r(ink,x-1,y-16,52,15);r(body,x+1,y-14,15,12);r('#a8c9cd',x+3,y-12,7,5);r(ink,x+1,y-18,16,3);
+        r(body,x+16,y-10,22,9);r('#d2b779',x+36,y-14,4,12);if(steam){r(ink,x+26,y-17,6,7);r('#d9e0dd',x+25,y-22,7,3);r('#c2d0d5',x+17,y-25,10,3)}r('#b64336',x,y-3,49,3);
+        for(const wx of [8,20,32,44]){disk(ink,x+wx,y+1,5);disk('#717c86',x+wx,y+1,3)}
+        r('#7b6552',0,y+7,W,3);r('#babbb0',0,y+7,W,1);for(let i=0;i<W;i+=9)r('#55483e',i,y+10,5,2);
+    }
+    function lighthouse(x,y,h,c){p(ink,[[x-11,y],[x-8,y-h],[x+8,y-h],[x+11,y]]);p(c,[[x-9,y],[x-6,y-h+1],[x+6,y-h+1],[x+9,y]]);r('#c28f65',x-5,y-h+5,3,h-7);for(let i=14;i<h;i+=14)r(ink,x-1,y-h+i,3,4);r(ink,x-12,y-h-3,24,4);r('#f3d292',x-6,y-h-12,12,9);r('#526675',x-1,y-h-12,2,9);p('#4a565e',[[x-9,y-h-12],[x,y-h-20],[x+9,y-h-12]])}
+    function skyline(base=63){for(let i=0;i<12;i++){let x=i*15-5,h=15+(i*23)%32;r(i%3===0?'#687a8b':'#819ca8',x,base-h,13,h);for(let yy=base-h+4;yy<base;yy+=6)r('#bad1ce',x+3,yy,4,2)}}
+    function paths(){for(let i=0;i<18;i++)r('#d5b68b',(i*19+3)%W,82+(i*7)%7,5+i%4,1)}
+    switch(scene){
+        case 'warsaw':sky();ground('#b7a08a',66);[18,41,64,87,110].forEach((x,i)=>house(x,66,21,36+[1,8,2,11,5][i],['#c98e65','#e6bf82','#ad6868','#91a79a','#d2a274'][i],['#8d584d','#52636a'][i%2]));tower(122,66,14,44,'#e1ba8c','#547269');paths();break;
+        case 'lazienki':sky('mist');ground('#6b915f',64);water(70,'#4e8e90');elm(12,65,32);elm(148,68,34);facade(33,62,94,32,'#eee0b7',8,'#788d81');r('#e5d7ac',62,24,36,11);p('#b1a798',[[60,27],[80,14],[100,27]]);for(let x=64;x<=96;x+=8)r('#f6e8cd',x,35,3,25);r('#d7c8a9',28,62,104,4);break;
+        case 'rysy':sky('mist');mountains(true,-8);p('#394f66',[[27,73],[71,35],[96,8],[130,51],[160,74]]);p('#e9e9df',[[75,32],[96,8],[113,30],[100,24],[96,28],[91,22],[85,32]]);p('#80939c',[[96,28],[130,51],[160,74],[114,63]]);ground('#496b53',77);for(let i=0;i<6;i++)pine(i*27+4,89,13+i%4);break;
+        case 'morskie':sky('mist');mountains(true);p('#91a5a9',[[0,72],[40,56],[84,44],[124,58],[160,70]]);water(66,'#306c83');for(let i=0;i<7;i++)pine(i*8+3,75,18+i%4);for(let i=0;i<6;i++)pine(157-i*7,74,15+i%3);break;
+        case 'dar':sky();skyline(56);water(56);p(ink,[[21,57],[141,57],[127,76],[40,76]]);r('#edf0db',28,56,107,6);r('#bd6b47',44,69,82,3);for(let i=0;i<3;i++){let x=54+i*27,h=22+(i===1?10:4);r('#4c4335',x,50-h,2,h+9);r('#4c4335',x-13,18+i*2,27,1);p('#f4e3bf',[[x-12,19+i*2],[x+14,19+i*2],[x+12,37],[x-9,38]]);p('#dfcba2',[[x-13,40],[x+13,39],[x+10,52],[x-10,52]])}r('#a84d42',82,13,9,4);break;
+        case 'hel':sky();water(63);p('#d8c398',[[0,83],[13,70],[61,64],[99,68],[160,86],[160,92],[0,92]]);for(let i=0;i<8;i++)pine(5+i*13,75,17+i%8);lighthouse(108,80,48,'#a04c3f');r('#d7d2a5',66,84,66,2);break;
+        case 'lakes':sky();p('#769566',[[0,55],[26,48],[55,56],[91,43],[132,50],[160,55],[160,92],[0,92]]);for(let i=0;i<13;i++)pine(i*13+2,62,10+i%6);water(63,'#387e9c');for(const [x,y] of [[46,74],[102,83],[132,69]]){r('#5e4d3e',x-9,y,20,3);r(ink,x,y-18,1,18);p('#fff0cd',[[x+2,y-16],[x+2,y-2],[x+12,y-2]]);p('#d7dfdc',[[x-2,y-14],[x-11,y-2],[x-2,y-2]])}break;
+        case 'boyen':sky();ground('#6f8e5c',57);p('#4b7357',[[0,64],[39,44],[69,49],[93,41],[160,60],[160,92],[0,92]]);facade(27,75,107,22,'#ac7655',7,'#6b6951');p('#8a5945',[[27,75],[17,64],[43,54],[70,63],[97,55],[143,68],[133,75]]);r('#293f45',73,63,14,12);p('#385a46',[[0,87],[30,77],[48,84],[77,78],[117,82],[160,74],[160,92],[0,92]]);break;
+        case 'bison':sky('mist');ground('#63845a',52);for(let i=0;i<15;i++)elm(i*11+4,69,31+i%13);p('#97a36b',[[0,83],[37,72],[80,69],[125,73],[160,86],[160,92],[0,92]]);p('#593f34',[[37,74],[44,56],[59,48],[76,49],[88,54],[109,56],[113,67],[104,75],[52,76]]);r('#442f2b',45,69,6,15);r('#442f2b',98,68,6,16);r('#714c36',35,60,24,15);r('#4b352d',28,63,15,10);r('#e5d7b4',31,56,4,8);r('#d9c5a1',37,54,4,7);r(cream,37,64,2,2);break;
+        case 'shutters':sky();ground('#72965f',60);house(8,70,42,30,'#7c8868','#76534b',2);house(57,66,52,31,'#598f99','#925c4e',3);for(const x of [65,84,97]){r('#e7e2bb',x-2,42,8,13);r('#2c6e8b',x-3,44,2,10);r('#2c6e8b',x+5,44,2,10);r('#375365',x,45,3,8)}house(119,74,26,27,'#c7aa83','#7d5446',1);for(let x=3;x<160;x+=9){r('#ded3a0',x,78,2,8);r('#d7c894',x,80,8,1)}break;
+        case 'poznan':sky();ground('#b7a18d',73);house(6,72,23,32,'#c18a65','#746052');house(31,72,19,29,'#c49d86','#895f4c');facade(55,74,65,35,'#e4d3ae',6,'#675d5d');tower(78,39,20,22,'#e4d3ae','#547668',true);for(let x=60;x<=112;x+=10){r('#f6e8c4',x,42,3,29);r('#665545',x+3,46,6,12)}house(129,72,22,31,'#b97966','#875448');paths();break;
+        case 'gniezno':sky('mist');ground('#9aa06e',70);facade(48,73,71,34,'#b37b5e',5,'#675e59');tower(39,73,22,53,'#bf896b','#657777');tower(106,73,22,53,'#aa785e','#506968');p('#8e6455',[[62,42],[83,23],[104,42]]);r('#413c41',78,55,11,18);elm(14,79,22);elm(146,81,27);break;
+        case 'wroclaw':sky();ground('#ae9b84',74);house(3,74,29,30,'#e3bf87','#8f534b');house(128,74,28,34,'#c88a79','#93604d');facade(42,75,80,40,'#b87c57',7);p('#aa6747',[[82,34],[82,20],[91,20],[91,13],[101,13],[101,20],[110,20],[110,28],[120,28],[120,35]]);tower(42,75,18,51,'#c38b65','#45716b',true);for(let x=65;x<=111;x+=12)r('#ded0b2',x,42,2,28);paths();break;
+        case 'jaworzyna':sky();ground('#8d846a',59);facade(32,64,109,35,'#9b664a',8,'#4e5960');for(let x=38;x<135;x+=24){r('#3f4446',x,45,17,19);r('#81735a',x+2,47,12,17)}train(44,76,'#335b4f');break;
+        case 'nikisz':sky('sunset');ground('#a49285',71);facade(6,73,67,48,'#9f5447',6,'#5d4140');facade(88,73,66,42,'#a65c4b',6,'#5d4140');r('#7a3d37',68,35,29,37);p('#a8604a',[[66,34],[104,34],[97,43],[73,43]]);r('#423c3f',73,53,18,20);for(let x=11;x<151;x+=16)r('#d9a080',x,32,8,2);paths();break;
+        case 'mine':sky('sunset');ground('#737d64',71);facade(12,71,55,31,'#9a6955',5);for(let i=0;i<2;i++){let x=96+i*24;r(ink,x-2,24,5,45);r('#6c777b',x,26,1,41);r(ink,x-10,38,25,4);p('#454e52',[[x-4,38],[x+8,16],[x+12,19],[x,40]]);disk('#68747a',x+9,20,5);disk(ink,x+9,20,2)}r('#658e9b',96,55,36,18);r('#aac6cb',98,57,32,3);r('#b8b2a1',0,78,W,3);break;
+        case 'poloniny':sky('sunset');p('#8d9695',[[0,63],[36,33],[73,50],[108,27],[160,55],[160,92],[0,92]]);p('#ad995b',[[0,68],[36,51],[70,65],[116,47],[160,72],[160,92],[0,92]]);p('#7b8d54',[[0,87],[34,75],[70,78],[103,66],[160,79],[160,92],[0,92]]);p('#ded1a1',[[57,92],[80,82],[83,76],[98,67],[125,60],[112,67],[98,77],[97,83],[78,92]]);for(let i=0;i<9;i++)pine(i*20+5,70+i%3,7+i%3);break;
+        case 'forest-rail':sky('mist');mountains();ground('#547955',66);for(let i=0;i<15;i++)pine(i*11+3,70,20+i%8);train(37,76,'#7a4a3b');r('#603b33',97,59,27,17);r('#e1cdab',96,56,29,4);r('#b3c5b7',101,62,7,7);r('#b3c5b7',113,62,7,7);break;
+        case 'wolin':sky();water(56);p('#826e52',[[0,43],[39,39],[67,50],[88,68],[113,80],[0,92]]);p('#d8bb85',[[0,45],[40,41],[66,52],[77,66],[108,81],[71,86],[0,92]]);p('#668e53',[[0,40],[38,37],[64,48],[74,55],[54,53],[34,46],[0,49]]);for(let i=0;i<7;i++)elm(i*9+2,43+i%3,20-i);r('#e6d5aa',106,83,45,2);break;
+        case 'swinoujscie':sky('sunset');water(63);p('#c6bc91',[[0,90],[45,73],[86,69],[160,82],[160,92],[0,92]]);facade(16,77,37,17,'#9b7758',3);lighthouse(92,78,54,'#b68b5c');for(let i=0;i<6;i++)pine(134+i*4,80,17+i%3);break;
+        case 'wawel':sky();water(75,'#447e94');p('#66875a',[[0,75],[39,55],[84,51],[123,62],[160,71],[160,78],[0,78]]);facade(30,60,100,28,'#e2c6a0',8,'#89564a');tower(22,62,18,42,'#c9ab7f','#557b73');tower(116,64,18,40,'#c7a77e','#8b493e');p('#a56c4f',[[54,32],[76,19],[111,32]]);r('#342f39',77,41,8,13);break;
+        case 'wieliczka':r('#353641',0,0,W,H);p('#565461',[[0,0],[20,12],[37,8],[55,19],[79,7],[110,12],[140,2],[160,17],[160,92],[0,92]]);p('#6b6870',[[0,92],[0,75],[39,64],[55,32],[105,32],[122,64],[160,77],[160,92]]);r('#c1b6a4',66,46,28,28);p('#d6cbb4',[[58,46],[80,31],[102,46]]);r('#8f7f72',77,52,7,22);for(const [x,h] of [[21,21],[48,26],[112,26],[138,21]]){r('#b5a99b',x,73-h,5,h);r('#f2dcab',x-2,70-h,9,3);r('#957654',x-3,74,11,3);r('#d6b56f',x,64-h,5,5)}for(let i=0;i<25;i++)r('#928d87',(i*31+2)%W,(i*17+2)%H,2,1);break;
+        case 'bigben':sky('mist');water(72);facade(8,70,96,36,'#c7ae83',8,'#635b55');tower(107,70,25,54,'#c7ae83','#586c71',true);for(let x=15;x<103;x+=14)p('#6f645d',[[x,34],[x+5,23],[x+10,34]]);r('#a29983',0,69,160,4);break;
+        case 'towerbridge':sky('mist');skyline(62);water(66);r('#b6a68c',25,24,23,48);r('#a4937d',111,24,23,48);tower(27,69,19,45,'#c5bca4','#5b717f');tower(113,69,19,45,'#c5bca4','#5b717f');r('#89bdd0',42,31,76,6);r('#40576c',44,33,73,2);r('#547b90',0,64,160,7);for(let i=0;i<35;i++){let y=39+Math.floor((i-17)*(i-17)/35);r('#88bfd0',i+46,y,2,2);r('#88bfd0',116-i,y,2,2)}break;
+        case 'nevis':sky('mist');p('#697f88',[[0,70],[43,42],[64,28],[88,23],[111,29],[149,61],[160,66],[160,92],[0,92]]);p('#d4dfd7',[[64,28],[88,23],[111,29],[124,42],[110,35],[98,40],[86,33],[73,37]]);p('#82916c',[[0,80],[35,63],[59,65],[97,57],[160,78],[160,92],[0,92]]);water(80,'#537f90');break;
+        case 'glenfinnan':sky('mist');mountains();ground('#6d8959',60);p('#8a9270',[[0,81],[25,60],[68,67],[108,57],[160,76],[160,92],[0,92]]);for(let i=0;i<8;i++){const x=8+i*19,y=49+Math.floor(i/2);r('#abaa95',x,y,6,29);p('#b5b39f',[[x,y+6],[x+17,y+6],[x+17,y+13],[x+11,y+9],[x+7,y+9],[x,y+15]])}p('#c7c4a9',[[0,46],[58,46],[160,51],[160,55],[0,51]]);r('#5e4e47',0,44,160,2);r('#9a463e',80,35,12,10);r('#394347',94,37,22,8);r('#434b4e',107,31,5,8);r('#e2e8dd',107,27,14,3);break;
+        case 'liver':sky('mist');water(76);facade(22,72,115,40,'#c0b9a2',9,'#75746a');tower(36,72,22,52,'#d0c4ae','#6f807d',true);tower(105,72,22,52,'#c5baa3','#64797e',true);for(const x of [47,116]){r('#42685d',x-3,5,7,4);p('#42685d',[[x-1,5],[x+7,1],[x+2,7]])}r('#979185',0,73,160,4);break;
+        case 'albert':sky('sunset');facade(5,64,149,42,'#a6624f',11,'#6a5149');for(let x=12;x<149;x+=13){r('#564f4b',x,48,3,17);r('#b38a71',x+2,48,2,16)}r('#c2a789',0,65,160,4);water(69,'#547c91');break;
+        case 'willis':sky();skyline(71);r('#293846',60,32,37,40);r('#293846',68,17,24,55);r('#34495a',77,9,15,63);r('#52616a',78,0,2,12);r('#52616a',88,0,2,12);for(let yy=14;yy<72;yy+=5)for(let x=62;x<96;x+=6){if(yy>=32||x>=69&&x<92&&(yy>=17||x>=77))r('#91aeb4',x,yy,2,2)}water(74,'#416c8a');break;
+        case 'riverwalk':sky();skyline(56);for(let i=0;i<6;i++){let x=i*27;facade(x,58,25,23+i%3*7,['#a89f90','#798e9b','#b0aa9f'][i%3],3,'#7d8385')}water(64,'#42808e');r('#b6a890',0,60,W,4);r('#70665a',0,57,W,3);p('#625349',[[35,70],[117,70],[109,80],[48,80]]);r('#ede3c4',46,67,53,5);r('#596b70',51,68,43,3);break;
+        case 'union':sky();mountains(true,5);ground('#b4a58c',70);facade(9,72,142,32,'#c5b49a',12,'#7e7970');facade(51,72,58,44,'#d8c7a7',5,'#827c71');disk(ink,80,35,5);disk(cream,80,35,4);r(ink,80,32,1,4);for(let x=58;x<=100;x+=13){r(ink,x,47,9,21);r('#94b2bc',x+1,48,7,16)}paths();break;
+        case 'redrocks':sky();mountains();ground('#a18b60',68);p('#ae5c43',[[0,84],[13,26],[36,18],[62,84]]);p('#d38151',[[18,34],[36,18],[48,48],[35,43]]);p('#a85c42',[[160,83],[148,18],[131,32],[112,82]]);p('#df8a52',[[148,18],[143,59],[126,78],[131,32]]);for(let i=0;i<8;i++){let y=61+i*4,x=67-i*3;r('#d2b18a',x,y,27+i*6,2);r('#8b6954',x,y+2,27+i*6,1)}break;
+        case 'needle':sky();mountains(true,4);skyline(71);r('#dce0d4',77,22,6,50);p('#f3e7d0',[[57,22],[103,22],[94,29],[66,29]]);r('#597a8c',63,20,35,5);p('#f5e1bd',[[55,20],[80,10],[105,20]]);r('#e6d1aa',79,2,2,10);p('#d4d7ce',[[77,61],[65,74],[72,74],[80,63]]);p('#d4d7ce',[[82,61],[95,74],[88,74],[80,63]]);water(76,'#4c7d95');break;
+        case 'pike':sky('mist');ground('#aaa098',74);facade(14,74,132,35,'#a77b61',10,'#665b54');r('#d9c8a3',20,39,114,9);r('#9a4540',24,28,107,9);r('#f3d7ab',31,30,91,5);disk(cream,79,39,8);disk(ink,79,39,6);r(cream,79,35,1,4);r(cream,79,39,3,1);for(let x=17;x<144;x+=21){r('#6c3e3d',x,52,21,6);r('#e4d4b8',x+4,52,3,6);r('#e4d4b8',x+13,52,3,6);r('#4b514c',x+1,61,17,12);r('#a89457',x+2,63,5,4);r('#788d57',x+8,65,7,3)}paths();break;
+    }
+    // postcard border, subtle pixel corner motifs.
+    r('#182c3a',0,0,W,2);r('#182c3a',0,H-2,W,2);r('#182c3a',0,0,2,H);r('#182c3a',W-2,0,2,H);
+    for(const [x,y] of [[3,3],[W-11,3],[3,H-5],[W-11,H-5]])r('#f6dbac',x,y,8,2);
+}
