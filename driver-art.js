@@ -13,9 +13,8 @@ function driverAvatarSprite(options={}){
         deep:['#694539','#50322c','#39252a','#8e6350']
     };
     const hairPalettes={
-        short:['#49352f','#8a6251'],swept:['#7a4d2e','#bf8d52'],
-        curly:['#24242e','#535460'],long:['#3b2a34','#7e5567'],bald:null,
-        bob:['#7a4d2e','#bf8d52'],braids:['#49352f','#8a6251'],ponytail:['#24242e','#535460']
+        brown:['#49352f','#8a6251'],chestnut:['#7a4d2e','#bf8d52'],black:['#24242e','#535460'],plum:['#3b2a34','#7e5567'],
+        blond:['#b68a40','#f1cd77'],ginger:['#9f4e2f','#e29457'],grey:['#616674','#b6bac1'],white:['#b2b9c3','#f4f2e9']
     };
     // Body, highlight, shadow, trim, cap, cap-highlight, cut.
     const uniforms={
@@ -32,10 +31,12 @@ function driverAvatarSprite(options={}){
     };
     const own=(object,key,fallback)=>Object.prototype.hasOwnProperty.call(object,key)?key:fallback;
     const face=['round','square','oval','heart'].includes(options?.face)?options.face:'round';
-    const hair=own(hairPalettes,options?.hair,'short'),skin=own(skinPalettes,options?.skin,'warm');
+    const hair=own(legacyDriverHairColors,options?.hair,'short'),skin=own(skinPalettes,options?.skin,'warm');
     const uniform=own(uniforms,options?.uniform,'classic');
     const [sk,shade,deep,lit]=skinPalettes[skin],[body,hi,lo,trim,hat,hatHi,cut]=uniforms[uniform];
-    const hp=hairPalettes[hair];
+    const hairColor=hairPalettes[own(hairPalettes,options?.hairColor,legacyDriverHairColors[hair])];
+    const hp=hair==='bald'?null:hairColor;
+    const facialHair=options?.facialHair??(options?.accessory==='beard'?'beard':'none');
     // The title chooses a portrait silhouette, not the available hair, clothes or accessories.
     const feminine=options?.title==='female';
     function B(col,x,y,w=1,h=1){g.fillStyle=col;g.fillRect(x,y,w,h)}
@@ -156,15 +157,22 @@ function driverAvatarSprite(options={}){
             B(trim,x+1,47,5,2);B(ink,x+2,50,3,3);
         }
     }
+    // Facial hair is independent of glasses and other accessories; use the chosen hair color.
+    const whisker=hp?hairColor[0]:(options?.hairColor?hairColor[0]:deep);
+    if(facialHair==='beard'){
+        for(let i=0;i<5;i++){B(whisker,20+i,35+i,4,1);B(whisker,40-i,35+i,4,1);}
+        B(whisker,25,40,14,2);B(whisker,28,42,8,1);
+    }else if(facialHair==='moustache'){
+        B(whisker,25,35,6,2);B(whisker,33,35,6,2);B(whisker,24,36);B(whisker,39,36);
+    }else if(facialHair==='stubble'){
+        for(let y=36;y<=40;y+=2)for(let x=22+(y-36);x<=41-(y-36);x+=2)if(x<27||x>36||y===40)B(whisker,x,y);
+    }
     // Accessories remain available with every portrait silhouette and uniform.
     if(options.accessory==='glasses'){
         B(ink,19,27,12,1);B(ink,33,27,12,1);B(ink,19,28,1,6);B(ink,30,28,1,6);
         B(ink,33,28,1,6);B(ink,44,28,1,6);B(ink,19,34,12,1);B(ink,33,34,12,1);B(ink,31,30,2,1);
     }else if(options.accessory==='freckles'){
         for(const x of [21,24,27,36,39,42])B(shade,x,34+(x%2),1,1);
-    }else if(options.accessory==='beard'){
-        for(let i=0;i<5;i++){B(eyebrow,20+i,35+i,4,1);B(eyebrow,40-i,35+i,4,1);}
-        B(eyebrow,25,40,14,2);B(eyebrow,28,42,8,1);
     }
     // Distinct headwear; the cap provides the strongest at-a-glance era silhouette.
     if(cut==='steam'||cut==='heritage'||cut==='formal'){

@@ -430,9 +430,10 @@ canvas{width:auto}
 .driver-hero small{font-size:11px;color:#b6cadd}
 .driver-options{padding:10px;margin:12px 0;border:1px solid #5b778b;border-radius:6px;text-align:left}
 .driver-options legend{color:#ffdd80;font-weight:800}.driver-options div{display:flex;flex-wrap:wrap;gap:6px}
-.driver-option{border:1px solid #6b8090;background:#263b50;color:#fff4d8;border-radius:5px;min-height:38px;padding:6px;font:inherit;font-size:13px;display:flex;align-items:center;gap:4px}
+.driver-option{border:1px solid #6b8090;background:#263b50;color:#fff4d8;border-radius:5px;min-height:44px;padding:6px;font:inherit;font-size:13px;display:flex;align-items:center;gap:4px}
 .driver-option[aria-pressed=true],.driver-uniform[aria-pressed=true]{border:2px solid #ffd36d;color:#ffd36d}
 .skin-dot{width:15px;height:15px;border-radius:50%;border:1px solid #eee}.skin-light{background:#ffdfbf}.skin-warm{background:#dda47b}.skin-tan{background:#ba8458}.skin-brown{background:#98603e}.skin-deep{background:#693d2d}
+.hair-brown{background:#49352f}.hair-chestnut{background:#7a4d2e}.hair-black{background:#24242e}.hair-plum{background:#3b2a34}.hair-blond{background:#b68a40}.hair-ginger{background:#9f4e2f}.hair-grey{background:#616674}.hair-white{background:#f4f2e9}
 .driver-wardrobe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
 .driver-uniform{min-width:0;display:grid;justify-items:center;gap:4px;background:#263b50;border:1px solid #6b8090;color:#fff4d8;border-radius:6px;padding:8px;font:inherit;font-size:13px}
 .driver-uniform canvas{width:64px;height:64px;image-rendering:pixelated}.driver-uniform small{font-size:11px;color:#cad7de}
