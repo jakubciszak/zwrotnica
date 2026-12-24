@@ -27,12 +27,15 @@ test('purchases persist atomically, unlock prerequisites, three ranks and equipm
     api.awardCampaign(p,'city',0,3,100);
     assert.equal(api.workshopPurchase(p,'classic','unknown'),null);
     assert.equal(api.workshopPurchase(p,'dragon','precision'),null);
+    assert.equal(api.workshopPurchase(p,'pt47','precision'),null);
+    api.awardCampaign(p,'city',1,3,200);
     const bought=api.workshopPurchase(p,'pt47','precision');
-    assert.ok(bought);assert.equal(api.workshopBalance(p),35);
-    assert.equal(api.workshopBalance(bought),15);
+    assert.ok(bought);assert.equal(api.workshopBalance(p),70);
+    assert.equal(api.workshopBalance(bought),25);
     assert.deepEqual(Array.from(api.workshopEquipment(bought,'pt47')),['precision']);
     assert.equal(api.workshopPurchase(bought,'pt47','precision'),null);
-    for(let j=1;j<8;j++)api.awardCampaign(bought,'city',j,3,100);
+    for(let j=2;j<8;j++)api.awardCampaign(bought,'city',j,3,100);
+    for(let j=0;j<8;j++)api.awardCampaign(bought,'mountain',j,3,100);
     p=bought;
     for(const id of ['precision','precision','departure','warning','brake']){
         p=api.workshopPurchase(p,'pt47',id);assert.ok(p);
@@ -48,7 +51,7 @@ test('purchases persist atomically, unlock prerequisites, three ranks and equipm
     const restored=api.loadCampaignProgress();
     assert.equal(api.workshopBalance(restored),api.workshopBalance(p));
     assert.deepEqual(Array.from(api.workshopEquipment(restored,'pt47')),['precision','departure','brake']);
-    const malformed=api.createCampaignProgress({...p,upgrades:[{skin:'classic',id:'brake',rank:1,cost:0},...p.upgrades,...p.upgrades,{skin:'classic',id:'departure',rank:3,cost:45},{skin:'dragon',id:'precision',rank:1,cost:20}],equipment:{pt47:['precision','precision','departure','brake','warning']}});
+    const malformed=api.createCampaignProgress({...p,upgrades:[{skin:'classic',id:'brake',rank:1,cost:0},...p.upgrades,...p.upgrades,{skin:'classic',id:'departure',rank:3,cost:45},{skin:'eu160',id:'precision',rank:1,cost:20}],equipment:{pt47:['precision','precision','departure','brake','warning']}});
     assert.deepEqual(Array.from(api.workshopEquipment(malformed,'pt47')),['precision','departure','brake']);
     assert.equal(api.workshopBalance(malformed),api.workshopBalance(p));
     api.selectCampaignCountry('gb');
@@ -71,4 +74,29 @@ test('freight bonus can only be purchased on freight-capable locomotives, with s
     const forged=api.createCampaignProgress({...p,upgrades:[...p.upgrades,{skin:'pt47',id:'freight',rank:1,cost:25}]});
     assert.equal(api.workshopRanks(forged,'pt47').freight,undefined);
     assert.equal(api.workshopBalance(forged),api.workshopBalance(p));
+});
+
+test('legacy workshop purchases preserve paid balance; new higher prices only apply to new tiers',()=>{
+    const api=context();
+    const raw={version:1,routes:{city:Array.from({length:8},()=>({stars:3,points:100}))},skin:'pt47',
+        upgrades:[{skin:'pt47',id:'precision',rank:1,cost:20},{skin:'pt47',id:'precision',rank:2,cost:35}],
+        equipment:{pt47:['precision']}};
+    let p=api.createCampaignProgress(raw);
+    assert.equal(api.workshopBalance(p),225);
+    assert.equal(api.workshopRanks(p,'pt47').precision,2);
+    assert.deepEqual(Array.from(api.workshopEquipment(p,'pt47')),['precision']);
+    p=api.workshopPurchase(p,'pt47','precision');
+    assert.equal(api.workshopBalance(p),75);
+    assert.equal(api.workshopRanks(p,'pt47').precision,3);
+    assert.equal(p.upgrades[2].priceVersion,2);
+    assert.deepEqual(Array.from(p.upgrades,entry=>entry.cost),[20,35,150]);
+    const roundtrip=api.createCampaignProgress(JSON.parse(JSON.stringify(p)));
+    assert.equal(api.workshopBalance(roundtrip),75);
+    assert.deepEqual(Array.from(api.workshopEquipment(roundtrip,'pt47')),['precision']);
+    const forged=api.createCampaignProgress({...p,upgrades:[...p.upgrades,
+        {skin:'pt47',id:'brake',rank:1,cost:30,priceVersion:2},
+        {skin:'pt47',id:'warning',rank:1,cost:40,priceVersion:3}]});
+    assert.equal(api.workshopBalance(forged),75);
+    assert.equal(api.workshopRanks(forged,'pt47').brake,undefined);
+    assert.equal(api.workshopRanks(forged,'pt47').warning,undefined);
 });
