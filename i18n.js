@@ -1,5 +1,12 @@
 'use strict';
 const english = Object.freeze({
+    "Wznów bieżącą trasę": "Resume current route",
+    "25% wolniej": "25% slower",
+    "35% szybciej": "35% faster",
+    "Tempo bazowe": "Base speed",
+    "Do odjazdu": "Until departure",
+    "Mnożnik × oznacza prędkość pociągów względem poziomu Normalnego. ×1,00 to prędkość bazowa (100%).": "The × multiplier sets train speed relative to Normal difficulty. ×1.00 means base speed (100%).",
+
     "Cofnięcie obrotu": "Undo switch turn",
     "Cofnij ostatni ręczny obrót toru, jeśli żaden skład jeszcze na niego nie wjechał. 1 / 2 / 3 użycia; cofnięcie liczy się jako ruch.": "Undo the last manual track rotation if no train has entered that tile since. 1 / 2 / 3 uses; undo counts as a move.",
     "Tarcza bezpieczeństwa": "Safety shield",
