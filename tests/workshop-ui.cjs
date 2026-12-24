@@ -35,6 +35,7 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
         for(const [language,locale] of [['pl','pl-PL'],['en','en-GB']]){
             const context=await browser.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2.75});
             await context.addInitScript(()=>{
+                localStorage.setItem('zwrotnica:country:v1','pl');
                 if(!localStorage.getItem('switchyard:online:profile:1'))localStorage.setItem('switchyard:online:profile:1',JSON.stringify({alias:'Rail-0123456789AB',token:'a'.repeat(64)}));
             });
             const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
@@ -59,34 +60,35 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
             assert.match(await page.locator('#workshop-swipe-hint').innerText(),language==='pl'?/Przesuń palcem/:/Swipe left or right/);
             const cdp=await context.newCDPSession(page);
             await touchSwipe(page,cdp,-85);
-            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'brass');
+            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'ty2');
             assert.notEqual(await page.locator('.workshop-model canvas').evaluate(c=>c.toDataURL()),plain);
-            assert.equal(await page.evaluate(()=>campaignProgress.skin),'classic');
+            assert.equal(await page.evaluate(()=>campaignProgress.skin),'pt47');
             assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),560);
             await touchSwipe(page,cdp,85);
-            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'classic');
+            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'pt47');
             await touchSwipe(page,cdp,3,-90);
-            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'classic');
+            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'pt47');
             await cdp.detach();
             await page.locator('#workshop-next').tap();
-            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'brass');
+            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'ty2');
             await page.locator('#workshop-prev').tap();
-            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'classic');
+            assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'pt47');
             await page.locator('[data-buy-upgrade="precision"]').tap();
             assert.match(await page.locator('.workshop-purchase-success').innerText(),language==='pl'?/Ulepszenie kupione!/:/Upgrade purchased!/);
-            assert.match(await page.locator('.workshop-transaction').innerText(),/−45/);
-            assert.match(await page.locator('.workshop-transaction').innerText(),/560 → 515/);
+            const tx=await page.locator('.workshop-transaction').innerText();
+            assert.ok(tx.includes(await page.evaluate(()=> '−'+formatGameCurrency(45))));
+            assert.ok(tx.includes(await page.evaluate(()=>formatGameCurrency(560)+' → '+formatGameCurrency(515))));
             assert.notEqual(await page.locator('.workshop-model canvas').evaluate(c=>c.toDataURL()),plain);
             assert.match(await page.locator('.workshop-fitted').innerText(),/1\/3/);
             await page.locator('[data-equip-upgrade="precision"]').tap();
             assert.equal(await page.locator('.workshop-model canvas').evaluate(c=>c.toDataURL()),plain);
             await page.locator('[data-equip-upgrade="precision"]').tap();
             for(const id of ['precision','departure','switchman','brake'])await page.locator('[data-buy-upgrade="'+id+'"]').tap();
-            assert.equal(await page.evaluate(()=>workshopEquipment(campaignProgress,'classic').length),3);
+            assert.equal(await page.evaluate(()=>workshopEquipment(campaignProgress,'pt47').length),3);
             assert.equal(await page.locator('[data-equip-upgrade="brake"]').isDisabled(),true);
             await page.locator('[data-equip-upgrade="departure"]').tap();await page.locator('[data-equip-upgrade="brake"]').tap();
             await page.reload();await page.locator('#home:not([hidden])').waitFor();
-            assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'classic')),['precision','switchman','brake']);
+            assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'pt47')),['precision','switchman','brake']);
             // Deterministic two-train puzzle, with the canonical route and real UI controls.
             await page.evaluate(()=>{startClassic(7);reset(7,false,generateLevel(7,seededRandom(23)));});
             const initial=await page.evaluate(()=>{
@@ -142,7 +144,7 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
                 await page.locator('#homeWorkshop').tap();
                 for(const id of ['precision','switchman','brake'])await page.locator('[data-equip-upgrade="'+id+'"]').tap();
                 for(const id of ['undo','undo','shield','shield','perfect'])await page.locator('[data-buy-upgrade="'+id+'"]').tap();
-                assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'classic')),['undo','shield','perfect']);
+                assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'pt47')),['undo','shield','perfect']);
                 // Undo counts a move and cannot restore a tile after a train has entered it.
                 const undo=await page.evaluate(()=>{
                     const setup=()=>{startClassic(0);reset(0,false,generateLevel(0,seededRandom(23)))};
@@ -197,7 +199,7 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
                 // Freight must be purchased for a real freight locomotive. Cargo enters
                 // the port manifest, and only actual arrivals award the cargo bonus.
                 await page.evaluate(()=>{while(!locomotiveProgress(locomotiveById('et22'),campaignProgress).unlocked){const {id,stage}=campaignResume(campaignProgress);awardCampaign(campaignProgress,id,stage,3,200)}saveCampaignProgress(campaignProgress);showHome()});await page.locator('#homeWorkshop').tap();
-                assert.equal(await page.locator('[data-buy-upgrade="freight"]').count(),0);
+                assert.equal(await page.locator('[data-buy-upgrade="freight"]').count(),1);
                 await browseTo(page,'et22');
                 await page.locator('[data-buy-upgrade="freight"]').tap();await page.locator('[data-buy-upgrade="freight"]').tap();
                 await page.locator('#workshop-equip').tap();
@@ -224,25 +226,27 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
         // Desktop: keyboard arrows, Home/End, mouse drag, and explicit
         // selection of an already-unlocked model all share the same picker.
         const desktop=await browser.newContext({locale:'en-GB',viewport:{width:1280,height:800}});
+        await desktop.addInitScript(()=>localStorage.setItem('zwrotnica:country:v1','pl'));
         const page=await desktop.newPage();page.on('pageerror',err=>errors.push(String(err)));
         await page.goto('http://127.0.0.1:'+server.address().port+'/?lang=en&country=pl');
         await page.locator('#home:not([hidden])').waitFor();
-        await page.evaluate(()=>{for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,'city',stage,3,200);saveCampaignProgress(campaignProgress);showHome()});
+        await page.evaluate(()=>{for(const id of ['city','mountain'])for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,id,stage,3,200);saveCampaignProgress(campaignProgress);showHome()});
         await page.locator('#homeWorkshop').click();
         await page.locator('#workshop-track').press('ArrowRight');
-        assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'brass');
+        assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'ty2');
         await page.locator('#workshop-track').press('End');
         assert.ok(await page.locator('#workshop-next').isDisabled());
         await page.locator('#workshop-track').press('Home');
-        assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'classic');
+        assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'pt47');
         const box=await page.locator('#workshop-track').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
         await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-85,y,{steps:5});await page.mouse.up();
-        assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'brass');
-        assert.equal(await page.evaluate(()=>campaignProgress.skin),'classic');
+        assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'ty2');
+        assert.equal(await page.evaluate(()=>campaignProgress.skin),'pt47');
+        assert.equal(await page.evaluate(()=>workshopRanks(campaignProgress,'ty2').precision),undefined);
         await page.locator('#workshop-equip').click();
-        assert.equal(await page.evaluate(()=>campaignProgress.skin),'brass');
+        assert.equal(await page.evaluate(()=>campaignProgress.skin),'ty2');
         await page.reload();await page.locator('#home:not([hidden])').waitFor();
-        assert.equal(await page.evaluate(()=>campaignProgress.skin),'brass');
+        assert.equal(await page.evaluate(()=>campaignProgress.skin),'ty2');
         await desktop.close();
         assert.deepEqual(errors,[]);
     }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
