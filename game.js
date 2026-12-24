@@ -91,6 +91,104 @@ function animateHomeTrain(){
     }
     requestAnimationFrame(frame);
 }
+
+// Release notes are bundled, not supplied by an untrusted server. Keep each
+// entry for users who skip releases; the package contract checks the latest
+// entry against the Android manifest. The remote feed only carries a published
+// Play version, never code, URLs, account information or installation IDs.
+const releaseHistory=Object.freeze([
+    {code:18,version:'0.7.7',pl:['Informacja o nowej wersji w menu głównym.','Ekran „Co nowego?” po aktualizacji oraz historia zmian.','Opcjonalne sprawdzanie aktualizacji bez logowania.'],en:['New release notice in the main menu.','A “What’s new?” screen after updating and a release history.','Optional update checks without signing in.']},
+    {code:17,version:'0.7.6',pl:['Punktacja za tory, ruchy, pozostały czas i stacje dodatkowe.','Waluta zależy od wyniku; powtórki dają tylko różnicę.','Dotychczasowe postępy, nagrody i zakupy zachowane.'],en:['Score breakdown for tracks, moves, remaining time and bonus stations.','Currency depends on performance; replays only earn improvements.','Existing progress, rewards and purchases are preserved.']}
+]);
+const currentRelease=releaseHistory[0],releaseChannel='internal';
+const releaseSeenKey='zwrotnica:release:seen',releaseOptKey='zwrotnica:release:checks';
+const releaseNative=location.hostname==='appassets.androidplatform.net';
+const releaseText=(pl,en)=>gameLanguage==='pl'?pl:en;
+const releaseRead=k=>{try{return localStorage.getItem(k)}catch{return null}};
+const releaseWrite=(k,v)=>{try{localStorage.setItem(k,String(v));return true}catch{return false}};
+let releaseSeen=Number(releaseRead(releaseSeenKey))||0,releaseConsent=releaseRead(releaseOptKey)==='yes';
+let releaseInstall=null,releaseAvailable=null,releaseStatus='idle',releaseRequest=null,releaseLastCheck=-Infinity;
+function releaseLabels(){
+    $('#homeRelease').textContent=releaseText('Co nowego?','What’s new?')+' · '+currentRelease.version;
+    $('#homeUpdate').hidden=!releaseAvailable;
+    $('#homeUpdateTitle').textContent=releaseText('Nowa wersja ','New version ')+(releaseAvailable?.version||'');
+    $('#homeUpdateHint').textContent=releaseText('Sprawdź aktualizację w Google Play','Check the update in Google Play');
+    const status=$('#releaseStatus');
+    if(status){
+        status.textContent=releaseStatus==='checking'?releaseText('Sprawdzam…','Checking…'):
+            releaseStatus==='error'?releaseText('Nie udało się sprawdzić. Spróbuj ponownie.','Could not check. Try again.'):
+            releaseAvailable?releaseText('W Google Play opublikowano: ','Published on Google Play: ')+releaseAvailable.version+' · '+releaseText('Sklep potwierdzi dostępność dla Twojego konta.','The store will confirm availability for your account.'):
+            releaseStatus==='current'?releaseText('Nie ma nowszego ogłoszonego wydania.','No newer published release announced.'):
+            releaseText('Sprawdź, czy opublikowano nową wersję.','Check whether a newer release was published.');
+        $('#releaseStore').hidden=!releaseAvailable;
+        $('#releaseCheck').disabled=releaseStatus==='checking';
+        $('#releaseToggle').textContent=releaseConsent?releaseText('Wyłącz automatyczne sprawdzanie','Turn off automatic checks'):releaseText('Włącz automatyczne sprawdzanie','Enable automatic checks');
+        $('#releaseToggle').setAttribute('aria-pressed',String(releaseConsent));
+    }
+}
+function releaseCheck(manual=false){
+    // No requests on an offline install or from a new player without a
+    // deliberate action. Check only for a Play-installed native build.
+    if(!releaseInstall?.play||(!manual&&!releaseConsent)||releaseRequest)return;
+    if(!manual&&performance.now()-releaseLastCheck<6*60*60*1000)return;
+    const controller=new AbortController();releaseRequest=controller;releaseLastCheck=performance.now();
+    releaseStatus='checking';releaseLabels();
+    const timeout=setTimeout(()=>controller.abort(),6000);
+    fetch('https://switchyard.srv1201847.hstgr.cloud/api/v1/play-release',{
+        method:'GET',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal
+    }).then(async r=>{
+        if(!r.ok)throw Error('release unavailable');
+        const feed=await r.json(),item=feed?.schema===1?feed[releaseChannel]:undefined;
+        if(!item||!Number.isSafeInteger(item.code)||item.code<1||item.code>2147483647||typeof item.version!=='string'||!/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(item.version))throw Error('invalid release');
+        if(releaseRequest!==controller)return;
+        releaseAvailable=item.code>currentRelease.code?{code:item.code,version:item.version}:null;
+        releaseStatus='current';
+    }).catch(()=>{if(releaseRequest===controller){releaseAvailable=null;releaseStatus='error'}}).finally(()=>{
+        clearTimeout(timeout);if(releaseRequest===controller){releaseRequest=null;releaseLabels();}
+    });
+}
+function releaseToggle(){
+    releaseConsent=!releaseConsent;
+    releaseWrite(releaseOptKey,releaseConsent?'yes':'no');
+    if(releaseConsent){releaseLastCheck=-Infinity;releaseCheck(true);releaseLabels();}
+    else{
+        const pending=releaseRequest;releaseRequest=null;if(pending)pending.abort();
+        releaseAvailable=null;releaseStatus='idle';releaseLabels();
+    }
+}
+function releaseShow(since=0){
+    const history=releaseHistory.filter(r=>r.code>since);
+    const notes=(history.length?history:[currentRelease]).map(r=>'<h3 class="release-caption">'+releaseText('Wersja ','Version ')+r.version+'</h3><ul class="release-list">'+(gameLanguage==='pl'?r.pl:r.en).map(t=>'<li>'+t+'</li>').join('')+'</ul>').join('');
+    show(releaseText('Co nowego?','What’s new?'),notes+
+        '<section class="release-checks"'+(!releaseInstall?.play?' hidden':'')+'><p>'+releaseText('Sprawdzanie pobiera tylko publiczną informację o wersji z serwera gry (bez konta). Aktualizację instaluje Google Play. Możesz wyłączyć automatyczne sprawdzanie w dowolnym momencie.','Checking retrieves only public release metadata from the game server, without an account. Google Play installs the update. You can turn automatic checks off any time.')+'</p>'+
+        '<p id="releaseStatus" role="status"></p><a id="releaseStore" class="key gold" href="https://play.google.com/store/apps/details?id=pl.zwrotnica.game" hidden>'+releaseText('Otwórz Google Play','Open Google Play')+'</a>'+
+        choice('releaseCheck',releaseText('Sprawdź teraz','Check now'),false)+choice('releaseToggle',releaseText('Włącz automatyczne sprawdzanie','Enable automatic checks'),false)+'</section>'+
+        choice('releaseBack',releaseText('Wróć do gry','Return to game')),dismiss);
+    $('#releaseBack').onclick=dismiss;$('#releaseCheck').onclick=()=>releaseCheck(true);
+    $('#releaseToggle').onclick=releaseToggle;releaseLabels();
+}
+function releaseHome(){
+    releaseLabels();
+    if(releaseNative&&!releaseInstall)return; // Wait for the local package facts.
+    if(!homeVisible()||document.querySelector('dialog[open]'))return;
+    if(releaseSeen<currentRelease.code){
+        const previous=releaseSeen;
+        // An upgrade from a build predating this feature has no marker.
+        // On Android, PackageInfo distinguishes it from a first install.
+        const upgraded=previous>0||releaseNative&&releaseInstall.updated;
+        releaseSeen=currentRelease.code;releaseWrite(releaseSeenKey,releaseSeen);
+        if(upgraded&&!new URL(location.href).searchParams.has('duel'))releaseShow(previous||currentRelease.code-1);
+    }
+    releaseCheck();
+}
+window.addEventListener('message',e=>{
+    if(!releaseNative||typeof e.data!=='string')return;
+    const m=/^switchyard-native-release:(\d+):([01]):([01])$/.exec(e.data);
+    if(!m||Number(m[1])!==currentRelease.code||releaseInstall)return;
+    releaseInstall={updated:m[2]==='1',play:m[3]==='1'};
+    if(homeVisible())releaseHome();
+});
+
 function showHome(){
     clearPracticeLink();
     if(modal.open)modal.close();
@@ -114,7 +212,7 @@ function showHome(){
     $('#homePlayHint').textContent=onlineActive()?tr('Wróć do wyzwania'):['count','run'].includes(mode)?tr('Wznów bieżącą trasę'):hasProgress()&&last?.id&&last.id!=='classic'&&campaignById(last.id)?tr(campaignCity(last.id))+' '+(Math.max(0,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)))+1)+' / 8':tr(hasProgress()?'Wróć na swoją trasę':'Twój pierwszy odjazd');
     homeScreen.scrollTop=0;
     paintHomeTrain();if(homeVisits===1)animateHomeTrain();
-    $('#homePlay').focus({preventScroll:true});
+    $('#homePlay').focus({preventScroll:true});releaseHome();
 }
 function enterGame(){homeScreen.hidden=true;gameScreen.hidden=false;}
 function resumeCurrent(){
@@ -1971,6 +2069,8 @@ $('#workshopTrains').onclick=e=>{const b=e.target.closest('[data-workshop-train]
 $('#workshopActions').onclick=e=>{const b=e.target.closest('[data-workshop-action]');if(!b||b.disabled)return;activateWorkshop(b.dataset.workshopAction,runWorkshop.selected)};
 $('#privacyLink').onclick=e=>{if(window.SwitchyardOnline?.openPrivacy){e.preventDefault();window.SwitchyardOnline.openPrivacy();}};
 $('#homeSettings').onclick=homeSettings;
+$('#homeRelease').onclick=()=>releaseShow();
+$('#homeUpdate').onclick=()=>releaseShow(currentRelease.code-1);
 
 $('#language').textContent=gameLanguage.toUpperCase();
 $('#language').onclick=()=>languagePicker();
@@ -2089,4 +2189,5 @@ function loadGame(){
 }
 loadGame();
 window.addEventListener('hashchange',loadGame);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&homeVisible())releaseHome()});
 requestAnimationFrame(tick);

@@ -1,6 +1,7 @@
 'use strict';
 const http=require('node:http');
 const {DatabaseSync}=require('node:sqlite');
+const {readFileSync,statSync}=require('node:fs');
 const {createHash,randomBytes,randomInt}=require('node:crypto');
 const {replay}=require('./replay.cjs');
 const {createGoogleAuth}=require('./google-auth.cjs');
@@ -14,7 +15,7 @@ const dailyConfig=(date,rules=1)=>{
     const seed=parseInt(hash('switchyard-v1:'+date).slice(0,8),16)>>>0;
     return {id:(rules===2?'d2:':'d:')+date,kind:'daily',level:seed%20,seed,difficulty:'normal',...(rules===2?{rules:2}:{})};
 };
-function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.github.io','https://appassets.androidplatform.net'],trustProxy=false,clock=()=>new Date(),googleOptions={}}={}){
+function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.github.io','https://appassets.androidplatform.net'],trustProxy=false,clock=()=>new Date(),googleOptions={},playReleaseFile=null}={}){
     const db=new DatabaseSync(dbPath);
     db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
         CREATE TABLE IF NOT EXISTS players(id INTEGER PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL, alias TEXT UNIQUE NOT NULL, created TEXT NOT NULL, last_seen TEXT NOT NULL);
@@ -86,6 +87,25 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
     }
     const family=createFamilyRooms({dailyConfig,day,body,error,limited,replay});
     const google=createGoogleAuth({db,options:googleOptions,clock,body,auth,limited});
+    // Separate from the server/client build: this file is updated only after
+    // an actual Play rollout has been confirmed. No requests write the file,
+    // modify player profiles, log identity information, or select a user.
+    function publishedPlayRelease(){
+        if(!playReleaseFile)return null;
+        try{
+            if(statSync(playReleaseFile).size>2048)return null;
+            const source=JSON.parse(readFileSync(playReleaseFile,'utf8'));
+            if(source?.schema!==1)return null;
+            const feed={schema:1};
+            for(const channel of ['internal','production']){
+                const item=source[channel];
+                if(item===null||item===undefined){feed[channel]=null;continue;}
+                if(!Number.isSafeInteger(item.code)||item.code<1||item.code>2147483647||typeof item.version!=='string'||!/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(item.version))return null;
+                feed[channel]={code:item.code,version:item.version};
+            }
+            return feed;
+        }catch{return null;}
+    }
     const server=http.createServer(async(req,res)=>{
         res.setHeader('content-type','application/json; charset=utf-8');res.setHeader('cache-control','no-store');res.setHeader('x-content-type-options','nosniff');res.setHeader('referrer-policy','no-referrer');res.setHeader('vary','Origin');
         const origin=req.headers.origin;
@@ -100,6 +120,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
             if(!urlPath.startsWith('/api/'))throw error(404,'not_found');
             const path=urlPath.slice(4);
             if(path==='/health'&&req.method==='GET')return send(200,{ok:true,rules:2});
+            if(path==='/v1/play-release'&&req.method==='GET'){const feed=publishedPlayRelease();return feed?send(200,feed):send(404,{error:'release_unavailable'});}
             const requestedRules=url.searchParams.get('rules')==='2'?2:1;
             if(limited('ip:'+ip,120,now))throw error(429,'rate_limited');
             prune(now);
@@ -218,7 +239,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
 }
 if(require.main===module){
     const allowedOrigins=(process.env.ALLOWED_ORIGINS||'https://jakubciszak.github.io,https://appassets.androidplatform.net').split(',').filter(Boolean);
-    const server=createServer({dbPath:process.env.DB_PATH||'/data/switchyard.db',allowedOrigins,trustProxy:process.env.TRUST_PROXY==='1',googleOptions:{clientId:process.env.GOOGLE_CLIENT_ID,clientSecret:process.env.GOOGLE_CLIENT_SECRET,publicBaseUrl:process.env.GOOGLE_PUBLIC_BASE_URL}});
+    const server=createServer({dbPath:process.env.DB_PATH||'/data/switchyard.db',allowedOrigins,trustProxy:process.env.TRUST_PROXY==='1',playReleaseFile:process.env.PLAY_RELEASE_FILE||'/data/play-release.json',googleOptions:{clientId:process.env.GOOGLE_CLIENT_ID,clientSecret:process.env.GOOGLE_CLIENT_SECRET,publicBaseUrl:process.env.GOOGLE_PUBLIC_BASE_URL}});
     server.listen(Number(process.env.PORT||8080),process.env.HOST||'0.0.0.0',()=>console.log('Switchyard service ready'));
 }
 module.exports={createServer,dailyConfig};

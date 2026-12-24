@@ -572,3 +572,14 @@ header{gap:clamp(8px,2vw,18px)}
 /* Country game-currency balance stays distinct from route scores. */
 .currency-balance{font-weight:700;color:#ffdc76;font-variant-numeric:tabular-nums}
 .collection-banner .currency-balance{grid-column:1/-1}
+
+
+/* Release notice is a compact optional home card, never a game overlay. */
+.home-card.home-update{min-height:48px;background:linear-gradient(#335e52,#233e3c);border-color:#9bd8ae;box-shadow:0 3px #162c2b;color:#f5fff0}
+.home-update .home-symbol{background:#d9f6b8;color:#284b39;border-color:#accb91}.home-update small{color:#d8f1d0}
+.home-update[hidden],#releaseStore[hidden],#releaseCheck[hidden],#releaseToggle[hidden]{display:none}
+.home-release-link{border:0;background:transparent;color:#e3eecf;min-height:29px;font-weight:700;font-size:12px;text-align:center;text-decoration:underline;cursor:pointer}
+.release-caption{color:#ffdc7f;font-weight:900}.release-list{padding-inline-start:1.35rem;text-align:left;line-height:1.45;margin:8px 0 16px}
+.release-list li{margin:5px 0}.release-checks{border-top:1px solid #6f8599;padding-top:8px}
+.release-checks[hidden]{display:none}.release-checks p{font-size:.92em;line-height:1.35}
+#releaseStore{display:block;text-align:center;text-decoration:none}

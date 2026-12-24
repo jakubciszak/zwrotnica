@@ -113,3 +113,34 @@ sum duplicate awards. Format 1 and 2 clients can still use their earlier
 backups until a format 3 backup is saved, after which older reads/writes are
 rejected with 426 for the account. No score, equipment, ownership or historical
 purchase price is retroactively changed.
+
+### Published Google Play version notice (0.7.7+)
+
+The application displays its bundled release history offline. An Android
+package upgrade is detected locally from package metadata, and the notes are
+shown once per version. Only a Play-installed Android build offers the
+optional update check. The user must turn automatic checks on (or tap
+Check now); no request is made by default. Checks send no credentials, player
+ID, installed version, or progress. The server serves identical public
+metadata at GET /api/v1/play-release without account or DB operations. Its
+network address is used for delivering the response. The app opens only the
+fixed Play listing following a user tap; Play handles availability, parental
+controls, signing and installation. There is no update SDK or APK installer.
+
+The production service reads /data/play-release.json, or PLAY_RELEASE_FILE
+if supplied. This is intentionally separate from GitHub/Pages/server version.
+After **verified** Play activation of a version, atomically update the file
+with a schema 1 object: each channel is null or an object containing integer
+code and semver version. For example, after version 18 is actually active on
+internal testing:
+
+    {"schema":1,"internal":{"code":18,"version":"0.7.7"},"production":null}
+
+Never advertise an uploaded draft or a version still in review. Before the
+public launch, change releaseChannel in the client to production and maintain
+only the confirmed public version in the production field. Preserve the
+other channel when updating either field. The UI explicitly says the store
+will confirm availability for the account; propagation and eligibility
+remain controlled by Play. Missing/malformed metadata fails closed. For each
+future release prepend its bilingual entry to releaseHistory in game.js and
+match the Android manifest; the package contract asserts that version.
