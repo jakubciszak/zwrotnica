@@ -890,14 +890,86 @@ function workshopPurchaseFeedback(notice){
         '<div class="workshop-transaction"><b>−'+notice.cost+' '+tr('złota')+'</b><span>'+tr('Saldo: ')+notice.before+' → '+notice.after+'</span></div>'+
         '<small>'+tr(notice.equipped?'Zamontowano na lokomotywie':'Kupiono do kolekcji. Wyposażenie ustawisz poniżej.')+'</small></div>';
 }
+// The workshop browses unlocked locomotives only. Browsing is intentionally
+// separate from selecting a locomotive for play or buying its equipment.
+function workshopCarousel(models,skin){
+    const i=models.findIndex(m=>m.id===skin),current=models[i],active=skin===campaignProgress.skin;
+    const adjacent=(model,direction)=>'<div class="workshop-adjacent '+direction+'" aria-hidden="true">'+
+        (model?'<canvas data-train="'+model.id+'"></canvas>':'')+'</div>';
+    const arrow=(direction,label,disabled,glyph)=>'<button type="button" class="key workshop-arrow" id="workshop-'+direction+
+        '" aria-describedby="workshop-current" aria-label="'+tr(label)+'" '+(disabled?'disabled':'')+'>'+glyph+'</button>';
+    return '<section class="workshop-carousel" aria-label="'+tr('Lokomotywa do ulepszenia')+'">'+
+        '<h3>'+tr('Lokomotywa do ulepszenia')+'</h3>'+
+        '<div class="workshop-carousel-frame">'+arrow('prev','Poprzednia lokomotywa',i===0,'‹')+
+        '<div id="workshop-track" tabindex="0" role="group" aria-describedby="workshop-current workshop-swipe-hint" aria-label="'+tr('Przeglądaj lokomotywy')+'">'+
+        '<div class="workshop-carousel-strip">'+adjacent(models[i-1],'previous')+
+        '<div class="workshop-model"><canvas data-train="'+skin+'" aria-hidden="true"></canvas></div>'+adjacent(models[i+1],'next')+'</div></div>'+
+        arrow('next','Następna lokomotywa',i===models.length-1,'›')+'</div>'+
+        '<div class="workshop-carousel-caption" id="workshop-current" data-model="'+skin+'" role="status" aria-live="polite" aria-atomic="true">'+
+        '<strong>'+tr(current.name)+'</strong><span class="workshop-carousel-count">'+(i+1)+' / '+models.length+'</span>'+
+        (active?'<span class="workshop-carousel-active">✓ '+tr('Wybrana do gry')+'</span>':'')+'</div>'+
+        (models.length>1?'<p id="workshop-swipe-hint">'+tr('Przesuń palcem w lewo lub prawo albo użyj strzałek.')+'</p>':
+            '<p id="workshop-swipe-hint">'+tr('Odblokuj kolejne lokomotywy w kampanii.')+'</p>')+'</section>';
+}
+function bindWorkshopCarousel(models,skin,back){
+    const index=models.findIndex(m=>m.id===skin),track=$('#workshop-track'),strip=track.querySelector('.workshop-carousel-strip');
+    const go=(target,focus)=>{
+        if(target<0||target>=models.length||target===index)return;
+        const scroll=modal.scrollTop;
+        workshopPicker(back,models[target].id);
+        // Keep browsing in place, rather than jumping to the workshop title
+        // or auto-selecting the equipped engine each time a model changes.
+        modal.scrollTop=scroll;
+        const next=focus&&$('#'+focus);
+        if(next&&!next.disabled)next.focus({preventScroll:true});
+        else $('#workshop-track').focus({preventScroll:true});
+    };
+    $('#workshop-prev').onclick=()=>go(index-1,'workshop-prev');
+    $('#workshop-next').onclick=()=>go(index+1,'workshop-next');
+    track.parentElement.addEventListener('keydown',e=>{
+        let target;
+        if(e.key==='ArrowLeft')target=index-1;
+        else if(e.key==='ArrowRight')target=index+1;
+        else if(e.key==='Home')target=0;
+        else if(e.key==='End')target=models.length-1;
+        else return;
+        e.preventDefault();go(target,e.target.id||'workshop-track');
+    });
+    let gesture=null;
+    track.addEventListener('pointerdown',e=>{
+        if(!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0)||models.length<2)return;
+        gesture={id:e.pointerId,x:e.clientX,y:e.clientY,horizontal:false};
+        track.setPointerCapture(e.pointerId);
+    });
+    track.addEventListener('pointermove',e=>{
+        if(gesture?.id!==e.pointerId)return;
+        const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+        if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.25)gesture.horizontal=true;
+        if(!gesture.horizontal)return;
+        track.classList.add('dragging');
+        const boundary=(dx<0&&index===models.length-1)||(dx>0&&index===0);
+        const offset=Math.max(-140,Math.min(140,dx*(boundary ? .25 : 1)));
+        strip.style.transform='translateX('+offset+'px)';
+    });
+    const cancel=()=>{
+        gesture=null;track.classList.remove('dragging');strip.style.transform='';
+    };
+    track.addEventListener('pointerup',e=>{
+        if(gesture?.id!==e.pointerId)return;
+        const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+        cancel();
+        if(Math.abs(dx)>=38&&Math.abs(dx)>Math.abs(dy)*1.25)go(index+(dx<0?1:-1),'workshop-track');
+    });
+    track.addEventListener('pointercancel',cancel);
+    track.addEventListener('lostpointercapture',cancel);
+}
 function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=''){
     if(onlineActive())return;
     const models=campaignSkins.filter(s=>s.unlocked(campaignProgress));
     if(!models.some(m=>m.id===skin))skin='classic';
     const balance=workshopBalance(campaignProgress),ranks=workshopRanks(campaignProgress,skin),equipped=workshopEquipment(campaignProgress,skin);
-    const options=models.map(m=>'<option value="'+m.id+'" '+(m.id===skin?'selected':'')+'>'+tr(m.name)+(m.id===campaignProgress.skin?' ✓':'')+'</option>').join('');
     show(tr('Warsztat'),'<div class="workshop-balance">🟡 <strong>'+balance+'</strong> '+tr('złota')+'</div>'+workshopPurchaseFeedback(notice)+'<p>'+tr('20 złota za pierwsze ukończenie trasy kampanii i 5 za każdą nową gwiazdkę. Saldo zapisuje się osobno dla każdego kraju.')+'</p>'+
-        '<label for="workshopModel">'+tr('Lokomotywa do ulepszenia')+'</label><select id="workshopModel">'+options+'</select><div class="workshop-model"><canvas data-train="'+skin+'"></canvas></div>'+
+        workshopCarousel(models,skin)+
         workshopEquipmentLabels(campaignProgress,skin)+
         '<p>'+tr('Wyposażenie: ')+equipped.length+'/3</p><div class="workshop-list">'+workshopUpgrades.filter(u=>workshopSupports(skin,u.id)).map(u=>{
             const rank=ranks[u.id]||0,active=equipped.includes(u.id),cost=u.costs[rank];
@@ -907,7 +979,7 @@ function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=''){
         (skin!==campaignProgress.skin?choice('workshop-equip',tr('Wybierz do gry')):'')+choice('workshop-back',tr('Wróć'),false),homeVisible()||mode!=='won'&&mode!=='lost');
     drawCollectionArt();
     if(notice)modal.querySelector('.workshop-purchase-success,.workshop-purchase-error')?.focus();
-    $('#workshopModel').onchange=e=>workshopPicker(back,e.target.value);
+    bindWorkshopCarousel(models,skin,back);
     $('#workshop-back').onclick=back;
     if($('#workshop-equip'))$('#workshop-equip').onclick=()=>{selectLocomotive(skin);workshopPicker(back,skin)};
     modal.querySelectorAll('[data-equip-upgrade]').forEach(button=>button.onclick=()=>{
