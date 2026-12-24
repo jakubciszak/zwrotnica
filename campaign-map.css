@@ -23,3 +23,35 @@
 #content .map-note{font-size:13px;line-height:1.65;color:#dce7e6;margin:4px auto 16px}
 .map-key{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:baseline;border:1px solid #dfe4cd;background:#6c7d82;margin-right:3px}
 .map-key-open{background:#ffcf61;box-shadow:0 0 6px #ffce61}
+
+/* The map pins are compact geographic markers. Region cards supply large touch
+   targets and expose the full route and completion state without overlapping. */
+.country-pl .map-node{min-width:28px;min-height:28px}
+.country-pl .map-node-pin{width:26px;height:26px;font-size:13px;border-width:2px;box-shadow:0 2px #17242c}
+.country-pl .map-node-label{position:absolute;width:1px;height:1px;min-width:0;max-width:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.country-pl .map-available .map-node-pin{box-shadow:0 0 12px #ffbd51}
+.country-pl .map-complete .map-node-pin{box-shadow:0 0 8px #61d19c}
+.country-pl .map-locked .map-node-pin{opacity:.83;background:#273c48;border-color:#77919a}
+.map-node-leader{stroke:#d9d3a6;stroke-width:1;stroke-dasharray:1.5 2;fill:none}
+.map-feature path{stroke:#f6dfa3;stroke-width:1;fill:none}
+.map-feature text{font-size:8px;font-weight:800;fill:#fff0bd;paint-order:stroke;stroke:#1d3345;stroke-width:1.5}
+.hel-inset{display:flex;align-items:center;gap:12px;padding:8px;border:1px solid #6c8490;background:#20384a;margin:0 0 12px;text-align:left}
+.hel-inset svg{width:100px;max-width:35%;height:90px;flex-shrink:0;border:1px solid #8a9c9b;background:#26475e}
+.hel-inset div{display:grid;gap:5px;color:#ffe9af}
+.hel-inset small{font-size:12px;color:#c5d3d4}
+.region-list{display:grid;gap:6px;margin-bottom:16px}
+.region-heading{color:#ffe7a0;text-align:left;margin:12px 0}
+.region-card{width:100%;min-height:52px;display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px;text-align:left;background:#20384a;border:1px solid #77919a;border-radius:4px;color:#d4d7d0}
+.region-card:disabled{opacity:.75;cursor:default}
+.region-card.region-open{border-color:#e6c46f;color:#ffefb9}
+.region-card.region-complete{border-color:#8ad6b3;color:#b0ecce}
+.region-number{display:grid;place-items:center;min-height:24px;border:1px solid currentColor;border-radius:50%;font-weight:800}
+.region-info{display:grid;min-width:0;gap:4px}
+.region-info strong{font-size:14px}.region-info small,.region-count{font-size:11px;line-height:1.2}
+.region-fact{background:#20384a;border-left:3px solid #e6c46f;color:#e1e5d7;padding:12px;text-align:left;margin:0 0 14px}
+.region-fact p{margin:8px 0 0;font-size:14px;line-height:1.45}
+
+/* Thin regional corridor lines preserve the narrow Hel peninsula. */
+.country-pl .map-track-base{stroke-width:2.5}
+.country-pl .map-track{stroke-width:1.15;stroke-dasharray:1.7 2.5}
+.country-pl .map-track-open{stroke-width:1.65}

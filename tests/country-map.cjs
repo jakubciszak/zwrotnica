@@ -72,6 +72,21 @@ test('renderer is country-specific, accessible, translated and honours each unlo
         assert.equal((renderInternationalMap(id,node,[true,true],x=>x).match(/class="map-track map-track-open"/g)||[]).length,2);
         assert.ok(renderInternationalMap(id,node,[false,false],x=>x+'<script>').includes('&lt;script&gt;'));
     }
-    assert.equal(renderInternationalMap('pl','',[],x=>x),'');
+    assert.ok(renderInternationalMap('pl','',[],x=>x).includes('data-map-country="pl"'));
     assert.equal(renderInternationalMap('constructor','',[],x=>x),'');
+});
+
+test('precise Polish coastline retains Hel and the Rysy point lies on the southern border, with 11 distinct station anchors',()=>{
+    const m=internationalCountryMaps.pl,rings=ringData(m.outline);
+    assert.equal(m.places.length,11);assert.equal(m.tracks.length,11);
+    assert.ok(rings[0].length>300);
+    assert.ok(m.places.every((c,i)=>nearLand(c,rings)&&c.number===i+1));
+    const hel={x:m.hel[0],y:m.hel[1]},rysy={x:m.rysy[0],y:m.rysy[1]},gdynia=m.places[2],chabowka=m.places[1];
+    assert.ok(nearLand(hel,rings));assert.ok(nearLand(rysy,rings));
+    assert.ok(hel.x>gdynia.x&&hel.y<gdynia.y);assert.ok(rysy.y>chabowka.y);
+    // The thin finger of land is visible in the actual outline, not only a
+    // fabricated label: coast approaches both sides of the peninsula.
+    assert.ok(rings[0].filter(([x,y])=>Math.abs(x-hel.x)<5&&Math.abs(y-hel.y)<5).length>=5);
+    assert.ok(renderInternationalMap('pl','',[true],x=>x).includes('Rysy (2499 m)'));
+    assert.equal((renderInternationalMap('pl','',[true],x=>x).match(/class="map-track map-track-open"/g)||[]).length,1);
 });

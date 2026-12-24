@@ -97,9 +97,9 @@ function track(t,glow=false){
     return c;
 }
 function scenery(g,x,y,n,i,theme){
-    if(theme==='mountain'){turf(g,x,y,n,i);return}
+    if(['mountain','hills','fields','lake','forest'].includes(theme)){turf(g,x,y,n,i);return}
     const r=rng(6219+n*500+i*27);
-    if(theme==='city'){
+    if(theme==='city'||theme==='industry'){
         box(g,'#7d9e7a',x,y,S,S);
         box(g,'#9baf97',x+2,y+2,44,44);
         box(g,'#566878',x+5,y+5,38,38);

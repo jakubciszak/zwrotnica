@@ -21,9 +21,9 @@ function driverCompleted(country){
     try{
         const saved=JSON.parse(localStorage.getItem(campaignStorageKey(country)));
         if(saved?.version!==1)return 0;
-        return ['city','mountain','port'].reduce((sum,id)=>{
-            const routes=saved.routes?.[id];if(!Array.isArray(routes))return sum;
-            let n=0;for(const route of routes.slice(0,8)){if(!route||!Number.isInteger(route.stars)||route.stars<1||route.stars>3)break;n++;}
+        return campaignsForCountry(country).reduce((sum,campaign)=>{
+            const routes=saved.routes?.[campaign.id];if(!Array.isArray(routes))return sum;
+            let n=0;for(const route of routes.slice(0,campaign.tiers.length)){if(!route||!Number.isInteger(route.stars)||route.stars<1||route.stars>3)break;n++;}
             return sum+n;
         },0);
     }catch{return 0;}

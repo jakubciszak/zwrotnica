@@ -16,6 +16,20 @@ let driverProfile=loadDriver();
 let onlineAccumulator=0;
 let playbackRate=1;
 const playbackRates=[1,2,4];
+let runWorkshop={owned:{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,skin:'classic'};
+const workshopManual=['switchman','brake','warning','undo'];
+const workshopActive=()=>!onlineActive()&&!practice;
+const workshopRank=id=>workshopActive()?(runWorkshop.owned[id]||0):0;
+const hasWorkshop=id=>workshopRank(id)>0;
+const workshopCharges=id=>id==='warning'?1:workshopRank(id);
+const workshopRemaining=id=>Math.max(0,workshopCharges(id)-(runWorkshop.used[id]||0));
+const workshopBonus=()=>hasWorkshop('precision')?runWorkshop.bonus:0;
+const workshopCargoActive=()=>hasWorkshop('freight')&&['port','zachodnie-pomorze'].includes(campaignId)&&workshopSupports(runWorkshop.skin,'freight');
+const workshopCargoBonus=()=>workshopCargoActive()?fleet.reduce((sum,f)=>sum+(f.cargo&&f.arrived?f.passed.size*workshopRank('freight'):0),0):0;
+function workshopPerfectBonus(base){
+    return hasWorkshop('perfect')&&mode==='won'&&fleet.every(f=>f.arrived)&&rating()===3&&!Object.values(runWorkshop.used).some(n=>n>0)?Math.floor(base*workshopRank('perfect')/10):0;
+}
+
 // Touch controls rotate once per gesture: tap clockwise, hold counterclockwise.
 // A moved/cancelled finger never rotates, so zoomed board panning stays distinct.
 function bindTurnGesture(cell,turn){
@@ -86,6 +100,7 @@ function showHome(){
     $('#homeRoutes').textContent=total.completed+'/'+total.total;
     $('#homeStars').textContent='★ '+total.stars+'/'+(total.total*3);
     $('#homeCollection').textContent=collectionCount(campaignProgress)+'/'+locomotiveCollection.length;
+    updateWorkshopHome();
     updateCollectionNotice();
     const country=countryById(gameCountry);
     $('#homeCountry').textContent=country.flag+' '+tr(country.name)+' ▾';
@@ -109,6 +124,7 @@ function resumeCurrent(){
         else {const next=campaignResume(campaignProgress);startCampaign(next.id,next.stage);}
     }else if(mode==='lost')retry();
     else if(mode==='won')result();
+    else if(mode==='ready'&&!onlineActive())reset(level,practice,l);
     else {dismiss();resize();}
 }
 function openTutorial(){
@@ -133,7 +149,7 @@ function openTutorial(){
     $('#tutorialSkip').onclick=()=>{rememberTutorial();resumeCurrent()};
     $('#tutorialRules').onclick=help;
 }
-function campaignCity(id){return countryById(gameCountry).cities[campaignList.findIndex(c=>c.id===id)]}
+function campaignCity(id){return internationalCountryMaps[gameCountry].places[campaignList.findIndex(c=>c.id===id)]?.city||''}
 function countryPicker(back=showHome){
     if(onlineActive())return;
     show(tr('Wybierz kraj'),'<p>'+tr('Każdy kraj ma własną mapę, trasy i kolekcję. Postępy są zapisywane osobno.')+'</p><div class="country-options">'+countryList.map(country=>'<button class="campaign-card country-option" data-country="'+country.id+'" aria-pressed="'+(gameCountry===country.id)+'"><span class="country-flag">'+country.flag+'</span><span class="campaign-info"><strong>'+tr(country.name)+'</strong><small>'+country.cities.map(tr).join(' → ')+'</small></span><span aria-hidden="true">'+(gameCountry===country.id?'✓':'›')+'</span></button>').join('')+'</div>'+choice('country-back',tr('Wróć'),false));
@@ -201,7 +217,7 @@ function homeSettings(){
 }
 
 const onlineActive=()=>challengeConfig!==null;
-const currentTheme=()=>campaignId||'mountain';
+const currentTheme=()=>campaignById(campaignId)?.theme||campaignId||'mountain';
 const stageIndex=()=>campaignId?campaignStage:level;
 const stageCount=()=>campaignId?campaignById(campaignId).tiers.length:levels.length;
 const stageName=()=>campaignId?tr(campaignById(campaignId).name):onlineActive()?tr('Wyzwanie'):practice?tr('Trening'):tr('Poziom');
@@ -278,7 +294,8 @@ function points(){
     const fields=fleet.reduce((total,f)=>total+f.passed.size,0);
     const station=stationVisited?stationPoints:0;
     const bridge=bridgeOpen?bridgePoints:0;
-    return {fields,station,bridge,total:fields*fieldPoints+station+bridge};
+    const base=fields*fieldPoints+station+bridge,precision=workshopBonus(),cargo=workshopCargoBonus(),perfect=workshopPerfectBonus(base);
+    return {fields,station,bridge,workshop:precision+cargo+perfect,precision,cargo,perfect,total:base+precision+cargo+perfect};
 }
 function starLimit(){
     const d=l.detour;
@@ -286,7 +303,7 @@ function starLimit(){
 }
 // Mountains require the detour: the physical switch still determines the
 // route actually driven, while planning/hints prefer the required route.
-function mountainMission(){return campaignId==='mountain'&&!onlineActive()&&!practice&&!!l?.detour}
+function mountainMission(){return (campaignId==='mountain'||['dolny-slask','bieszczady'].includes(campaignId))&&!onlineActive()&&!practice&&!!l?.detour}
 function mountainDetourDone(){return mountainMission()&&fleet[l.detour.train].passed.has(l.detour.marker)&&(l.bonus===null||stationVisited)}
 function updateMission(){
     $('#points').textContent=points().total;
@@ -304,14 +321,19 @@ function updateMission(){
     }else{
         parts.push(l.detour?tr('Objazd +')+extraPoints()+tr(' pkt'):tr('+10 pkt za pole'));
     }
+    if(workshopCargoActive()){
+        const delivered=fleet.filter(f=>f.cargo&&f.arrived).length;
+        parts.push('<span class="'+(delivered===fleet.length?'done':'prize')+'" title="'+tr('Ładunki: ')+delivered+'/'+fleet.length+'">▣ '+delivered+'/'+fleet.length+'</span>');
+    }
     $('#objective').innerHTML=parts.join('');
 }
 function extraPoints(){
     const path=l.services[l.detour.train];
     return (path.alternative.path.length-path.path.length)*fieldPoints;
 }
-function visit(f,i){
+function visit(f,i,correctSwitch=false){
     if(f.passed.has(i))return;
+    if(correctSwitch&&hasWorkshop('precision')&&l.sw?.[i])runWorkshop.bonus+=workshopRank('precision');
     f.passed.add(i);
     if(i===l.bonus&&f.id===l.detour.train&&!stationVisited){
         stationVisited=true;
@@ -331,7 +353,7 @@ function tally(){
     const row=(name,value)=>'<div><span>'+name+'</span><b>'+value+tr(' pkt</b></div>');
     return '<div class="tally">'+row(tr('Pola (')+p.fields+' × '+fieldPoints+')',p.fields*fieldPoints)+
         (l.bonus!==null?row(tr('Stacja premiowa'),p.station):'')+
-        (l.gate?row(tr('Otwarcie mostu'),p.bridge):'')+row(tr('Suma'),p.total)+'</div>';
+        (l.gate?row(tr('Otwarcie mostu'),p.bridge):'')+(p.precision?row(tr('Precyzyjny rozjazd'),p.precision):'')+(p.cargo?row(tr('Premia towarowa'),p.cargo):'')+(p.perfect?row(tr('Mistrz przejazdu'),p.perfect):'')+row(tr('Suma'),p.total)+'</div>';
 }
 function missionDetails(){
     const g=l.gate,d=l.detour;
@@ -342,6 +364,8 @@ function missionDetails(){
         details.push(tr('<strong>Most dla C.</strong> Przestaw oba turkusowe rozjazdy, żeby skierować A przez klucz i z powrotem na główny tor. Przejazd przez klucz otwiera most dla C.'));
     }
     if(portDispatchMode())details.push(tr('<strong>Dyspozytura portu.</strong> A rusza normalnie. Ustaw tory dla B i C, a następnie wypuszczaj je ręcznie przyciskiem odjazdu kolejnego składu. Przycisk odblokuje się po zwolnieniu toru wjazdowego i upływie odstępu od poprzedniego odjazdu.'))
+    if(workshopCargoActive())details.push(tr('Każdy skład przewozi ładunek. Bonus otrzymasz za dotarcie do przypisanej stacji.'));
+    if(hasWorkshop('shield'))details.push(tr('Pozostałe użycia tarczy: ')+workshopRemaining('shield')+'/'+workshopRank('shield'));
     if(g)details.push(tr('Otwórz most przed wjazdem na czerwone pole. Za otwarcie dostaniesz <strong>100 pkt</strong>.'));
     if(d){
         if(mountainMission())details.push('<strong>'+tr('Misja górska')+'</strong>: '+tr('Pociąg ')+letters[d.train]+tr(' musi przejechać przez oznaczony objazd; skrót kończy próbę niepowodzeniem.')+(l.bonus!==null?' '+tr('Odwiedź stację ze złotą gwiazdą.'):''));
@@ -451,7 +475,9 @@ function reset(n=level,training=practice,boardData=null){
     $('#difficultyName').textContent=name;
     $('#difficulty').setAttribute('aria-label',tr('Poziom trudności: ')+name+tr('. Zmień trudność'));
     tiles=Array.from(l.grid,v=>v==='.'?-1:Number(v));
-    mode='ready';moves=0;hints=3;remaining=limit=settings.limit;
+    runWorkshop={owned:workshopActive()?Object.fromEntries(workshopEquipment(campaignProgress,campaignProgress.skin).map(id=>[id,workshopRanks(campaignProgress,campaignProgress.skin)[id]])):{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,skin:campaignProgress.skin};
+    $('#workshopPanel').hidden=true;
+    mode='ready';moves=0;hints=3;remaining=limit=settings.limit+([0,3,6,10][workshopRank('departure')]);
     speed=settings.speed;
     elapsed=0;stageT=0;effect=0;
     fleet=makeFleet(settings.spacing);occupied=new Map();finished=false;
@@ -484,7 +510,7 @@ function updateNumbers(){
     $('#hint').setAttribute('aria-label',tr('Ustaw kolejny tor. Pozostałe podpowiedzi: ')+hints);
 }
 function syncPlayback(){
-    syncPortDispatch();
+    syncPortDispatch();syncWorkshopControls();
     const control=$('#fastForward'),available=mode==='run'&&!paused&&!onlineActive();
     control.hidden=!available;control.disabled=!available;
     control.dataset.rate=String(playbackRate);
@@ -657,17 +683,21 @@ function nameCell(i){
         i===l.gate?.bridge?(bridgeOpen?tr('Most otwarty. '):tr('Most zamknięty. ')):'';
     c.setAttribute('aria-label',label+tr('Rząd ')+c.style.gridRowStart+tr(', kolumna ')+c.style.gridColumnStart+(l.sw?.[i]?tr('. Rozjazd: '):tr('. Tor: '))+dir[a]+', '+dir[b]);
 }
-function rotate(i,sign=1,target=null){
+function rotate(i,sign=1,target=null,workshop=false){
     if(paused||finished||!['ready','count','run'].includes(mode)||occupied.has(i)||i===l.gate?.bridge||tiles[i]<0)return;
     const t=tiles[i];
     let next=t<4?(t+sign+4)%4:9-t;
     if(l.sw?.[i])next=l.sw[i].find(v=>v!==t);
     if(target!==null)next=target;
+    if(workshop&&!workshopActive())return;
     if(onlineActive()&&target===null)window.SwitchyardOnline?.rotate(i,sign);
+    if(workshopActive()){
+        runWorkshop.lastTurn=target===null?{i,before:t,after:next,entries:runWorkshop.tileEntries.get(i)||0}:null;
+    }
     tiles[i]=next;
     rotated.set(i,{time:stageT,sign,help:target!==null});
-    if(target!==null)hints--;
-    nameCell(i);moves++;updateNumbers();
+    if(target!==null&&!workshop)hints--;
+    nameCell(i);moves++;updateNumbers();syncWorkshopControls();
     tone(600,.052,.045,'triangle',0,200);tone(175,.067,.04,'triangle',.04,90);
     if(mode==='ready'){
         mode='count';defaultTip();
@@ -687,7 +717,7 @@ const letters='ABC';
 // The port is a dispatcher campaign. Ordinary/offline classic and ranked
 // runs keep the original automatic departure schedule and replay rules.
 function portDispatchMode(){
-    return campaignId==='port'&&!practice&&!onlineActive()&&!!fleet&&fleet.length>1;
+    return (campaignId==='port'||campaignId==='zachodnie-pomorze')&&!practice&&!onlineActive()&&!!fleet&&fleet.length>1;
 }
 function nextPortDispatch(){return portDispatchMode()?fleet.find(f=>!f.launched):null}
 function portDispatchStatus(f=nextPortDispatch()){
@@ -726,7 +756,7 @@ function manualDispatch(){
 function makeFleet(spacing){
     return l.services.map((s,id)=>({
         id,letter:letters[id],route:s,release:spacing*id,launched:id===0,
-        arrived:false,exiting:false,pos:-.58,edge:0,log:[],passed:new Set(),cursor:0,chosen:null,
+        arrived:false,exiting:false,brakeUntil:0,shieldStopped:false,cargo:workshopCargoActive(),pos:-.58,edge:0,log:[],passed:new Set(),cursor:0,chosen:null,
         next:{i:l.start*l.w,from:3},
         total:routeLength(s)
     }));
@@ -759,6 +789,122 @@ function corrections(){
     return [...plan()].filter(([i,goal])=>tiles[i]!==goal.need&&!occupied.has(i));
 }
 function solved(){return corrections().length===0}
+// Abilities are snapshotted at reset and never applied to ranked challenges
+// or unsaved training. The selected train may be queued, but only a moving
+// train can brake. Switchman respects occupancy and earlier trains' plan.
+function workshopTarget(f,onlySwitch,scan=0){
+    if(!f||f.arrived||f.exiting||f.next.i<0)return null;
+    const route=f.chosen||(mountainMission()&&f.id===l.detour.train?f.route.alternative:routeFor(f));
+    if(route.path[f.cursor]!==f.next.i)return null;
+    const expected=plan(),found=[];
+    for(let j=f.cursor;j<Math.min(route.path.length,scan?f.cursor+scan:Infinity);j++){
+        const i=route.path[j],need=Number(route.turns[j]);
+        if(onlySwitch&&!l.sw?.[i])continue;
+        if(tiles[i]===need)continue;
+        // Never skip an obstructed first relevant switch to alter a distant
+        // route. A different train might still need the current position.
+        if(occupied.has(i)||expected.get(i)?.owner!==f.id||i===l.gate?.bridge){if(scan)continue;return null;}
+        if(scan)found.push(i);else return {i,need};
+    }
+    return scan?(found.length?found:null):null;
+}
+function workshopUndoable(){
+    const turn=runWorkshop.lastTurn;
+    // A previous orientation cannot be restored once any train has physically
+    // entered the tile since that rotation, even after it vacates the tile.
+    return !!turn&&tiles[turn.i]===turn.after&&!occupied.has(turn.i)&&(runWorkshop.tileEntries.get(turn.i)||0)===turn.entries;
+}
+function workshopCanUse(id,f){
+    if(!workshopManual.includes(id)||!hasWorkshop(id)||workshopRemaining(id)===0||paused||finished)return false;
+    if(id==='undo')return ['ready','count','run'].includes(mode)&&workshopUndoable();
+    if(!f||f.arrived||f.exiting)return false;
+    if(id==='brake')return mode==='run'&&f.launched&&!f.shieldStopped&&elapsed>=f.release&&f.pos>=0&&elapsed>=f.brakeUntil;
+    return ['ready','count','run'].includes(mode)&&!!workshopTarget(f,id==='switchman',id==='warning'?2*workshopRank(id):0);
+}
+function activateWorkshop(id,train){
+    const f=fleet[train];
+    if(!workshopCanUse(id,f))return false;
+    // Do not debit a charge until its effect is actually applicable.
+    if(id==='undo'){
+        const {i,before}=runWorkshop.lastTurn;
+        rotate(i,1,before,true);
+        showMessage(tr('Cofnięto ostatni obrót toru.'),1800);
+    }else if(id==='switchman'){
+        const {i,need}=workshopTarget(f,true);
+        rotate(i,1,need,true);
+        showMessage(tr('Nastawniczy ustawił rozjazd dla pociągu ')+f.letter,1800);
+    }else if(id==='brake'){
+        f.brakeUntil=elapsed+3;
+        showMessage(tr('Zatrzymano na 3 sekundy pociąg ')+f.letter,1800);
+    }else{
+        const cells=workshopTarget(f,false,2*workshopRank(id));
+        runWorkshop.warning={cells,until:stageT+4};
+        showMessage(tr('Sprawdź podświetlony tor pociągu ')+f.letter,1800);
+    }
+    runWorkshop.used[id]=(runWorkshop.used[id]||0)+1;
+    $('#workshopPanel').hidden=true;
+    syncWorkshopControls();paint();return true;
+}
+let workshopControlsSignature='';
+function syncWorkshopControls(){
+    const toggle=$('#workshopToggle'),panel=$('#workshopPanel');
+    const active=!!fleet&&workshopActive()&&!paused&&!finished&&!homeVisible()&&['ready','count','run'].includes(mode)&&workshopManual.some(hasWorkshop);
+    toggle.hidden=!active;toggle.disabled=!active;
+    if(!active)panel.hidden=true;
+    toggle.setAttribute('aria-expanded',String(!panel.hidden));
+    if(!active||panel.hidden)return;
+    const f=fleet[runWorkshop.selected];
+    const available=workshopManual.filter(hasWorkshop);
+    const signature=[runWorkshop.selected,fleet.map(t=>t.arrived||t.exiting).join(','),...available.map(id=>id+':'+workshopRemaining(id)+':'+workshopCanUse(id,f))].join(';');
+    if(signature===workshopControlsSignature&&$('#workshopActions').children.length)return;
+    workshopControlsSignature=signature;
+    $('#workshopTrains').innerHTML=fleet.map(t=>'<button class="key" data-workshop-train="'+t.id+'" aria-label="'+tr('Pociąg ')+t.letter+'" aria-pressed="'+(t.id===runWorkshop.selected)+'" '+(t.arrived||t.exiting?'disabled':'')+'>'+t.letter+'</button>').join('');
+    $('#workshopActions').innerHTML=available.map(id=>{
+        const left=workshopRemaining(id),used=left===0,enabled=workshopCanUse(id,f);
+        return '<button class="key" data-workshop-action="'+id+'" '+(enabled?'':'disabled')+'><span>'+tr(workshopUpgrades.find(u=>u.id===id).name)+'</span><small>'+tr(used?'Zużyte':enabled?'Użyj':'Niedostępne teraz')+' · '+left+'/'+workshopCharges(id)+'</small></button>';
+    }).join('');
+    $('#workshopNote').textContent=tr('Gra nie jest wstrzymana. Uważaj na pozostałe składy!');
+}
+function updateWorkshopHome(){
+    $('#homeGold').textContent='🟡 '+workshopBalance(campaignProgress)+' '+tr('złota')+' · '+tr('Ulepsz lokomotywy');
+    $('#homeWorkshop').disabled=onlineActive();
+}
+function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=''){
+    if(onlineActive())return;
+    const models=campaignSkins.filter(s=>s.unlocked(campaignProgress));
+    if(!models.some(m=>m.id===skin))skin='classic';
+    const balance=workshopBalance(campaignProgress),ranks=workshopRanks(campaignProgress,skin),equipped=workshopEquipment(campaignProgress,skin);
+    const options=models.map(m=>'<option value="'+m.id+'" '+(m.id===skin?'selected':'')+'>'+tr(m.name)+(m.id===campaignProgress.skin?' ✓':'')+'</option>').join('');
+    show(tr('Warsztat'),'<div class="workshop-balance">🟡 <strong>'+balance+'</strong> '+tr('złota')+'</div><p>'+tr('20 złota za pierwsze ukończenie trasy kampanii i 5 za każdą nową gwiazdkę. Saldo zapisuje się osobno dla każdego kraju.')+'</p>'+
+        '<label for="workshopModel">'+tr('Lokomotywa do ulepszenia')+'</label><select id="workshopModel">'+options+'</select><div class="workshop-model"><canvas data-train="'+skin+'"></canvas></div>'+
+        (notice?'<p role="status">'+tr(notice)+'</p>':'')+
+        '<p>'+tr('Wyposażenie: ')+equipped.length+'/3</p><div class="workshop-list">'+workshopUpgrades.filter(u=>workshopSupports(skin,u.id)).map(u=>{
+            const rank=ranks[u.id]||0,active=equipped.includes(u.id),cost=u.costs[rank];
+            return '<article><strong>'+tr(u.name)+' · '+rank+'/3</strong><p>'+tr(u.description)+'</p><button class="key '+(rank<3&&balance>=cost?'gold':'')+'" data-buy-upgrade="'+u.id+'" '+(rank===3||balance<cost?'disabled':'')+'>'+ (rank===3?'✓ '+tr('Maksymalny poziom'):cost+' '+tr('złota')+' · '+tr('Ulepsz'))+'</button>'+
+            (rank?'<button class="key" data-equip-upgrade="'+u.id+'" aria-pressed="'+active+'" '+(!active&&equipped.length===3?'disabled':'')+'>'+tr(active?'Zdejmij wyposażenie':'Wyposaż')+'</button>':'')+'</article>';
+        }).join('')+'</div><p>'+tr('Ulepszenia działają od następnej próby w kampanii i swobodnej grze. Ranking online i trening pozostają bez bonusów. Złota nie można kupić za pieniądze.')+'</p>'+
+        (skin!==campaignProgress.skin?choice('workshop-equip',tr('Wybierz do gry')):'')+choice('workshop-back',tr('Wróć'),false),homeVisible()||mode!=='won'&&mode!=='lost');
+    drawCollectionArt();
+    $('#workshopModel').onchange=e=>workshopPicker(back,e.target.value);
+    $('#workshop-back').onclick=back;
+    if($('#workshop-equip'))$('#workshop-equip').onclick=()=>{selectLocomotive(skin);workshopPicker(back,skin)};
+    modal.querySelectorAll('[data-equip-upgrade]').forEach(button=>button.onclick=()=>{
+        const next=workshopEquip(loadCampaignProgress(),skin,button.dataset.equipUpgrade);
+        if(!next||!saveCampaignProgress(next)){workshopPicker(back,skin,'Nie udało się zapisać zakupu. Spróbuj ponownie.');return}
+        campaignProgress=next;workshopPicker(back,skin);
+    });
+    modal.querySelectorAll('[data-buy-upgrade]').forEach(button=>button.onclick=()=>{
+        // Recalculate from durable balance immediately before purchase.
+        // Never display success until the single-country save commits.
+        const current=loadCampaignProgress();
+        const purchased=workshopPurchase(current,skin,button.dataset.buyUpgrade);
+        if(!purchased||!saveCampaignProgress(purchased)){
+            workshopPicker(back,skin,'Nie udało się zapisać zakupu. Spróbuj ponownie.');return;
+        }
+        campaignProgress=purchased;
+        updateWorkshopHome();workshopPicker(back,skin,'Ulepszenie kupione!');
+    });
+}
 function hint(){
     if(onlineActive()||paused||finished||hints<=0)return;
     const fix=corrections()[0];
@@ -784,6 +930,25 @@ function incident(f,reason){
     f.pos=f.edge;
     endGame(false);
 }
+function trackConnects(i,from){
+    const t=tiles[i];
+    if(!Number.isInteger(i)||i<0||t===undefined||t<0)return false;
+    const a=t%4,b=(a+(t>=4?2:1))%4;
+    return from===a||from===b;
+}
+function protectWithShield(f,i,from){
+    // Only a real, rotatable, currently unoccupied tile can be corrected
+    // while stopped. Never teleport back from a board edge or station.
+    if(!hasWorkshop('shield')||!workshopRemaining('shield')||i<0||tiles[i]<0||tiles[i]===undefined||i===l.gate?.bridge||occupied.has(i)||trackConnects(i,from))return false;
+    const connects=t=>from===t%4||from===(t%4+(t>=4?2:1))%4;
+    if(l.sw?.[i]&&!l.sw[i].some(connects))return false;
+    runWorkshop.used.shield=(runWorkshop.used.shield||0)+1;
+    f.pos=f.edge-.001;
+    f.shieldStopped=true;
+    showMessage(tr('Tarcza zatrzymała pociąg ')+f.letter+tr('. Popraw oznaczony tor.'),3000);
+    tone(360,.2,.05,'triangle',0,200);
+    return true;
+}
 function progress(dt){
     elapsed+=dt;
     for(const f of fleet){
@@ -792,6 +957,13 @@ function progress(dt){
             if(portDispatchMode())continue;
             f.launched=true;
             tone(620,.29,.04,'triangle',0,710);
+        }
+        if(hasWorkshop('brake')&&elapsed<f.brakeUntil)continue;
+        if(f.shieldStopped){
+            // The previous blocks are still held by the stopped train. It
+            // resumes only when the exact upcoming tile is safe to enter.
+            if(!trackConnects(f.next.i,f.next.from)||occupied.has(f.next.i))continue;
+            f.shieldStopped=false;
         }
         f.pos+=dt*speed*(.58+Math.min(elapsed-f.release,.84)*.5);
         for(const [i,block] of occupied){
@@ -819,19 +991,22 @@ function progress(dt){
                 incident(f,'collision');return;
             }
             if(t<0||t===undefined||(from!==a&&from!==b)){
+                if(protectWithShield(f,i,from))break;
                 incident(f,'gap');return;
             }
             const out=a===from?b:a;
             const length=t>=4?1:PI/4;
             f.log.push({i,from,out,start:f.edge,t,length});
+            if(workshopActive())runWorkshop.tileEntries.set(i,(runWorkshop.tileEntries.get(i)||0)+1);
             f.edge+=length;
             if(f.route.alternative&&i===l.detour.left&&!f.chosen){
                 f.chosen=routeFor(f);
                 f.total=routeLength(f.chosen);
             }
             const route=routeFor(f);
+            const correct=route.path[f.cursor]===i&&Number(route.turns[f.cursor])===t;
             if(route.path[f.cursor]===i)f.cursor++;
-            visit(f,i);
+            visit(f,i,correct);
             occupied.set(i,{train:f.id,clearAt:f.edge+.99});
             nameCell(i);
             tone(113,.09,.028,'triangle',0,75);
@@ -858,6 +1033,7 @@ function progress(dt){
         if(f.exiting&&f.pos>=f.edge+1.27){
             f.arrived=true;
             f.pos=f.edge+1.27;
+            if(f.cargo){updateMission();showMessage(tr('Dostarczono ładunek pociągu ')+f.letter,1800);}
             tone(770+f.id*80,.22,.034);
             if(fleet.every(t=>t.arrived)){endGame(true);return}
         }
@@ -865,18 +1041,19 @@ function progress(dt){
     updateQueue();timer();
 }
 function updateQueue(){
-    syncPortDispatch();
+    syncPortDispatch();syncWorkshopControls();
     if(fleet.length<2)return;
     for(const f of fleet){
         const e=$('#car'+f.id);
-        const status=f.arrived?'done':!f.launched?'waiting':'active';
+        const braking=f.shieldStopped||hasWorkshop('brake')&&elapsed<f.brakeUntil;
+        const status=f.arrived?'done':!f.launched?'waiting':braking?'braking':'active';
         const manual=portDispatchMode()&&!f.launched,dispatch=manual?portDispatchStatus(f):null;
-        const label=f.arrived?'✓':manual?(dispatch.ready?'▶':dispatch.state==='spacing'?dispatch.wait+'s':'·'):!f.launched?Math.ceil(f.release-elapsed)+'s':'';
+        const label=f.arrived?'✓':braking?'Ⅱ':manual?(dispatch.ready?'▶':dispatch.state==='spacing'?dispatch.wait+'s':'·'):!f.launched?Math.ceil(f.release-elapsed)+'s':'';
         if(e.dataset.state===status+label)continue;
         e.className='car '+status;
         e.dataset.state=status+label;
-        e.innerHTML=f.letter+(label?'<small>'+label+'</small>':'');
-        e.setAttribute('aria-label',tr('Pociąg ')+f.letter+(f.arrived?tr(' na stacji'):f.launched?tr(' w trasie'):manual?(dispatch.ready?tr(' gotowy do ręcznego odjazdu'):tr(' czeka na ręczny odjazd')):tr(' odjazd po ')+label));
+        e.innerHTML=f.letter+(f.cargo?' ▣':'')+(label?'<small>'+label+'</small>':'');
+        e.setAttribute('aria-label',tr('Pociąg ')+f.letter+(f.cargo?tr(' z ładunkiem'):'')+(f.arrived?tr(' na stacji'):braking?tr(' zatrzymany'):f.launched?tr(' w trasie'):manual?(dispatch.ready?tr(' gotowy do ręcznego odjazdu'):tr(' czeka na ręczny odjazd')):tr(' odjazd po ')+label));
     }
 }
 function advance(dt){
@@ -921,9 +1098,11 @@ function endGame(win){
         if(onlineActive()){
             window.SwitchyardOnline?.finish();
         }else if(campaignId){
+            const beforeGold=workshopEarned(campaignProgress);
             const oldOutfits=new Set(driverUniforms.filter(u=>driverUniformProgress(u).unlocked).map(u=>u.id));
             const result=awardCampaign(campaignProgress,campaignId,campaignStage,rating(),points().total);
             newOutfits=driverUniforms.filter(u=>driverUniformProgress(u).unlocked&&!oldOutfits.has(u.id));
+            runWorkshop.goldGain=workshopEarned(campaignProgress)-beforeGold;
             newRecord=result?.newRecord||false;
             newUnlocks=result?.unlocks||[];
             saveCampaignProgress(campaignProgress);
@@ -939,7 +1118,7 @@ function endGame(win){
         tone(155,.48,.06,'sawtooth',0,49);
         tone(80,.4,.1,'triangle',.12,35);
     }
-    updateQueue();defaultTip();action();timer();
+    updateMission();updateQueue();defaultTip();action();timer();
     $('#hint').disabled=true;
     if(onlineActive())window.dispatchEvent(new CustomEvent('switchyard:result',{detail:{...challengeConfig,won:win,points:points().total,stars:win?rating():0,moves,hints:3-hints,elapsed}}));
 }
@@ -1001,7 +1180,7 @@ function drawPoint(g,x,y,i,t,attention){
 const depots=[0,1,2].map(n=>station(n));
 const engineSkinCache=new Map();
 function engineArt(id,frame){
-    const skin=campaignProgress.skin;
+    const skin=runWorkshop.skin;
     const key=skin+':'+id+':'+frame;
     if(!engineSkinCache.has(key))engineSkinCache.set(key,trainSprite(frame*PI/9,id,skin));
     return engineSkinCache.get(key);
@@ -1096,6 +1275,9 @@ function paint(){
         else if(i===l.bonus)landmark(g,x,y,false,stationVisited);
         if(i===l.gate?.key)landmark(g,x,y,true,bridgeOpen);
         if(i===l.gate?.bridge)drawBridge(g,x,y);
+        if(fleet.some(f=>f.shieldStopped&&f.next.i===i)||hasWorkshop('warning')&&runWorkshop.warning?.cells.includes(i)&&stageT<runWorkshop.warning.until){
+            g.strokeStyle='#ff594e';g.lineWidth=4;g.strokeRect(x+3,y+3,S-6,S-6);
+        }
         if(time>=1.25&&motion)rotated.delete(i);
         if(time<(motion?.help?1.25:.25)){
             g.strokeStyle=motion.help?'#42be9c':'#fff6b8';g.lineWidth=2;
@@ -1131,12 +1313,12 @@ function drawTrain(g,f){
     g.rotate(train.angle+(lost?-.27*Math.min(1,elapsedFx*5):0));
     if(lost&&!quiet)g.translate(0,-sin(Math.min(1,elapsedFx*3)*PI)*6);
     oval(g,'#301d3266',0,6,24,7);
-    const moving=mode==='run'&&!quiet&&!f.arrived;
+    const moving=mode==='run'&&!quiet&&!f.arrived&&!f.shieldStopped&&!(hasWorkshop('brake')&&elapsed<f.brakeUntil);
     const frame=moving?(round(position*16)+18)%18:0;
     g.drawImage(engineArt(f.id,frame),-25,-23+(moving?sin(s*23)>.65?1:0:0),51,34);
     g.restore();
     if(!lost&&!f.arrived){
-        if(engineHasSteam(campaignProgress.skin))for(let i=0;i<6;i++){
+        if(engineHasSteam(runWorkshop.skin))for(let i=0;i<6;i++){
             const t=(s*(moving?1.45:.61)+i/6)%1;
             let v=locate(f,position-.447-(moving?t*speed*.67:0));
             let x=v.x+12*cos(v.angle)+19*sin(v.angle)-t*(moving?5:27)+sin(t*12)*2;
@@ -1223,56 +1405,35 @@ function pauseGame(){
     $('#continue').onclick=dismiss;$('#again').onclick=retry;$('#browse').onclick=picker;$('#pause-home').onclick=showHome;
 }
 function exitPicker(){if(homeVisible())dismiss();else if(mode==='won'||mode==='lost')result();else dismiss()}
-// Original stylised outline of Poland. Nodes use approximate real-world
-// positions on the Baltic coast, Mazovian plain and Carpathian foothills.
-const campaignPlaces={
-    city:{city:'Warszawa',x:244,y:157,number:1},
-    mountain:{city:'Chabówka',x:208,y:281,number:2},
-    port:{city:'Gdynia',x:165,y:48,number:3}
-};
-const campaignOutline='M39 98 L36 86 43 75 54 68 64 66 78 57 90 49 109 40 127 36 144 32 156 39 166 48 170 57 179 56 184 45 191 42 204 47 211 52 230 51 254 52 278 51 294 55 304 66 305 88 311 101 306 113 316 126 316 139 327 152 329 164 319 177 323 189 315 199 325 215 332 231 328 243 316 251 313 263 290 273 278 282 263 294 248 285 232 289 216 284 205 292 191 282 176 284 167 274 154 281 143 270 133 267 124 257 111 247 103 236 91 239 82 247 68 243 60 233 55 220 50 209 38 204 32 191 28 178 31 164 28 151 25 139 29 128 35 115 31 105 Z';
-function mapTrack(d,unlocked){
-    return '<path class="map-track-base" d="'+d+'"/><path class="map-track '+(unlocked?'map-track-open':'')+'" d="'+d+'"/>';
-}
+// Exact geographic anchors, with compact pins and separate accessible region cards.
 function campaignMapNode(c){
-    const routes=campaignRoutes(campaignProgress,c.id),place=gameCountry==='pl'?campaignPlaces[c.id]:internationalCountryMaps[gameCountry].places[campaignList.indexOf(c)];
+    const routes=campaignRoutes(campaignProgress,c.id),place=internationalCountryMaps[gameCountry].places[campaignList.indexOf(c)];
     const available=campaignAvailable(campaignProgress,c.id),complete=routes.length===c.tiers.length;
     const state=complete?'complete':available?'available':'locked';
     const prerequisite=campaignList.slice(0,campaignList.indexOf(c)).find(previous=>campaignRoutes(campaignProgress,previous.id).length!==previous.tiers.length);
-    const aria=tr(place.city)+' · '+tr(c.name)+' · '+routes.length+'/'+c.tiers.length+' '+tr('tras')+
+    const region=gameCountry==='pl'?polishRegionDetails[c.id].region:c.name;
+    const aria=tr(place.city)+' · '+tr(region)+' · '+routes.length+'/'+c.tiers.length+' '+tr('tras')+
         (!available&&prerequisite?'. '+tr('Najpierw ukończ: ')+tr(prerequisite.name):available&&!campaignPrerequisites(campaignProgress,c.id)?'. '+tr('Dostępne ukończone trasy'):'. '+tr(complete?'Ukończona':'Odblokowana'));
-    return '<button class="map-node map-'+c.id+' map-'+state+'" data-campaign="'+c.id+'" data-map-state="'+state+'" data-label-position="'+(place.labelPosition||'')+'" style="--map-x:'+place.x/3.6+'%;--map-y:'+place.y/3.3+'%" aria-label="'+aria+'" '+(available?'':'disabled')+'>'+
-        '<span class="map-node-pin" aria-hidden="true">'+(complete?'✓':available?place.number:'<svg viewBox="0 0 20 20" width="17" height="17"><path d="M5 8V5a5 5 0 0 1 10 0v3M4 8h12v10H4z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="10" cy="12" r="1.5" fill="currentColor"/></svg>')+'</span>'+
-        '<span class="map-node-label"><strong>'+tr(place.city)+'</strong><span>'+tr(c.name)+' · '+routes.length+'/'+c.tiers.length+'</span></span></button>';
+    return '<button class="map-node map-'+c.id+' map-'+state+'" data-campaign="'+c.id+'" data-map-state="'+state+'" data-label-position="'+(place.labelPosition||'')+'" style="--map-x:'+(place.pinX??place.x)/3.6+'%;--map-y:'+(place.pinY??place.y)/3.3+'%" aria-label="'+aria+'" '+(available?'':'disabled')+'>'+
+        '<span class="map-node-pin" aria-hidden="true">'+(complete?'✓':available||gameCountry==='pl'?place.number:'<svg viewBox="0 0 20 20" width="17" height="17"><path d="M5 8V5a5 5 0 0 1 10 0v3M4 8h12v10H4z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="10" cy="12" r="1.5" fill="currentColor"/></svg>')+'</span>'+
+        '<span class="map-node-label"><strong>'+tr(place.city)+'</strong><span>'+tr(region)+' · '+routes.length+'/'+c.tiers.length+'</span></span></button>';
+}
+function campaignRegionCard(c,i){
+    const detail=polishRegionDetails[c.id],routes=campaignRoutes(campaignProgress,c.id);
+    const available=campaignAvailable(campaignProgress,c.id),complete=routes.length===c.tiers.length;
+    return '<button class="region-card '+(complete?'region-complete':available?'region-open':'region-locked')+'" data-region="'+c.id+'" '+(available?'':'disabled')+'><span class="region-number" aria-hidden="true">'+(complete?'✓':i+1)+'</span><span class="region-info"><strong>'+tr(detail.region)+'</strong><small>'+tr(detail.route)+'</small></span><span class="region-count">'+routes.length+'/'+c.tiers.length+' '+(available?'':'🔒')+'</span></button>';
 }
 function campaignMap(){
-    if(gameCountry!=='pl')return renderInternationalMap(gameCountry,campaignList.map(campaignMapNode).join(''),[campaignPrerequisites(campaignProgress,'mountain'),campaignPrerequisites(campaignProgress,'port')],tr)+
-        '<p class="map-note"><strong>'+countryById(gameCountry).cities.map(tr).join(' → ')+'</strong><br>'+tr('Ukończ 8 tras, aby odblokować kolejny region.')+'<br><span class="map-key map-key-open"></span> '+tr('Odblokowana')+' &nbsp; <span class="map-key map-key-locked"></span> '+tr('Zablokowana')+'</p>';
-    const city=campaignPrerequisites(campaignProgress,'mountain');
-    const port=campaignPrerequisites(campaignProgress,'port');
-    const mountains='M244 157 Q234 180 201 201 Q171 222 193 250 L208 281';
-    const coast='M208 281 Q142 251 125 205 Q103 164 125 122 Q142 89 165 48';
-    return '<div class="campaign-map" role="group" aria-label="'+tr('Mapa kolejowa Polski')+'"><svg viewBox="0 0 360 330" preserveAspectRatio="xMidYMid meet" class="map-art" aria-hidden="true">'+
-        '<defs><linearGradient id="map-land" x1="0" x2="0.8" y1="0" y2="1"><stop stop-color="#557c61"/><stop offset="1" stop-color="#314f45"/></linearGradient>'+
-        '<linearGradient id="map-sea" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#26475e"/><stop offset="1" stop-color="#182c3f"/></linearGradient>'+
-        '<clipPath id="map-border-clip"><path d="'+campaignOutline+'"/></clipPath></defs>'+
-        '<rect width="360" height="330" fill="url(#map-sea)"/><g stroke="#75949f" opacity=".19" fill="none">'+
-        '<path d="M6 17 Q55 8 109 20 T210 18 M8 29 Q59 20 97 30 T193 28 M14 41 Q51 34 85 43 T152 40 M4 55 Q42 47 60 56 M11 310h338 M11 320h338"/>'+
-        '</g><path d="'+campaignOutline+'" fill="#0b1c2a" transform="translate(0 5)" opacity=".8"/>'+
-        '<path d="'+campaignOutline+'" fill="url(#map-land)" stroke="#d1c990" stroke-width="1.5" stroke-linejoin="round"/>'+
-        '<g clip-path="url(#map-border-clip)" fill="none" stroke="#a2c39a" stroke-width="1" opacity=".19">'+
-        '<path d="M25 92 Q64 80 110 110 T203 119 T302 100 M17 116 Q73 105 93 125 T199 143 T332 130 M10 180 Q65 144 120 178 T238 187 T347 163 M18 215 Q60 190 135 205 T235 222 T335 203 M37 257 Q90 239 130 260 T223 277 T339 250 M120 60 Q142 100 118 140 T164 214 M284 60 Q255 120 280 166 T267 250"/>'+
-        '</g><g stroke="#88bdcc" stroke-width="2.5" stroke-linecap="round" fill="none" opacity=".65">'+
-        '<path d="M165 48 Q170 78 157 96 T201 127 Q238 136 244 157 T220 206 Q194 238 208 281"/>'+
-        '<path d="M29 123 Q47 138 42 172 T82 224 Q102 235 116 248"/></g>'+
-        '<g fill="#203f35" opacity=".9"><path d="M165 256l10-17 10 17h-6v8h-8v-8z M228 263l10-17 10 17h-6v8h-8v-8z M248 279l10-18 10 18h-6v8h-8v-8z M81 132l7-12 7 12h-4v7h-5v-7z M103 142l7-12 7 12h-4v7h-5v-7z M287 110l7-12 7 12h-4v7h-5v-7z"/></g>'+
-        '<text x="81" y="23" class="map-water-label">'+tr('Morze Bałtyckie')+'</text>'+
-        '<text x="66" y="189" class="map-country-label">'+tr('POLSKA')+'</text>'+
-        mapTrack(mountains,city)+mapTrack(coast,port)+
-        '<g class="map-compass" transform="translate(327 29)"><circle r="17" fill="#192c3c" stroke="#839da3"/><path d="M0 -12L5 5 0 2 -5 5z" fill="#e1dcaf"/><text x="0" y="-20" text-anchor="middle" fill="#c6d9db">N</text></g></svg>'+
-        campaignList.map(campaignMapNode).join('')+'</div>'+
-        '<p class="map-note"><strong>'+tr('Miasto')+' → '+tr('Góry')+' → '+tr('Port')+'</strong><br>'+tr('Ukończ 8 tras, aby odblokować kolejny region.')+'<br>'+
-        '<span class="map-key map-key-open"></span> '+tr('Odblokowana')+' &nbsp; <span class="map-key map-key-locked"></span> '+tr('Zablokowana')+'</p>';
+    const pl=gameCountry==='pl',map=internationalCountryMaps[gameCountry];
+    const open=pl?campaignList.map(c=>campaignAvailable(campaignProgress,c.id)):[campaignPrerequisites(campaignProgress,'mountain'),campaignPrerequisites(campaignProgress,'port')];
+    const art=renderInternationalMap(gameCountry,campaignList.map(campaignMapNode).join(''),open,tr);
+    const legend='<p class="map-note">'+tr('Ukończ 8 tras, aby odblokować kolejny region.')+'<br><span class="map-key map-key-open"></span> '+tr('Odblokowana')+' &nbsp; <span class="map-key map-key-locked"></span> '+tr('Zablokowana')+'</p>';
+    if(!pl)return art+legend;
+    // The thin Hel peninsula is accurately present in the full country outline;
+    // an enlarged inset shows its geography even on the smallest phones.
+    const inset='<div class="hel-inset"><svg viewBox="150 13 29 27" aria-hidden="true"><rect x="150" y="13" width="29" height="27" fill="#26475e"/><path d="'+map.outline+'" fill="#557c61" stroke="#d1c990" stroke-width=".2"/><path d="'+map.tracks[2]+'" fill="none" stroke="#ffcf61" stroke-width=".35"/><circle cx="'+map.hel[0]+'" cy="'+map.hel[1]+'" r=".45" fill="#ffefb9"/></svg><div><strong>'+tr('Półwysep Helski')+'</strong><small>Gdynia → Hel</small></div></div>';
+    return art+inset+legend+'<p class="map-note">'+tr('Korytarze kolejowe i krajobrazy są inspirowane rzeczywistymi miejscami. Plansze gry są fikcyjne.')+'<br>'+tr('Natural Earth 1:10m · schemat edukacyjny')+'</p>'+
+        '<h3 class="region-heading">'+tr('Odkrywaj Polskę')+'</h3><div class="region-list">'+campaignList.map(campaignRegionCard).join('')+'</div>';
 }
 const practiceHtml=()=>tr('<div class="practice"><strong>Trening bez zapisu</strong><div><button data-try="4">Objazd</button><button data-try="6">Premia</button><button data-try="7">2 pociągi</button><button data-try="13">Most</button><button data-try="16">Pętla</button><button data-try="19">Finał</button></div></div>');
 function bindPractice(){
@@ -1293,7 +1454,7 @@ function picker(){
         practiceHtml()+choice('back',tr(homeVisible()?'Wróć do menu':'Wróć do gry'),false),
         homeVisible()||mode!=='won'&&mode!=='lost');
     $('#mapCountry').onclick=()=>countryPicker(picker);
-    modal.querySelectorAll('[data-campaign]:enabled').forEach(button=>button.onclick=()=>campaignPicker(button.dataset.campaign));
+    modal.querySelectorAll('[data-campaign]:enabled, [data-region]:enabled').forEach(button=>button.onclick=()=>campaignPicker(button.dataset.campaign||button.dataset.region));
     if($('#online'))$('#online').onclick=challengePanel;
     $('#classic').onclick=classicPicker;
     $('#profile').onclick=profilePicker;
@@ -1312,7 +1473,8 @@ function campaignPicker(id){
             (enabled?pad(stage+1)+(result?'<span class="stars">'+'★'.repeat(result.stars)+'</span>':''):'<canvas data-icon="lock"></canvas>')+
             '<span class="size">'+levels[tier].w+'×'+levels[tier].h+'</span>'+(result?'<span class="record">'+result.points+tr(' pkt</span>'):'')+'</button>';
     }).join('');
-    show(tr(campaignCity(id))+' · '+tr(c.name),'<div class="campaign-hero campaign-'+id+'"><span aria-hidden="true">'+c.icon+'</span><p>'+tr(c.description)+'</p></div>'+
+    const detail=gameCountry==='pl'?polishRegionDetails[id]:null;
+    show(tr(campaignCity(id))+' · '+tr(detail?.region||c.name),'<div class="campaign-hero campaign-'+id+'"><span aria-hidden="true">'+c.icon+'</span><p>'+tr(c.description)+'</p></div>'+(detail?'<div class="region-fact"><strong>'+tr(detail.route)+'</strong><p>'+tr(detail.fact)+'</p></div>':'')+
         '<div id="pick" class="campaign-pick">'+buttons+'</div><p>'+tr('Ukończone trasy: ') +routes.length+'/'+c.tiers.length+'</p>'+
         '<p>'+tr(campaignPrerequisites(campaignProgress,id)?'Każda plansza odblokowuje następną. Powtórz ją, żeby zdobyć więcej gwiazdek lub punktów.':'Dostępne ukończone trasy. Wróć po ukończeniu poprzednich kampanii, aby odblokować kolejne.')+'</p>'+
         choice('resume-stage',routes.length===c.tiers.length||!campaignPrerequisites(campaignProgress,id)?tr('Powtórz ostatnią trasę'):tr('Graj dalej'))+
@@ -1335,6 +1497,7 @@ function selectLocomotive(id){
     const skin=campaignSkins.find(s=>s.id===id);
     if(!skin?.unlocked(campaignProgress))return;
     campaignProgress.skin=id;
+    if(mode==='ready'||onlineActive())runWorkshop.skin=id;
     saveCampaignProgress(campaignProgress);
     paintHomeTrain();
     if(!homeVisible())paint();
@@ -1350,7 +1513,7 @@ function modelSpecs(model){
         row('Masa ciągniętego składu',specs.haul?.[gameLanguage]||tr('Zależy od trasy i obciążenia'))+
         row('Przyspieszenie',specs.acceleration!=null?fmt(specs.acceleration)+' m/s²':tr('Zależy od masy składu'),specs.accelerationNote||'Brak danych dla porównywalnych warunków')+
         '</div><p class="collection-source">'+tr('Siła pociągowa nie jest jednoznaczna z maksymalną masą składu.')+'</p>'+
-        (sources.length?'<p class="collection-source">'+tr('Źródła techniczne: ')+(location.hostname==='appassets.androidplatform.net'?sources.map(url=>new URL(url).hostname).join(' · '):sources.map((url,i)=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+(i+1)+' · '+new URL(url).hostname+'</a>').join(' · '))+'</p>':'');
+        (sources.length?'<p class="collection-source">'+tr('Źródła techniczne: ')+((location.hostname==='appassets.androidplatform.net'||!window.SwitchyardOnline?.externalAllowed?.())?sources.map(url=>new URL(url).hostname).join(' · '):sources.map((url,i)=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+(i+1)+' · '+new URL(url).hostname+'</a>').join(' · '))+'</p>':'');
 }
 const collectionSeenKey='zwrotnica:collection-seen:v1';
 let collectionSeen={};
@@ -1362,7 +1525,8 @@ function badgeList(){
         ['perfect','Mistrz manewrów','Zdobądź 3 gwiazdki na jednej trasie',total.perfect>=1],
         ['stars','Dyspozytor','Zdobądź 12 gwiazdek w kampaniach',total.stars>=12],
         ['campaign','Ostatnia stacja','Ukończ wszystkie trasy dowolnej kampanii',total.campaigns>=1],
-        ['all','Kolejowy globtroter','Ukończ wszystkie trzy kampanie',total.campaigns===3]
+        ['all','Kolejowy globtroter','Ukończ wszystkie trzy kampanie',campaignList.slice(0,3).every(c=>campaignRoutes(campaignProgress,c.id).length===c.tiers.length)],
+        ...(gameCountry==='pl'?[['all-polish','Wszystkie regiony Polski','Ukończ wszystkie regiony Polski',campaignList.every(c=>campaignRoutes(campaignProgress,c.id).length===c.tiers.length)]]:[])
     ];
 }
 function earnedCollectionKeys(){
@@ -1399,7 +1563,7 @@ function modelDetail(id){
     const earned=locomotiveProgress(model,campaignProgress),selected=campaignProgress.skin===id;
     if(earned.unlocked)seeCollection(['model:'+id]);
     const source=model.source.name;
-    const researchLink=location.hostname==='appassets.androidplatform.net'?source:'<a href="'+model.source.url+'" target="_blank" rel="noopener noreferrer">'+source+'</a>';
+    const researchLink=(location.hostname==='appassets.androidplatform.net'||!window.SwitchyardOnline?.externalAllowed?.())?source:'<a href="'+model.source.url+'" target="_blank" rel="noopener noreferrer">'+source+'</a>';
     show(model.name,'<div class="collection-detail '+(!earned.unlocked?'locked':'')+'"><canvas data-train="'+id+'" aria-hidden="true"></canvas></div>'+
         '<div class="collection-facts"><div><small>'+tr('Trakcja')+'</small><strong>'+collectionType(model)+'</strong></div><div><small>'+tr('Data historyczna')+'</small><strong>'+model.year+'</strong></div><div><small>'+tr('Pochodzenie')+'</small><strong>'+model.origin[gameLanguage]+'</strong></div></div>'+
         (earned.unlocked?'<p class="collection-story">'+model[gameLanguage]+'</p>'+modelSpecs(model)+'<p class="collection-source">'+tr('Źródło: ')+researchLink+'<br>'+tr('Sylwetka pixel art jest interpretacją modelu.')+'</p>'+choice('equip-model',tr(selected?'Wybrana':'Wybierz do gry')):
@@ -1416,12 +1580,12 @@ function profilePicker(){
         return '<button class="collection-card '+(p.unlocked?'unlocked':'locked')+(selected?' selected':'')+(fresh?' unseen':'')+'" data-model="'+model.id+'" aria-label="'+model.name+', '+tr(p.unlocked?'Odblokowana':'Zablokowana')+'"><div class="collection-art"><canvas data-train="'+model.id+'" aria-hidden="true"></canvas><span class="collection-state" aria-hidden="true">'+(selected?'✓':p.unlocked?'★':'🔒')+'</span>'+(fresh?'<span class="collection-new">'+tr('Nowe')+'</span>':'')+'</div><strong>'+model.name+'</strong><small>'+collectionType(model)+' · '+model.year+'</small><span class="collection-goal-mini">'+(selected?tr('Wybrana'):p.unlocked?tr('Zobacz model'):collectionGoal(model))+'</span></button>';
     }).join('');
     const legacy=campaignSkins.filter(s=>!locomotiveById(s.id));
-    show(tr('Kolekcja lokomotyw'),'<div class="collection-banner"><span>'+tr('Zebrane modele')+'</span><strong>'+collectionCount(campaignProgress)+' / '+locomotiveCollection.length+'</strong><span>'+tr('Prawdziwe lokomotywy za postępy w grze')+'</span></div><div class="collection-grid">'+cards+'</div><p class="collection-note">'+tr('Każdy odblokowany model możesz wybrać do jazdy. Wygląd nie zmienia zasad ani punktacji.')+'</p><details class="collection-extras" data-extra="skin"><summary>'+tr('Klasyczne malowania')+(unread.some(id=>id.startsWith('skin:'))?' <span class="extra-new">'+tr('Nowe')+'</span>':'')+'</summary><div class="skin-list">'+legacy.map(s=>{
+    show(tr('Kolekcja lokomotyw'),'<div class="collection-banner"><span>'+tr('Zebrane modele')+'</span><strong>'+collectionCount(campaignProgress)+' / '+locomotiveCollection.length+'</strong><span>'+tr('Prawdziwe lokomotywy za postępy w grze')+'</span></div><div class="collection-grid">'+cards+'</div><p class="collection-note">'+tr('Każdy odblokowany model możesz wybrać do jazdy i ulepszyć w warsztacie.')+'</p><details class="collection-extras" data-extra="skin"><summary>'+tr('Klasyczne malowania')+(unread.some(id=>id.startsWith('skin:'))?' <span class="extra-new">'+tr('Nowe')+'</span>':'')+'</summary><div class="skin-list">'+legacy.map(s=>{
         const unlocked=s.unlocked(campaignProgress);
         return '<button data-skin="'+s.id+'" class="campaign-card skin-card" '+(unlocked?'':'disabled')+' aria-pressed="'+(s.id===campaignProgress.skin)+'"><canvas class="skin-art" data-train="'+s.id+'"></canvas><span class="campaign-info"><strong>'+tr(s.name)+'</strong><small>'+tr(unlocked?(s.id===campaignProgress.skin?'Wybrana':'Wybierz'):s.description)+'</small></span><span aria-hidden="true">'+(unlocked?s.id===campaignProgress.skin?'✓':'❯':'🔒')+'</span></button>';
     }).join('')+'</div></details><details class="collection-extras" data-extra="badge"><summary>'+tr('Odznaki')+(unread.some(id=>id.startsWith('badge:'))?' <span class="extra-new">'+tr('Nowe')+'</span>':'')+'</summary><div class="badge-list">'+badges.map(([key,name,desc,earned])=>
         '<div class="achievement '+(earned?'earned':'')+'"><span class="achievement-icon">'+(earned?'★':'☆')+'</span><span><strong>'+tr(name)+'</strong><small>'+tr(desc)+'</small></span></div>').join('')+'</div></details>'+
-        choice('go-map',tr('Mapa kampanii'),false),homeVisible()||mode!=='won'&&mode!=='lost');
+        choice('collection-workshop',tr('Otwórz warsztat'),false)+choice('go-map',tr('Mapa kampanii'),false),homeVisible()||mode!=='won'&&mode!=='lost');
     drawCollectionArt();
     modal.querySelectorAll('[data-model]').forEach(button=>button.onclick=()=>modelDetail(button.dataset.model));
     modal.querySelectorAll('[data-extra]').forEach(details=>details.addEventListener('toggle',()=>{
@@ -1434,6 +1598,7 @@ function profilePicker(){
         selectLocomotive(button.dataset.skin);profilePicker();
         const extras=$('.collection-extras');if(extras)extras.open=true;
     });
+    $('#collection-workshop').onclick=()=>workshopPicker(profilePicker);
     $('#go-map').onclick=picker;
 }
 function classicPicker(){
@@ -1471,6 +1636,7 @@ function result(){
         const earned=campaignId?campaignRoutes(campaignProgress,campaignId).reduce((s,r)=>s+r.stars,0):stamps.reduce((s,n)=>s+n,0);
         body+=tr('<p>Za Tobą wszystkie trasy!<br>Zdobyte gwiazdki <strong>')+earned+' / '+(stageCount()*3)+'</strong></p>';
     }
+    if(win&&campaignId&&!onlineActive()&&!practice)body+='<div class="workshop-reward"><strong>🟡 +'+runWorkshop.goldGain+' '+tr('złota')+'</strong><small>'+tr(runWorkshop.goldGain?'Nagroda za nowe postępy kampanii.':'Za tę trasę i zdobyte gwiazdki odebrano już złoto.')+'</small><small>'+tr('Saldo: ')+workshopBalance(campaignProgress)+' '+tr('złota')+'</small>'+choice('reward-workshop',tr('Otwórz warsztat'),false)+'</div>';
     if(newUnlocks.length){
         const real=newUnlocks.filter(id=>locomotiveById(id));
         body+='<div class="reward">'+tr('Nowa lokomotywa!')+' '+newUnlocks.map(id=>tr(campaignSkins.find(s=>s.id===id).name)).join(', ')+
@@ -1484,6 +1650,7 @@ function result(){
         (onlineActive()?choice('online-done',tr('Ranking i pojedynki')):win&&practice?choice('browse',tr('Wróć do kampanii')):nextRegionAvailable?choice('next-campaign',tr('Następna kampania: ')+tr(nextRegion.name)):final||win&&!nextAllowed?choice('browse',tr('Kampanie i trening')):win?choice('next',tr('Następny poziom')):choice('again',tr('Spróbuj ponownie')))+
         (win||onlineActive()?choice('again',tr('Powtórz trasę'),false):choice('browse',tr('Kampanie i trening'),false))+
         (onlineActive()?choice('browse',tr('Kampanie i trening'),false):campaignId?(win&&(!final&&nextAllowed||nextRegionAvailable)?choice('hub-end',tr('Mapa kampanii'),false):''):choice('roll',tr('Losuj nową trasę'),false)),false);
+    if($('#reward-workshop'))$('#reward-workshop').onclick=()=>workshopPicker(result);
     if($('#reward-collection')){drawCollectionArt();$('#reward-collection').onclick=profilePicker;}
     if($('#roll'))$('#roll').onclick=newBoard;
     if($('#online-done'))$('#online-done').onclick=challengePanel;
@@ -1540,7 +1707,12 @@ $('#homeDriver').onclick=driverPicker;
 $('#homeOnline').onclick=challengePanel;
 $('#homeTutorial').onclick=openTutorial;
 $('#homeProfile').onclick=profilePicker;
-$('#privacyLink').hidden=location.hostname==='appassets.androidplatform.net';
+$('#homeWorkshop').onclick=()=>workshopPicker();
+$('#workshopToggle').onclick=()=>{const panel=$('#workshopPanel');panel.hidden=!panel.hidden;syncWorkshopControls()};
+$('#workshopClose').onclick=()=>{$('#workshopPanel').hidden=true;syncWorkshopControls();$('#workshopToggle').focus()};
+$('#workshopTrains').onclick=e=>{const b=e.target.closest('[data-workshop-train]');if(!b||b.disabled)return;runWorkshop.selected=Number(b.dataset.workshopTrain);syncWorkshopControls()};
+$('#workshopActions').onclick=e=>{const b=e.target.closest('[data-workshop-action]');if(!b||b.disabled)return;activateWorkshop(b.dataset.workshopAction,runWorkshop.selected)};
+$('#privacyLink').onclick=e=>{if(window.SwitchyardOnline?.openPrivacy){e.preventDefault();window.SwitchyardOnline.openPrivacy();}};
 $('#homeSettings').onclick=homeSettings;
 
 $('#language').textContent=gameLanguage.toUpperCase();

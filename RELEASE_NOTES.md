@@ -1,14 +1,17 @@
-# Switchyard / Zwrotnica 0.6.1
+# Zwrotnica / Switchyard 0.7.0
 
-**PL:** Nowa ikona, własna maszynistka lub maszynista (te same stroje i nagrody),
-prostsze opcjonalne logowanie Google z przyciskiem kontynuacji i powrotem do gry
-przez zweryfikowany link HTTPS. Awatar, stroje i dotychczasowe postępy pozostają
-na urządzeniu. Zapasowe logowanie w przeglądarce nadal dostępne, gdy system nie
-przekazuje linku do aplikacji.
+**PL**
+- 136 tras w trzech krajach, w tym 88 tras w 11 regionach Polski. Dokładniejsze kontury, Półwysep Helski, rzeczywiste korytarze kolejowe i ciekawostki.
+- 34 lokomotywy (9 nowych towarowych), historie oraz grafiki odzwierciedlające rzeczywiste modele.
+- Warsztat: złoto zdobywane w kampanii, 9 ulepszeń po 3 stopnie i 3 aktywne miejsca wyposażenia lokomotywy. Ulepszenia nie zmieniają rankingu online.
+- Awatary, stroje i zdobyte postępy pozostają. Opcjonalne logowanie Google z powrotem do aplikacji przez HTTPS.
+- Kampania lokalna nie wymaga konta. Neutralny lokalny ekran wieku przed usługami online; użytkownicy niepełnoletni i o nieznanym wieku grają offline. Bez reklam i rzeczywistych zakupów.
 
-**EN:** New icon, inclusive driver customization with the same outfits and
-rewards, a simpler optional Google sign-in button and return to the game through
-a verified HTTPS link. Existing local avatar and campaign progress are kept.
-Browser fallback remains available if Android does not open the app link.
+**EN**
+- 136 routes in three countries, including 88 routes across 11 Polish regions. More accurate outlines, Hel Peninsula, real railway corridors and local facts.
+- 34 locomotives including nine new freight engines, authentic pixel art and historical notes.
+- Workshop: campaign-earned gold, nine three-tier upgrades and three equipped slots per locomotive. Ranked online scoring stays independent of upgrades.
+- Existing progress, outfits and avatars preserved. Optional Google sign-in with HTTPS app return.
+- Local campaign needs no account. A neutral on-device age screen precedes online services; unknown-age and under-18 players remain offline. No ads or real-money purchases.
 
-Adult internal-test build; Android 8+. Existing APK signer, versionCode 10.
+Android 8+. Version code 11, same independently verified signer. Internal test build; not a public Play production rollout.
