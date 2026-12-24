@@ -219,11 +219,31 @@ function campaignsForCountry(id){
 }
 let campaignList=campaignsForCountry(gameCountry);
 const campaignById=id=>campaignList.find(c=>c.id===id);
-const campaignBoard=(id,stage)=>{
+// A save's random salt never leaves the device. XOR preserves the distinct
+// legacy route seeds, and the original generator remains unchanged.
+function validLayoutSeed(value){return Number.isInteger(value)&&value>0&&value<=0xffffffff}
+function randomLayoutSeed(){
+    const entropy=new Uint32Array(1);
+    if(typeof crypto!=='undefined'&&typeof crypto.getRandomValues==='function')crypto.getRandomValues(entropy);
+    else entropy[0]=Math.floor(Math.random()*0x100000000);
+    return entropy[0]||1;
+}
+const campaignBoard=(id,stage,data)=>{
     const campaign=campaignById(id);
     if(!campaign||!Number.isInteger(stage)||stage<0||stage>=campaign.tiers.length)throw Error('Unknown campaign route');
-    const level=campaign.tiers[stage], seed=(campaign.seed+Math.imul(stage+1,0x9e3779b9))>>>0;
-    return {level,seed,board:generateLevel(level,seededRandom(seed))};
+    const level=campaign.tiers[stage],legacySeed=(campaign.seed+Math.imul(stage+1,0x9e3779b9))>>>0;
+    const seed=validLayoutSeed(data?.layoutSeed)&&stage>=(data.legacyRouteCounts?.[id]||0)?(legacySeed^data.layoutSeed)>>>0:legacySeed;
+    const legacyBoard=generateLevel(level,seededRandom(legacySeed));
+    if(seed===legacySeed)return {level,seed,board:legacyBoard};
+    // The generator may exhaust movable rails before reaching the configured
+    // click target. Retain the original route's actual target even then, so
+    // star thresholds and the amount of required work are comparable.
+    const random=seededRandom(seed);
+    for(let i=0;i<64;i++){
+        const board=generateLevel(level,random);
+        if(board.m===legacyBoard.m)return {level,seed,board};
+    }
+    return {level,seed,board:legacyBoard};
 };
 function makeCampaignSkins(){return Object.freeze([
     {id:'classic',name:'Klasyczny',description:'Lokomotywa startowa',unlocked:()=>true},
@@ -240,7 +260,7 @@ function selectCampaignCountry(id){
     return true;
 }
 function createCampaignProgress(saved){
-    const data={version:1,locomotiveUnlockVersion:2,retainedLocomotives:[],routes:{},last:null,skin:'classic',upgrades:[],equipment:{}};
+    const data={version:1,locomotiveUnlockVersion:2,retainedLocomotives:[],routes:{},last:null,skin:'classic',upgrades:[],equipment:{},layoutSeed:validLayoutSeed(saved?.layoutSeed)&&saved.version===1?saved.layoutSeed:randomLayoutSeed(),legacyRouteCounts:{}};
     if(!saved||saved.version!==1)return data;
     for(const c of campaignList){
         const src=saved.routes?.[c.id];
@@ -262,6 +282,21 @@ function createCampaignProgress(saved){
     if(last?.id==='classic')data.last={id:'classic',stage:Number.isInteger(last.stage)?Math.max(0,Math.min(19,last.stage)):0};
     else if(campaignById(last?.id)&&campaignAvailable(data,last.id))data.last={id:last.id,stage:Number.isInteger(last.stage)?Math.max(0,Math.min(campaignUnlocked(data,last.id),last.stage)):0};
     else if(campaignById(last?.id))data.last=campaignResume(data);
+    for(const c of campaignList){
+        if(validLayoutSeed(saved.layoutSeed)){
+            const old=saved.legacyRouteCounts?.[c.id];
+            // Legacy counts are bounded; malformed counts cannot change a
+            // route's unlock state or unlock anything else in the save.
+            if(Number.isInteger(old)&&old>0&&old<=c.tiers.length)data.legacyRouteCounts[c.id]=old;
+        }else{
+            // v1 saves did not track attempted levels separately. Preserve the
+            // completed routes AND each already-unlocked frontier, since the
+            // player may have attempted it then switched to classic or another
+            // completed campaign. Further locked routes can use the new salt.
+            const count=campaignUnlocked(data,c.id)+1;
+            if(count>0)data.legacyRouteCounts[c.id]=count;
+        }
+    }
     if(campaignSkins.some(k=>k.id===saved.skin&&k.unlocked(data)))data.skin=saved.skin;
     data.upgrades=normalizeWorkshopPurchases(saved.upgrades,data);
     data.equipment=normalizeWorkshopEquipment(saved.equipment,data);
