@@ -52,6 +52,10 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
                 return {i,need,old:tiles[i],left:workshopRemaining('switchman')};
             });
             assert.notEqual(initial.old,initial.need);assert.equal(initial.left,1);
+            await page.locator('#workshopToggle').tap();assert.equal(await page.locator('#workshopClose').getAttribute('aria-label'),language==='pl'?'Zamknij':'Close');
+            await page.keyboard.press('Escape');assert.equal(await page.locator('#workshopPanel').isHidden(),true);
+            await page.locator('#workshopToggle').tap();await page.evaluate(()=>closeWorkshopPanel());assert.equal(await page.locator('#workshopPanel').isHidden(),true);
+            await page.locator('#workshopToggle').tap();await page.locator('#workshopClose').tap();assert.equal(await page.locator('#workshopPanel').isHidden(),true);
             await page.locator('#workshopToggle').tap();await page.locator('[data-workshop-action="switchman"]').tap();
             assert.deepEqual(await page.evaluate(i=>({tile:tiles[i],left:workshopRemaining('switchman'),hints}),initial.i),{tile:initial.need,left:0,hints:3});
             // Train B can be stopped while A keeps moving; do not corrupt locked tiles.

@@ -28,7 +28,7 @@
         nativePort.postMessage('ready');
     });
     let pending=read(pendingKey,[]);if(!Array.isArray(pending))pending=[];
-    let current=null,proof=null,dialog,body,busy=false,flushing=null,lastStatus='',volatileProfile=false;
+    let current=null,proof=null,dialog,heading,body,busy=false,flushing=null,lastStatus='',volatileProfile=false;
     const status=(pl,en)=>lastStatus=txt(pl,en);
     function configOK(c){return c&&['daily','duel'].includes(c.kind)&&/^([df]):[\w-]+$/.test(c.id)&&Number.isInteger(c.level)&&c.level>=0&&c.level<20&&Number.isInteger(c.seed)&&c.seed>=0&&c.seed<=0xffffffff&&['easy','normal','hard'].includes(c.difficulty);}
     function board(config){
@@ -95,13 +95,14 @@
     function button(label,fn,primary=false){const b=el('button',label,'sw-online-button'+(primary?' sw-online-primary':''));b.type='button';b.onclick=fn;return b;}
     function section(title){const e=el('section');e.append(el('h3',title));body.append(e);return e;}
     function note(value,cls=''){return el('p',value,'sw-online-note '+cls);}
-    function header(){body.replaceChildren();body.append(el('h2',txt('Rozgrywka online','Online play')));}
+    function header(title=txt('Rozgrywka online','Online play')){body.replaceChildren();heading.textContent=title;dialog.scrollTop=0;}
     function clearGoogleFlow(){googleGeneration++;googleFlow=null;heldReturn=null;try{localStorage.removeItem(nativeKey)}catch{}}
     function close(starting=false){body?.querySelectorAll('.sw-age-fields input').forEach(input=>input.value='');clearGoogleFlow();if(dialog?.open)dialog.close();if(!starting)window.SwitchyardGame?.resume();}
     function makeDialog(){
-        dialog=el('dialog',undefined,'sw-online-dialog');dialog.id='switchyard-online-dialog';dialog.setAttribute('aria-label',txt('Rozgrywka online','Online play'));
+        dialog=el('dialog',undefined,'sw-online-dialog');dialog.id='switchyard-online-dialog';dialog.setAttribute('aria-labelledby','sw-online-title');
         const x=button('×',()=>close());x.classList.add('sw-online-close');x.setAttribute('aria-label',txt('Zamknij','Close'));
-        body=el('div');dialog.append(x,body);document.body.append(dialog);
+        const bar=el('div',undefined,'sw-online-heading');heading=el('h2',txt('Rozgrywka online','Online play'));heading.id='sw-online-title';bar.append(heading,x);
+        body=el('div');dialog.append(bar,body);document.body.append(dialog);
         dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
     }
     function message(e){
@@ -358,7 +359,7 @@
         }));
     }
     function showLocalPrivacy(){
-        body.replaceChildren(el('h2',txt('Prywatność i usunięcie danych','Privacy and deleting data')));
+        header(txt('Prywatność i usunięcie danych','Privacy and deleting data'));
         body.append(note(txt('Twórca: Jakub Ciszak, j.ciszak@gmail.com. Gra lokalna nie wymaga konta. Postępy, imię i wygląd maszynisty, ustawienia i kolekcja pozostają na urządzeniu. Nie ma reklam ani śledzenia reklamowego.','Developer: Jakub Ciszak, j.ciszak@gmail.com. Local play needs no account. Progress, driver name and appearance, settings and collection stay on your device. There are no ads or advertising tracking.')));
         body.append(note(txt('Datę urodzenia wykorzystujemy tylko na urządzeniu, aby dobrać funkcje. Nie zapisujemy ani nie wysyłamy daty. Nieznany wiek oznacza grę lokalną.','Birth date is used only on the device to choose appropriate features. We do not save or send the date. Unknown age means local play.')));
         body.append(note(txt('Jeśli masz już konto online, możesz poprosić o jego usunięcie bez logowania lub tworzenia nowego konta. Poproś rodzica lub opiekuna o kontakt z twórcą: j.ciszak@gmail.com. Podaj publiczny pseudonim, jeżeli go znasz. Nigdy nie wysyłaj hasła, tokenu ani kodu logowania. Twórca może poprosić o potwierdzenie własności.','If you already have an online account, you can request deletion without signing in or creating another account. Ask a parent or guardian to contact the developer at j.ciszak@gmail.com. Provide your public alias if known. Never send passwords, tokens or login codes. The developer may request ownership confirmation.')));
@@ -374,13 +375,13 @@
         showLocalPrivacy();
     }
     function showOffline(){
-        body.replaceChildren(el('h2',txt('Graj lokalnie','Play locally')));
+        header(txt('Graj lokalnie','Play locally'));
         body.append(note(txt('Kampanie, trening, kolekcja lokomotyw i personalizacja maszynisty są dostępne bez konta i internetu.','Campaigns, practice, locomotive collection and driver customization are available without an account or internet.')));
         body.append(button(txt('Wróć do gry','Return to game'),()=>close(),true));
         body.append(button(txt('Prywatność i usunięcie danych','Privacy and deleting data'),showLocalPrivacy));
     }
     function showAgeGate(){
-        body.replaceChildren(el('h2',txt('Data urodzenia','Date of birth')));
+        header(txt('Data urodzenia','Date of birth'));
         body.append(note(txt('Wprowadź swoją datę urodzenia, aby dopasować funkcje gry. Data nie zostanie zapisana ani wysłana. Możesz także wrócić do gry.','Enter your date of birth to tailor game features. The date will not be saved or sent. You can also return to the game.')));
         const row=el('div',undefined,'sw-age-fields');
         const field=(label,placeholder,length)=>{

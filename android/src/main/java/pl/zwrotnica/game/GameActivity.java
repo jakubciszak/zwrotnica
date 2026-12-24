@@ -223,7 +223,8 @@ public final class GameActivity extends Activity {
         game.evaluateJavascript("(function(){if(typeof pauseGame!=='function')return false;"
             + "if(window.SwitchyardOnline && typeof SwitchyardOnline.closeIfOpen==='function' && SwitchyardOnline.closeIfOpen())return true;"
             + "if(!mobileOptions.hidden){showMobileMenu(false);return true;}"
-            + "if(modal.open){if(!document.getElementById('close').hidden){dismiss();return true;}showHome();return true;}"
+            + "if(modal.open){requestModalClose();return true;}"
+            + "if(closeWorkshopPanel())return true;"
             + "if(!homeVisible()){showHome();return true;}return false;})()",
             handled -> { if (!"true".equals(handled)) finish(); });
     }

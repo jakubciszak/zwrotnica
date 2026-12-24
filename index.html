@@ -124,7 +124,10 @@
         <div class="tip"><canvas data-icon="hand"></canvas><span id="message" aria-live="polite"></span></div>
     </main>
     <dialog id="modal" class="panel" aria-labelledby="modalName">
-        <button id="close" class="key small" aria-label="Zamknij"><canvas data-icon="close"></canvas></button>
+        <div class="modal-heading">
+            <h2 id="modalName"></h2>
+            <button type="button" id="close" class="key small" aria-label="Zamknij"><canvas data-icon="close"></canvas></button>
+        </div>
         <div id="content"></div>
     </dialog>
     <script src="i18n.js?v=16"></script>
