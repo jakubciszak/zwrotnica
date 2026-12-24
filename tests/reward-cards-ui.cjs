@@ -9,10 +9,11 @@ test('Earned reward cards: open all after real mobile win, preserve earned progr
         const context=await browser.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2.75});const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));const external=[];
         await page.route('**/*',route=>{if(!route.request().url().startsWith(url)){external.push(route.request().url());return route.abort()}return route.continue()});
         await page.goto(url);await page.locator('#home:not([hidden])').waitFor();await page.locator('#homePlay').tap();await page.locator('#tutorialSkip').tap();
-        async function complete(){
+        async function complete(maxRemaining=null){
             // Solve through the visible touch controls, then advance the real simulation.
             for(let i=0;i<30&&await page.evaluate(()=>corrections().length);i++){const pos=await page.evaluate(()=>corrections()[0][0]);await page.locator('[data-i="'+pos+'"]').tap()}
             assert.equal(await page.evaluate(()=>corrections().length),0);
+            if(maxRemaining!==null)await page.evaluate(n=>{remaining=Math.min(remaining,Math.max(1,n))},maxRemaining);
             await page.locator('#go').tap();await page.evaluate(()=>{for(let i=0;i<2000&&mode==='run';i++)advance(.025);advance(1.05)});
             await page.locator('#result-home').waitFor();assert.equal(await page.evaluate(()=>mode),'won');
         }
@@ -27,7 +28,8 @@ test('Earned reward cards: open all after real mobile win, preserve earned progr
         assert.equal(await page.locator('#reward-open-all').isDisabled(),true);
         assert.equal(await page.evaluate(()=>JSON.stringify(loadCampaignProgress())),before);
         assert.equal(await page.evaluate(()=>collectionUnread().length),0);
-        await page.locator('#again').tap();await complete();assert.equal(await page.locator('.reward-card').count(),0);
+        const previousTime=await page.evaluate(()=>departureRemaining);
+        await page.locator('#again').tap();await complete(previousTime);assert.equal(await page.locator('.reward-card').count(),0);
         assert.equal(await page.evaluate(()=>runWorkshop.goldGain),0);
         await page.evaluate(()=>startCampaign('city',1));await complete();
         assert.equal(await page.locator('[data-reward-key^="model:"]').count(),0);

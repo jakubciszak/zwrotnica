@@ -31,7 +31,7 @@
     let familySession=null,familyActive=false,familyPending=null;
     let current=null,proof=null,dialog,heading,body,busy=false,flushing=null,lastStatus='',volatileProfile=false;
     const status=(pl,en)=>lastStatus=txt(pl,en);
-    function configOK(c){return c&&['daily','duel'].includes(c.kind)&&/^([df]):[\w-]+$/.test(c.id)&&Number.isInteger(c.level)&&c.level>=0&&c.level<20&&Number.isInteger(c.seed)&&c.seed>=0&&c.seed<=0xffffffff&&['easy','normal','hard'].includes(c.difficulty);}
+    function configOK(c){return c&&['daily','duel'].includes(c.kind)&&/^[df]2?:[\w-]+$/.test(c.id)&&((c.rules===2)===/^[df]2:/.test(c.id))&&Number.isInteger(c.level)&&c.level>=0&&c.level<20&&Number.isInteger(c.seed)&&c.seed>=0&&c.seed<=0xffffffff&&['easy','normal','hard'].includes(c.difficulty);}
     function board(config){
         if(!allowedChallenge(config)||!configOK(config))throw new Error('Invalid challenge');
         let seed=config.seed;
@@ -45,12 +45,13 @@
     async function request(path,method='GET',data,token=profile?.token){
         // Account-backed APIs are reserved for adult mode.
         if(!adult())throw Object.assign(new Error('offline_only'),{status:403});
+        if(/^\/v1\/(daily|duels|results)(?:\/|$)/.test(path))path+='?rules=2';
         return transport(path,method,data,token);
     }
     function familyRequest(path,method='GET',data,token=null){
         if(!familyActive||!['/daily','/create','/join','/room','/result'].includes(path))throw Error('offline_only');
         // Explicit null prevents accidental use of the adult profile's token.
-        return transport('/v1/family'+path,method,data,token);
+        return transport('/v1/family'+path+'?rules=2',method,data,token);
     }
     async function transport(path,method,data,token){
         const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9000);
@@ -107,8 +108,8 @@
         const owner=profile.token,allowed=()=>cloudEnabled()&&profile?.token===owner;
         cloudStatus('Synchronizuję…','Syncing…');
         cloudRunning=(async()=>{
-            const {campaigns,format}=await request('/v1/campaigns?format=2','GET',undefined,owner);
-            if(format!==2)throw {status:426};
+            const {campaigns,format}=await request('/v1/campaigns?format=3','GET',undefined,owner);
+            if(format!==3)throw {status:426};
             if(!allowed()||!campaigns||typeof campaigns!=='object')return;
             const conflicts={};let deferred=false;
             for(const country of cloudCountries){
@@ -125,7 +126,7 @@
                     // both sides so a running attempt never changes worlds.
                     if(!sameSave(merged,local)&&country===gameCountry&&!window.SwitchyardGame?.cloudSafe?.()){deferred=true;continue;}
                     if(!sameSave(localCampaign(country),local)){deferred=true;continue;}
-                    const result=await request('/v1/campaigns/'+country+'?format=2','POST',{revision:entry?.revision||0,save:merged},owner);
+                    const result=await request('/v1/campaigns/'+country+'?format=3','POST',{revision:entry?.revision||0,save:merged},owner);
                     if(!allowed())return;
                     if(result.revision!==(entry?.revision||0)+1)throw Error('invalid_revision');
                 }
@@ -149,14 +150,14 @@
         // touching the selected save. A stale revision can never overwrite it.
         if(!archive(country,useCloud?conflict.local:conflict.remote))throw Error('recovery_storage');
         if(useCloud){
-            const latest=await request('/v1/campaigns?format=2','GET',undefined,owner);
-            if(latest.format!==2)throw {status:426};
+            const latest=await request('/v1/campaigns?format=3','GET',undefined,owner);
+            if(latest.format!==3)throw {status:426};
             if(profile?.token!==owner||!cloudEnabled())return;
             const entry=latest.campaigns?.[country];
             if(entry?.revision!==conflict.revision||!sameSave(entry.save,conflict.remote))throw {status:409};
             if(!applyCloud(country,conflict.remote,conflict.local))throw Error('local_changed');
         }else{
-            const result=await request('/v1/campaigns/'+country+'?format=2','POST',{revision:conflict.revision,save:conflict.local},owner);
+            const result=await request('/v1/campaigns/'+country+'?format=3','POST',{revision:conflict.revision,save:conflict.local},owner);
             if(result.revision!==conflict.revision+1)throw Error('invalid_revision');
         }
         if(profile?.token===owner&&cloudEnabled()){delete cloudConflicts[country];await cloudSync();}
@@ -259,6 +260,7 @@
         if(e.message==='return_to_menu')return txt('Wróć do menu głównego, aby wybrać zapis.','Return to the main menu to choose a save.');
         if(e.message==='recovery_storage')return txt('Nie udało się zachować drugiego zapisu lokalnie. Żaden zapis nie został nadpisany.','Could not save the second version locally. Neither save was overwritten.');
         if(e.message==='local_changed'||e.message==='campaign_conflict')return txt('Zapis zmienił się. Odśwież i spróbuj ponownie.','The save changed. Refresh and retry.');
+        if(e.status===426||e.message==='scoring_update_required')return txt('Zaktualizuj Zwrotnicę, aby dołączyć do pojedynku z nową punktacją.','Update Switchyard to join a duel using the new scoring rules.');
         if(e.status===429)return txt('Za dużo prób. Odczekaj chwilę.','Too many requests. Try again shortly.');
         if(e.status===409)return txt('Ten pojedynek ma już dwóch uczestników.','This duel already has two players.');
         if(e.status===404)return txt('Nie ma takiego pojedynku lub zaproszenie wygasło.','Duel not found or invitation expired.');
@@ -450,6 +452,7 @@
         const cfg=duel.config;if(!configOK(cfg))return;
         const card=el('div',undefined,'sw-online-duel');
         card.append(el('strong',txt('Pojedynek · poziom ','Duel · level ')+(cfg.level+1)+' · '+txt({easy:'łatwy',normal:'normalny',hard:'trudny'}[cfg.difficulty],cfg.difficulty)));
+        if(cfg.rules!==2)card.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
         for(const player of duel.players)card.append(el('div',player.alias+' · '+(player.result?player.result.points+' '+txt('pkt','pts')+' / '+player.result.moves+' '+txt('ruchów','moves'):txt('Jeszcze nie zagrano','Not played yet'))));
         if(duel.players.length===2&&duel.players.every(p=>p.result)){
             const [a,b]=duel.players;
@@ -492,11 +495,13 @@
         else {if(profile.googleLinked)body.append(note(txt('Profil połączony z Google','Profile linked to Google'),'sw-online-status'));body.append(googleButton());}
         const d=section(txt('Wyzwanie dnia','Daily challenge'));
         d.append(note(daily.date+' UTC · '+txt('plansza ','board ')+(daily.config.level+1)+txt(' · normalny',' · normal')));
+        if(daily.config.rules!==2)d.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
         d.append(button(txt('Zagraj wyzwanie dnia','Play daily challenge'),()=>start(daily.config),true));
         if(daily.own)d.append(note(txt('Twój najlepszy wynik: ','Your best score: ')+daily.own.points+' '+txt('pkt','pts')));
         d.append(el('h4',txt('Ranking dnia','Daily standings')));scoreRows(d,daily.rows);
         const s=section(txt('Ranking miesiąca','Monthly standings')+' · '+daily.season);scoreRows(s,daily.standings,true);
         s.append(note(txt('Suma najlepszych wyników każdego dnia w danym miesiącu (UTC). Wyższy wynik wygrywa, przy remisie mniej ruchów.','Sum of daily best scores in the UTC month. Highest score wins; fewer moves breaks ties.')));
+        if(daily.config.rules===2)s.append(note(txt('Ranking nowej punktacji jest oddzielony od poprzednich wyników.','The new scoring leaderboard is separate from previous scores.')));
         const f=section(txt('Pojedynki ze znajomymi','Friend duels'));
         f.append(note(txt('Ta sama plansza, trudność i zasady. Każdy gra w swoim czasie i może poprawić wynik. Sprawdź rezultat po powrocie do panelu.','Same board, difficulty and rules. Each player plays in their own time and can improve their score. Return here to check the result.')));
         const level=el('select');level.setAttribute('aria-label',txt('Poziom pojedynku','Duel level'));
@@ -570,11 +575,13 @@
         const d=section(txt('Wyzwanie dnia','Daily challenge'));
         d.append(note(daily.date+' UTC · '+txt('plansza ','board ')+(daily.config.level+1)));
         d.append(note(txt('Ta sama plansza dla wszystkich. Wynik nie jest wysyłany.','Same board for everyone. Your score is not uploaded.')));
+        if(daily.config.rules!==2)d.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
         d.append(button(txt('Zagraj wyzwanie dnia','Play daily challenge'),()=>start(daily.config),true));
         const f=section(txt('Prywatny pojedynek','Private duel'));
         if(familySession){
             const room=familySession,cfg=room.config,card=el('div',undefined,'sw-online-duel');
             card.append(note(txt('Poziom ','Level ')+(cfg.level+1)+' · '+txt('Gracz ','Player ')+room.seat));
+            if(cfg.rules!==2)card.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
             room.results.forEach((result,i)=>card.append(el('div',txt('Gracz ','Player ')+(i+1)+' · '+(result?result.points+' '+txt('pkt','pts')+' / '+result.moves+' '+txt('ruchów','moves'):txt('Jeszcze nie zagrano','Not played yet')))));
             if(room.results.length===1){card.append(note(txt('Przekaż kod znajomej osobie:','Share this code with someone you know:')));share(cfg.code,card,false);}
             if(room.results.length===2&&room.results.every(Boolean)){const [a,b]=room.results,cmp=(a.points-b.points)||(b.moves-a.moves);card.append(el('strong',cmp===0?txt('Remis','Draw'):txt('Wygrywa gracz ','Winner: player ')+(cmp>0?1:2),'sw-online-winner'));}

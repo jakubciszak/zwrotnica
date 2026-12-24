@@ -70,7 +70,7 @@ test('0.7 integration: legacy progress, real regional routes, new freight and sh
         });
         assert.equal(newRegion.initial.campaignId,'mazury');assert.equal(newRegion.initial.time,newRegion.initial.want);assert.equal(newRegion.initial.cargo,false);
         assert.ok(newRegion.stopped&&newRegion.locked&&newRegion.stationary);assert.equal(newRegion.left,0);assert.equal(newRegion.mode,'won',JSON.stringify(newRegion));
-        assert.equal(newRegion.gain,20+5*newRegion.stars);assert.deepEqual(newRegion.old,{stars:3,points:123});assert.equal(newRegion.next.stars,newRegion.stars);
+        assert.equal(newRegion.gain,(newRegion.next.reward??20)+5*newRegion.stars);assert.deepEqual(newRegion.old,{stars:3,points:123});assert.equal(newRegion.next.stars,newRegion.stars);
         await page.reload();await page.locator('#home:not([hidden])').waitFor();
         assert.equal(await page.locator('#homeRoutes').innerText(),'25/88');assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),balance+newRegion.gain);
         // Fixture unlocks intervening regions only; West Pomerania is genuinely played twice.
@@ -89,12 +89,12 @@ test('0.7 integration: legacy progress, real regional routes, new freight and sh
                     if(next&&fleet[next.id-1].arrived&&portDispatchStatus(next).ready)document.querySelector('#portDispatch').click();
                     advance(.025);
                 }
-                return {manifest,before,manual,mode,issue,bonus:points().cargo,want:fleet.reduce((sum,f)=>sum+2*f.passed.size,0),stars:rating(),gold:workshopBalance(campaignProgress),gain:runWorkshop.goldGain};
+                return {manifest,before,manual,mode,issue,bonus:points().cargo,want:fleet.reduce((sum,f)=>sum+2*f.passed.size,0),stars:rating(),reward:campaignProgress.routes[campaignId][campaignStage].reward??20,gold:workshopBalance(campaignProgress),gain:runWorkshop.goldGain};
             };
             const first=play();retry();const replay=play();return {first,replay};
         });
         for(const run of [port.first,port.replay]){assert.ok(run.manifest&&run.manual);assert.equal(run.before,0);assert.equal(run.mode,'won',JSON.stringify(run));assert.equal(run.bonus,run.want)}
-        assert.equal(port.first.gain,20+5*port.first.stars);assert.equal(port.replay.gain,0);assert.equal(port.replay.gold,port.first.gold);
+        assert.equal(port.first.gain,port.first.reward+5*port.first.stars);assert.equal(port.replay.gain,0);assert.equal(port.replay.gold,port.first.gold);
         await page.evaluate(()=>showHome());await page.locator('#homeCountry').tap();await page.locator('[data-country="gb"]').tap();
         assert.equal(await page.locator('#homeRoutes').innerText(),'0/24');assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),0);
         await page.locator('#homeCountry').tap();await page.locator('[data-country="pl"]').tap();assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),port.first.gold);

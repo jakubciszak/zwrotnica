@@ -98,3 +98,18 @@ Deploy the backend from the complete repository before releasing the updated cli
 
 ### Account-free family play
 `/v1/family/daily` fetched anonymously; `/v1/family/create` and `/v1/family/join` accept only level/difficulty or random code. Room capability in Authorization header, no player row. `/v1/family/room` GET and DELETE, `/v1/family/result` accepts strict replay proof only. Rooms expire in two hours; no DB writes or replay retention. Do not configure access logs containing family IP addresses, request headers or bodies.
+
+### Punktacja / scoring rules 2
+
+For a successful route: 10 points per distinct track visited by each train, 150 for the bonus station and 100 for the bridge. Move efficiency gives up to 600 points using `round(600 × (target+10)/(target+10+moves))`; the target is the existing three-star move budget, including the detour allowance. Every full second left on the original countdown when the train manually departs earns 4 points (automatic departure earns zero). Repeated loops cannot farm track points. Local workshop extra time is excluded from that time bonus; workshop bonuses remain local. The server independently calculates the same result from the actual fixed-tick replay. Equal totals break ties by fewer moves.
+
+Clients opt in with `?rules=2` on online scoring routes. Existing v1 daily challenges (`d:`), private duels (`f:`) and historical results are not recalculated; rules-2 daily challenges (`d2:`) and monthly standings are separate, and new duels (`f2:`) bind scoring rules on creation. Version 2 clients can still submit a queued legacy proof or join a legacy duel; rules-1 clients cannot join or submit to a rules-2 duel. The `duels.rules` column defaults to 1 for existing records. No new profiles, free text, identifiers or retention changes are introduced.
+
+Campaign backup format 3 preserves per-route currency awards independently of
+the best point record. The original 20 units per completed route remain
+implicit when migrating older saves; the bounded new award is 15–25 units plus
+5 per best star. Compatible saves keep the maximum achieved route award, never
+sum duplicate awards. Format 1 and 2 clients can still use their earlier
+backups until a format 3 backup is saved, after which older reads/writes are
+rejected with 426 for the account. No score, equipment, ownership or historical
+purchase price is retroactively changed.

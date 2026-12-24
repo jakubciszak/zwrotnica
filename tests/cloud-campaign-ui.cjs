@@ -20,9 +20,9 @@ test('mobile cloud backup is explicitly enabled, restores campaign across device
             if(pathname==='/v1/me')return answer({alias:profile.alias,googleLinked:!guest,googleSession:!guest});
             if(pathname==='/v1/daily')return answer({date:'2026-12-01',season:'2026-12',config:{kind:'daily',id:'d:2026-12-01',level:0,seed:1,difficulty:'normal'},rows:[],standings:[]});
             if(pathname==='/v1/duels')return answer({duels:[]});
-            if(pathname==='/v1/campaigns'){assert.equal(guest,false);assert.equal(new URL(req.url()).searchParams.get('format'),'2');return answer(legacyServer?{campaigns:server}:{format:2,campaigns:server});}
+            if(pathname==='/v1/campaigns'){assert.equal(guest,false);assert.equal(new URL(req.url()).searchParams.get('format'),'3');return answer(legacyServer?{campaigns:server}:{format:3,campaigns:server});}
             if(pathname.startsWith('/v1/campaigns/')){
-                assert.equal(guest,false);const country=pathname.split('/').pop();assert.equal(new URL(req.url()).searchParams.get('format'),'2');assert.ok(canonical(country,data.save));assert.equal(data.save.workshopVersion,2);
+                assert.equal(guest,false);const country=pathname.split('/').pop();assert.equal(new URL(req.url()).searchParams.get('format'),'3');assert.ok(canonical(country,data.save));assert.equal(data.save.workshopVersion,3);
                 if(data.revision!==(server[country]?.revision||0))return answer({error:'campaign_conflict'},409);
                 server[country]={revision:data.revision+1,save:data.save};return answer({revision:data.revision+1});
             }

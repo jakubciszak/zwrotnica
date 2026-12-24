@@ -209,6 +209,15 @@ test('private campaign backups are Google-session-only, revision-safe, restored 
     assert.equal((await put(a2.token,3,updated)).status,426);
     assert.deepEqual((await modern(a2.token)).campaigns.pl,{revision:3,save:shared});
     assert.deepEqual((await modern(b.token)).campaigns,{});
+    const v3=await (await f.req(path+'?format=3',{token:a2.token})).json();
+    assert.equal(v3.format,3);assert.equal(v3.campaigns.pl.save.workshopVersion,3);
+    const changed={...v3.campaigns.pl.save,routes:{city:[{stars:3,points:100,reward:25},{stars:3,points:200,reward:17}]}};
+    const v3Put=(revision,save)=>f.req(path+'/pl?format=3',{method:'POST',token:a2.token,data:{revision,save}});
+    assert.equal((await v3Put(3,{...changed,routes:{city:[{stars:3,points:100,reward:1000}]}})).status,400);
+    assert.deepEqual(await(await v3Put(3,changed)).json(),{revision:4});
+    assert.equal((await f.req(path+'?format=2',{token:a2.token})).status,426);
+    assert.equal((await modernPut(4,shared)).status,426);
+    assert.deepEqual((await(await f.req(path+'?format=3',{token:a2.token})).json()).campaigns.pl,{revision:4,save:changed});
     assert.equal((await f.req('/api/v1/me',{method:'DELETE',token:a2.token})).status,200);
     const a3=await signIn('backup-a');assert.deepEqual(await read(a3.token),{});
 });

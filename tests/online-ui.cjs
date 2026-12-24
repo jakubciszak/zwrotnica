@@ -24,7 +24,7 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
             await page.route('https://switchyard.srv1201847.hstgr.cloud/**',async route=>{
                 const path=new URL(route.request().url()).pathname;network.push([route.request().method(),path,route.request().headers().authorization||null]);
                 const headers={...route.request().headers(),origin:url};delete headers.host;delete headers['content-length'];
-                const response=await fetch(api+path,{method:route.request().method(),headers,body:route.request().postDataBuffer()??undefined});
+                const response=await fetch(api+path+new URL(route.request().url()).search,{method:route.request().method(),headers,body:route.request().postDataBuffer()??undefined});
                 await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
             });
             await page.goto(url);await page.locator('#home:not([hidden])').waitFor();return {context,page};
@@ -52,8 +52,11 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
         await onlineLayout(a.page,393,873);await onlineLayout(a.page,873,393);await onlineLayout(a.page,393,873);
         await onlineLayout(b.page,393,873);await onlineLayout(b.page,873,393);await onlineLayout(b.page,393,873);
         // Solve via the actual game rotate and drive controls, without assigning tile state.
-        async function complete(page,long=false,local=false){
-            await page.evaluate(long=>{
+        async function complete(page,long=false,local=false,wasted=0){
+            await page.evaluate(({long,wasted})=>{
+                if(challengeConfig.rules!==2)throw Error("Expected rules 2");
+                const useless=tiles.findIndex((v,i)=>v>=0&&v<4&&!l.sw?.[i]);
+                for(let i=0;i<wasted;i++)document.querySelector('[data-i="'+useless+'"]').click();
                 const service=l.services[0],route=long&&service.alternative?service.alternative:service;
                 if(l.services.length!==1)throw Error('test expects one train');
                 for(let j=0;j<route.path.length;j++){
@@ -66,8 +69,11 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
                 // Speed up the test clock while exercising the same fixed-step engine and hooks.
                 while(mode==='run'&&elapsed<180){SwitchyardOnline.tick();advance(.025);}
                 if(mode!=='won')throw Error('not won');
-            },long);
+            },{long,wasted});
             await page.waitForFunction(local=>SwitchyardOnline.status().includes(local?'Score stays':document.documentElement.lang==='en'?'Score submitted':'Wynik zapisany'),local);
+            const score=await page.evaluate(()=>({p:points(),moves,server:SwitchyardOnline.status()}));
+            if(!local)assert.equal(Number(score.server.match(/\d+/)[0]),score.p.total);
+            assert.ok(score.p.efficiency>0);return score;
         }
         async function pauseViaHome(page){
             await page.locator('#grid button:enabled').first().tap();
@@ -121,8 +127,8 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
         await c.page.getByRole('button',{name:'New duel'}).waitFor();await c.page.getByLabel('Duel level').selectOption('6');await c.page.getByRole('button',{name:'New duel'}).click();
         await c.page.getByLabel('Duel code').waitFor();const familyCode=await c.page.getByLabel('Duel code').inputValue();
         await d.page.getByLabel('Kod zaproszenia').fill(familyCode);await d.page.getByRole('button',{name:'Dołącz',exact:true}).click();
-        await d.page.getByRole('button',{name:'Graj / popraw wynik'}).click();await pauseViaHome(d.page);await complete(d.page,true);
-        await c.page.getByRole('button',{name:'Play / improve score'}).click();await complete(c.page);
+        await d.page.getByRole('button',{name:'Graj / popraw wynik'}).click();await pauseViaHome(d.page);const inefficient=await complete(d.page,false,false,12);
+        await c.page.getByRole('button',{name:'Play / improve score'}).click();const efficient=await complete(c.page);assert.equal(efficient.p.fields,inefficient.p.fields);assert.ok(efficient.moves<inefficient.moves);assert.ok(efficient.p.total>inefficient.p.total);
         await c.page.waitForFunction(()=>document.querySelector('#modal[open]')!==null);await c.page.evaluate(()=>{dismiss();SwitchyardOnline.open();});
         await c.page.getByText('Winner:',{exact:false}).waitFor();await onlineLayout(c.page,393,873,2);
         assert.ok(network.slice(from).every(x=>x[1].startsWith('/api/v1/family/')&&x[2]!=='Bearer '+'a'.repeat(64)));
