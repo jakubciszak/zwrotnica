@@ -21,8 +21,23 @@ function selectLocomotiveCountry(id){
 }
 selectLocomotiveCountry(gameCountry);
 const locomotiveById=id=>locomotiveCollection.find(m=>m.id===id);
+// Keep the original catalogue goals solely for migrating already-earned models.
+// New rewards are deterministic, route-based milestones and never depend on stars.
+const locomotiveMilestones=Object.freeze({
+    pl:Object.freeze(['pt47','ty2','ol49','sm42','eu07','et22','ty51','su45','et21','st44','dragon','eu160']),
+    gb:Object.freeze(['gb-scotsman','gb-mallard','gb-9f','gb-coronation','gb-class43','gb-8f','gb-class37','gb-class66','gb-class92','gb-class99','gb-class88']),
+    us:Object.freeze(['us-jupiter','us-bigboy','us-gs4','us-gg1','us-sd40','us-up428','us-f7','us-es44','us-it1565','us-et44','us-charger'])
+});
+function legacyLocomotiveUnlocked(model,data){
+    return campaignTotals(data)[model.goal.metric]>=model.goal.target;
+}
 function locomotiveProgress(model,data){
-    const n=campaignTotals(data)[model.goal.metric];return {value:Math.min(n,model.goal.target),target:model.goal.target,unlocked:n>=model.goal.target};
+    const totals=campaignTotals(data),order=locomotiveMilestones[gameCountry],i=order.indexOf(model.id);
+    // UK and US have shorter itineraries. These staggered milestones also
+    // ensure migration never makes a previously locked model instantly earned.
+    const target=gameCountry==='pl'?1+Math.round(i*(totals.total-1)/(order.length-1)):[1,3,6,8,10,12,16,17,19,22,24][i];
+    const retained=data.retainedLocomotives?.includes(model.id);
+    return {value:retained?target:Math.min(totals.completed,target),target,unlocked:!!retained||totals.completed>=target};
 }
 function collectionCount(data){return locomotiveCollection.filter(m=>locomotiveProgress(m,data).unlocked).length;}
 

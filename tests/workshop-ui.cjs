@@ -148,7 +148,7 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
                 assert.equal(perfect.mode,'won');assert.equal(perfect.stars,3);assert.equal(perfect.bonus,perfect.want);assert.ok(perfect.bonus>0);
                 // Freight must be purchased for a real freight locomotive. Cargo enters
                 // the port manifest, and only actual arrivals award the cargo bonus.
-                await page.evaluate(()=>showHome());await page.locator('#homeWorkshop').tap();
+                await page.evaluate(()=>{while(!locomotiveProgress(locomotiveById('et22'),campaignProgress).unlocked){const {id,stage}=campaignResume(campaignProgress);awardCampaign(campaignProgress,id,stage,3,200)}saveCampaignProgress(campaignProgress);showHome()});await page.locator('#homeWorkshop').tap();
                 assert.equal(await page.locator('[data-buy-upgrade="freight"]').count(),0);
                 await page.locator('#workshopModel').selectOption('et22');
                 await page.locator('[data-buy-upgrade="freight"]').tap();await page.locator('[data-buy-upgrade="freight"]').tap();
