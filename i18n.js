@@ -1,5 +1,8 @@
 'use strict';
 const english = Object.freeze({
+    ". Rozjazd trzydrożny: ": ". Three-way switch: ",
+    "Pętla dostępna": "Loop available",
+    "Trzy drogi: skrót, objazd lub pełna pętla. Aby zrobić pętlę, pierwszy rozjazd ustaw na wprost, drugi na powrót bocznym torem. Gdy skład zwolni pierwszy rozjazd, ustaw go na powrót do głównego toru. Po wjechaniu składu na boczny tor i zwolnieniu drugiego rozjazdu ustaw drugi na wprost do stacji. Pętla daje punkty za wszystkie nowe tory i o trzy ruchy więcej na trzy gwiazdki; powtórne okrążenie nie daje premii. Krótkie i długie dotknięcie przełączają trzy pozycje w przeciwnych kierunkach.": "Three routes: shortcut, detour or full loop. For a loop, set the first switch straight and the second to return via the side track. Once the train clears the first switch, set it for the return onto the main track. When the train has entered the side track and cleared the second switch, set that switch straight for the station. A loop scores all newly visited tracks and allows three extra moves for three stars; another lap earns no extra points. Short and long taps cycle the three positions in opposite directions.",
     "Oszczędność ruchów (": "Move efficiency (",
     "Czas na liczniku (": "Time left (",
     "Po ukończeniu trasy otrzymasz do 600 pkt premii za małą liczbę ruchów oraz 4 pkt za każdą pełną sekundę z pierwotnego licznika pozostałą w chwili odjazdu. Dodatkowy czas z warsztatu nie zwiększa tej premii.": "After completing a route, earn up to 600 points for efficient moves and 4 points per full second left on the original countdown at departure. Extra workshop time does not increase this bonus.",

@@ -1,0 +1,51 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs/promises'),path=require('node:path'),http=require('node:http'),vm=require('node:vm');
+const {chromium}=require('playwright');
+const root=path.join(__dirname,'..');
+test('Private rectangular campaign loop preserves the original board and gives a third legal path',async()=>{
+    const source=await fs.readFile(path.join(root,'levels.js'),'utf8');
+    const cases=vm.runInNewContext(source+`\n(()=>{let seed=1234567;const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);return Array.from({length:16},(_,i)=>Array.from({length:100},()=>{const base=generateLevel(i+4,rng);return {base,expanded:campaignLoopBoard(base)}})).flat()})()`);
+    for(const {base,expanded} of cases){
+        const d=base.detour,service=expanded.services[d.train],loop=service.loopAlternative;
+        assert.equal(expanded.grid,base.grid);assert.equal(expanded.m,base.m);assert.equal(expanded.services.length,base.services.length);
+        assert.ok(loop);assert.ok(new Set(loop.path).size>new Set(service.alternative.path).size);assert.ok(new Set(service.alternative.path).size>new Set(service.path).size);
+        assert.equal(new Set(expanded.sw[d.left]).size,3);assert.equal(new Set(expanded.sw[d.right]).size,3);
+        assert.equal(loop.path.at(-1),service.path.at(-1));assert.equal(loop.turns.length,loop.path.length);
+        const offsets=[-base.w,1,base.w,-1];const next=loop.path.slice(1);
+        for(let k=0;k<loop.path.length;k++){
+            const i=loop.path[k],t=Number(loop.turns[k]),from=k?offsets.indexOf(loop.path[k-1]-i):3,out=k+1<loop.path.length?offsets.indexOf(next[k]-i):1;
+            const a=t%4,b=(a+(t>=4?2:1))%4;
+            assert.ok((from===a&&out===b)||(from===b&&out===a));
+            if(expanded.sw?.[i])assert.ok(expanded.sw[i].includes(t));
+            else assert.equal(Number(base.grid[i])<4,t<4);
+        }
+        assert.equal(JSON.stringify(campaignRoundTrip(expanded)),JSON.stringify(expanded));
+    }
+    function campaignRoundTrip(b){return JSON.parse(JSON.stringify(b))}
+});
+test('Actual campaign board: shortcut, forward detour and full loop are playable; loops work with manual port dispatch',{timeout:90000},async()=>{
+    const server=http.createServer(async(req,res)=>{const f=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!/^[a-z0-9.-]+\.(js|css|html)$/.test(f)){res.writeHead(404);res.end();return}try{res.setHeader('content-type',f.endsWith('.html')?'text/html':f.endsWith('.css')?'text/css':'application/javascript');res.end(await fs.readFile(path.join(root,f)))}catch{res.writeHead(404);res.end()}});
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+    const errors=[];try{const page=await browser.newPage({locale:'pl-PL',viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});page.on('pageerror',err=>errors.push(String(err)));await page.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
+      const outcomes=await page.evaluate(()=>{
+        function to(i,need){for(let j=0;j<5&&tiles[i]!==need;j++){const opts=l.sw?.[i];const sign=opts&&opts[(opts.indexOf(tiles[i])+opts.length-1)%opts.length]===need?-1:1;rotate(i,sign)}if(tiles[i]!==need&&!occupied.has(i))throw Error('wrong turn '+i)}
+        function solve(kind,repeat=false){const d=l.optionalLoop,s=l.services[d.train];if(kind==='loop'){to(d.left,5);to(d.right,d.exit)}else if(kind==='detour'){to(d.left,Number(s.alternative.turns[s.alternative.path.indexOf(d.left)]));to(d.right,Number(s.alternative.turns[s.alternative.path.indexOf(d.right)]))}else{to(d.left,5);to(d.right,5)}
+          for(const [i,{need}] of corrections())to(i,need);depart();
+          for(let step=0;step<16000&&mode==='run';step++){
+            for(const [i,{need}] of corrections())to(i,need);
+            if(repeat){const laps=fleet[d.train].log.filter(e=>e.i===d.right).length;if(laps===1&&!occupied.has(d.right))to(d.right,d.exit);}
+            const next=nextPortDispatch();if(next&&fleet[next.id-1].arrived&&portDispatchStatus(next).ready)manualDispatch();
+            advance(.025);
+          }
+          const f=fleet[d.train];return {mode,issue,fields:f.passed.size,points:points().total,chosen:f.chosen===f.route.loopAlternative?'loop':f.chosen===f.route.alternative?'detour':'direct',expected:f.route.loopAlternative.path.length,visited:f.log.length};
+        }
+        // Play all three options on exactly the same geometry.
+        for(let i=0;i<4;i++)awardCampaign(campaignProgress,'city',i,1,100);startCampaign('city',4);const direct=solve('direct');retry();const detour=solve('detour');retry();const loop=solve('loop');retry();const twice=solve('loop',true);
+        for(let i=4;i<8;i++)awardCampaign(campaignProgress,'city',i,1,100);for(let i=0;i<8;i++)awardCampaign(campaignProgress,'mountain',i,1,100);startCampaign('port',0);const port=solve('loop');for(let i=1;i<7;i++)awardCampaign(campaignProgress,'port',i,1,100);startCampaign('port',7);const threeTrains=solve('loop');
+        startTraining(10);return {direct,detour,loop,twice,port,threeTrains,classicUnchanged:!l.optionalLoop};
+      });
+      for(const key of ['direct','detour','loop','twice','port','threeTrains'])assert.equal(outcomes[key].mode,'won',key+': '+JSON.stringify(outcomes[key]));assert.equal(outcomes.loop.chosen,'loop');assert.equal(outcomes.port.chosen,'loop');assert.ok(outcomes.direct.fields<outcomes.detour.fields&&outcomes.detour.fields<outcomes.loop.fields,JSON.stringify(outcomes));assert.ok(outcomes.loop.visited>outcomes.loop.fields);assert.equal(outcomes.twice.fields,outcomes.loop.fields);assert.ok(outcomes.twice.visited>outcomes.loop.visited);assert.ok(outcomes.classicUnchanged);assert.deepEqual(errors,[]);
+    }finally{await browser.close();await new Promise(r=>server.close(r))}
+});

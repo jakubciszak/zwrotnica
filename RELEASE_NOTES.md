@@ -1,13 +1,13 @@
-# Zwrotnica / Switchyard 0.7.7
+# Zwrotnica / Switchyard 0.7.8
 
 **PL**
-- Jednorazowe okno „Co nowego?” po aktualizacji Androida; historia zmian dostępna w menu.
-- Opcjonalne sprawdzanie opublikowanej wersji w Google Play, bez logowania. Po włączeniu aplikacja sprawdza aktualizacje w menu i pokazuje dyskretną informację o nowszym wydaniu. Instalację obsługuje Google Play.
-- Żadnej zmiany zapisanych postępów ani zasad gry.
+- Trzy możliwe drogi na trasach kampanii z objazdem: skrót, objazd i pełna pętla (w misjach górskich nadal wymagane odwiedzenie objazdu).
+- Trzydrożne rozjazdy z oznaczeniem i podpowiedziami. Punkty za każde nowe pole, bez premii za wielokrotne okrążenia.
+- Zachowane układy plansz oraz postępy; klasyczny tryb i online bez zmian.
 
 **EN**
-- One-time “What's new?” screen after an Android update; release history accessible from the menu.
-- Optional account-free checks for published Play versions. Enable checks to see a discreet update notice in the main menu. Google Play handles installation.
-- Saved progress and gameplay rules are unchanged.
+- Three viable routes on campaign boards with detours: shortcut, detour and full loop (mountain missions still require their detour).
+- Marked three-way switches and hints. Score new tiles, without farming repeated laps.
+- Layouts and progress preserved; classic and online rules unchanged.
 
-Android 8+. Version code 18. Internal test build; not a public Play production rollout.
+Android 8+. Version code 19. Internal test build; not a public Play production rollout.

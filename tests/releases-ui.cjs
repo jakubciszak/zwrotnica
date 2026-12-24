@@ -7,7 +7,9 @@ const {chromium}=require('playwright');
 const origin='https://appassets.androidplatform.net';
 const feedUrl='https://switchyard.srv1201847.hstgr.cloud/api/v1/play-release';
 const assetTypes={html:'text/html',js:'application/javascript',css:'text/css'};
-const newer={schema:1,internal:{code:19,version:'0.7.8'},production:null};
+const manifest=require('node:fs').readFileSync(join(__dirname,'../android/src/main/AndroidManifest.xml'),'utf8');
+const code=Number(/android:versionCode="(\d+)"/.exec(manifest)[1]),version=/android:versionName="([^"]+)"/.exec(manifest)[1];
+const nextVersion='99.0.0',newer={schema:1,internal:{code:code+1,version:nextVersion},production:null};
 test('Release notes on actual mobile UI: local one-time upgrade, fresh/side-loaded installs, opt-in anonymous update checks, strict feed, retry and revocation',{timeout:90000},async()=>{
     const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
     const errors=[];
@@ -27,7 +29,7 @@ test('Release notes on actual mobile UI: local one-time upgrade, fresh/side-load
         });
         if(prior!==null)await context.addInitScript(n=>{if(!localStorage.getItem('zwrotnica:release:seen'))localStorage.setItem('zwrotnica:release:seen',String(n))},prior);
         const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));
-        async function native(){await page.evaluate(([updated,play])=>window.postMessage('switchyard-native-release:18:'+(updated?1:0)+':'+(play?1:0),location.origin),[updated,play]);await page.waitForFunction(()=>releaseInstall!==null);}
+        async function native(){await page.evaluate(([updated,play,code])=>window.postMessage('switchyard-native-release:'+code+':'+(updated?1:0)+':'+(play?1:0),location.origin),[updated,play,code]);await page.waitForFunction(()=>releaseInstall!==null);}
         await page.goto(origin+'/assets/index.html');await native();await page.locator('#home:not([hidden])').waitFor();
         return {page,context,calls,native,respond(value,code=200){response=value;status=code;},delay(p){hold=p;}};
     }
@@ -36,20 +38,20 @@ test('Release notes on actual mobile UI: local one-time upgrade, fresh/side-load
         const p=upgraded.page;
         await p.getByRole('heading',{name:'Co nowego?',exact:true}).waitFor();
         assert.equal(await p.locator('#modal').evaluate(e=>e.open),true);
-        assert.match(await p.locator('#content').innerText(),/0\.7\.7/);
+        assert.ok((await p.locator('#content').innerText()).includes(version));
         assert.equal(upgraded.calls.length,0);
-        assert.equal(await p.evaluate(()=>localStorage.getItem('zwrotnica:release:seen')),'18');
+        assert.equal(await p.evaluate(()=>localStorage.getItem('zwrotnica:release:seen')),String(code));
         await p.locator('#releaseBack').tap();await p.reload();await upgraded.native();
         assert.equal(await p.locator('#modal').evaluate(e=>e.open),false);
         assert.equal(upgraded.calls.length,0);
         await p.locator('#homeRelease').tap();await p.locator('#releaseToggle').tap();
-        await p.getByText('W Google Play opublikowano: 0.7.8',{exact:false}).waitFor();
+        await p.getByText('W Google Play opublikowano: '+nextVersion,{exact:false}).waitFor();
         assert.equal(upgraded.calls.length,1);const request=upgraded.calls[0];
         assert.equal(request.url,feedUrl);assert.equal(request.method,'GET');assert.equal(request.body,null);
         assert.equal(request.headers.authorization,undefined);assert.equal(request.headers.cookie,undefined);assert.equal(request.headers.referer,undefined);
         assert.equal(await p.locator('#releaseStore').getAttribute('href'),'https://play.google.com/store/apps/details?id=pl.zwrotnica.game');
         await p.locator('#releaseBack').tap();await p.locator('#homeUpdate').waitFor({state:'visible'});
-        assert.match(await p.locator('#homeUpdate').innerText(),/0\.7\.8/);
+        assert.ok((await p.locator('#homeUpdate').innerText()).includes(nextVersion));
         await p.locator('#homeUpdate').tap();await p.locator('#releaseToggle').tap();
         assert.equal(await p.locator('#releaseStore').isHidden(),true);
         await p.locator('#releaseBack').tap();assert.equal(await p.locator('#homeUpdate').isHidden(),true);
@@ -59,11 +61,11 @@ test('Release notes on actual mobile UI: local one-time upgrade, fresh/side-load
 
         const fresh=await open('en-GB',false);
         assert.equal(await fresh.page.locator('#modal').evaluate(e=>e.open),false);assert.equal(fresh.calls.length,0);
-        fresh.respond({schema:1,internal:{code:18,version:'0.7.7'},production:{code:20,version:'0.8.0'}});
+        fresh.respond({schema:1,internal:{code,version},production:{code:code+2,version:nextVersion}});
         await fresh.page.locator('#homeRelease').tap();await fresh.page.locator('#releaseCheck').tap();
         await fresh.page.getByText('No newer published release announced.',{exact:true}).waitFor();
         assert.equal(await fresh.page.locator('#releaseStore').isHidden(),true);
-        fresh.respond({schema:1,internal:{code:19,version:'malicious <script>'}});
+        fresh.respond({schema:1,internal:{code:code+1,version:'malicious <script>'}});
         await fresh.page.locator('#releaseCheck').tap();await fresh.page.getByText('Could not check. Try again.',{exact:true}).waitFor();
         assert.equal(await fresh.page.locator('#releaseStore').isHidden(),true);
         fresh.respond(newer);let complete;fresh.delay(new Promise(r=>complete=r));
