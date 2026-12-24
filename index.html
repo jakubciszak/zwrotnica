@@ -52,7 +52,8 @@
     </div>
     <main hidden>
         <header>
-            <h1 aria-label="Zwrotnica"><button id="gameHome" title="Menu główne" aria-label="Menu główne"><canvas id="logo"></canvas></button></h1>
+            <h1 aria-label="Zwrotnica"><canvas id="logo" aria-hidden="true"></canvas></h1>
+            <button type="button" class="key small" id="gameHome" title="Menu główne" aria-label="Menu główne"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 2 10h3v11h5v-6h4v6h5V10h3z"/></svg><span>Menu</span></button>
             <nav aria-label="Ustawienia gry">
                 <button class="key small" id="language" title="Zmień język" aria-label="Zmień język">PL</button>
                 <button class="key small" id="zoom" hidden title="Powiększ planszę" aria-label="Powiększ planszę" aria-pressed="false"><canvas data-icon="zoom"></canvas></button>

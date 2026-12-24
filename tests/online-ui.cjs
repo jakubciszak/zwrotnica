@@ -69,7 +69,20 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
             },long);
             await page.waitForFunction(local=>SwitchyardOnline.status().includes(local?'Score stays':document.documentElement.lang==='en'?'Score submitted':'Wynik zapisany'),local);
         }
-        await a.page.getByRole('button',{name:'Play daily challenge'}).click();assert.equal(await a.page.locator('#hint').isDisabled(),true);await complete(a.page);
+        async function pauseViaHome(page){
+            await page.locator('#grid button:enabled').first().tap();
+            const networkBefore=network.length;
+            await page.locator('#gameHome').tap();assert.equal(await page.locator('main').isHidden(),true);
+            const snapshot=await page.evaluate(()=>({mode,moves,remaining,challenge:SwitchyardOnline.config(),paused}));
+            assert.ok(snapshot.paused&&snapshot.moves>0&&snapshot.challenge);
+            await page.waitForTimeout(80);
+            assert.deepEqual(await page.evaluate(()=>({mode,moves,remaining,challenge:SwitchyardOnline.config(),paused})),snapshot);
+            assert.equal(network.length,networkBefore);
+            await page.locator('#homePlay').tap();assert.equal(await page.evaluate(()=>paused),false);
+            assert.equal(await page.evaluate(()=>moves),snapshot.moves);
+            assert.deepEqual(await page.evaluate(()=>SwitchyardOnline.config()),snapshot.challenge);
+        }
+        await a.page.getByRole('button',{name:'Play daily challenge'}).click();await pauseViaHome(a.page);assert.equal(await a.page.locator('#hint').isDisabled(),true);await complete(a.page);
         // Open the panel from the run afterward; wait result dialog first.
         await a.page.waitForFunction(()=>document.querySelector('#modal[open]')!==null);await a.page.evaluate(()=>{dismiss();SwitchyardOnline.open();});
         await a.page.getByRole('button',{name:'New duel'}).waitFor();
@@ -108,7 +121,7 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
         await c.page.getByRole('button',{name:'New duel'}).waitFor();await c.page.getByLabel('Duel level').selectOption('6');await c.page.getByRole('button',{name:'New duel'}).click();
         await c.page.getByLabel('Duel code').waitFor();const familyCode=await c.page.getByLabel('Duel code').inputValue();
         await d.page.getByLabel('Kod zaproszenia').fill(familyCode);await d.page.getByRole('button',{name:'Dołącz',exact:true}).click();
-        await d.page.getByRole('button',{name:'Graj / popraw wynik'}).click();await complete(d.page,true);
+        await d.page.getByRole('button',{name:'Graj / popraw wynik'}).click();await pauseViaHome(d.page);await complete(d.page,true);
         await c.page.getByRole('button',{name:'Play / improve score'}).click();await complete(c.page);
         await c.page.waitForFunction(()=>document.querySelector('#modal[open]')!==null);await c.page.evaluate(()=>{dismiss();SwitchyardOnline.open();});
         await c.page.getByText('Winner:',{exact:false}).waitFor();await onlineLayout(c.page,393,873,2);

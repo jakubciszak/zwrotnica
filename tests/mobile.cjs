@@ -50,6 +50,26 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             assert.equal(await page.locator('h1').getAttribute('aria-label'),title);
             assert.equal(await page.locator('#levelLabel').textContent(),language==='pl'?'Miasto':'City');
             assert.ok(await page.locator('#grid button').count()>0);
+            // In-game home is separate from the logo; it stays directly reachable
+            // in a narrow portrait and landscape, without opening settings.
+            for(const [width,height] of [[320,720],[393,873],[873,393],[640,360]]){
+                await page.setViewportSize({width,height});
+                await page.waitForTimeout(30);
+                assert.ok(await page.locator('#gameHome').evaluate(b=>{
+                    const r=b.getBoundingClientRect(),at=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+                    return r.height>=44&&r.width>=44&&r.x>=0&&r.right<=innerWidth&&r.y>=0&&r.bottom<=innerHeight&&b.contains(at);
+                }),width+'×'+height);
+            }
+            await page.setViewportSize({width:393,height:873});
+            await page.locator('#mobileMenu').tap();await page.locator('#difficulty').tap();
+            assert.match(await page.locator('.pace-note').innerText(),language==='pl'?/prędkość pociągów względem poziomu Normalnego/:/train speed relative to Normal difficulty/);
+            const base=await page.evaluate(()=>timetable(level,'normal').speed);
+            for(const [id,mult] of [['easy',.75],['hard',1.35],['normal',1]]){
+                assert.ok((await page.locator('[data-pace="'+id+'"] strong').innerText()).includes('×'+mult.toLocaleString(language==='pl'?'pl-PL':'en-US',{minimumFractionDigits:2})));
+                await page.locator('[data-pace="'+id+'"]').tap();
+                assert.equal(await page.evaluate(()=>speed),base*mult);
+                if(id!=='normal'){await page.locator('#mobileMenu').tap();await page.locator('#difficulty').tap()}
+            }
             const initial=await page.evaluate(()=>l.grid);
             await page.locator('#levels').tap();
             assert.equal(await page.locator('#modalName').innerText(),language==='pl'?'Kampanie i trening':'Campaigns and practice');
@@ -158,6 +178,7 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             const before=await page.evaluate(()=>({moves,remaining}));
             await page.locator('#gameHome').tap();
             assert.equal(await page.locator('main').isHidden(),true);
+            assert.equal(await page.locator('#homePlayHint').innerText(),language==='pl'?'Wznów bieżącą trasę':'Resume current route');
             assert.equal(await page.evaluate(()=>paused),true);
             await page.waitForTimeout(100);
             assert.equal(await page.evaluate(()=>moves),before.moves);

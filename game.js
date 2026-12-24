@@ -110,7 +110,7 @@ function showHome(){
     $('#homeCampaignHint').textContent=country.cities.map(tr).join(' → ');
     $('#homePlayLabel').textContent=tr(hasProgress()?'Kontynuuj':'Zagraj');
     const last=campaignProgress.last;
-    $('#homePlayHint').textContent=onlineActive()?tr('Wróć do wyzwania'):hasProgress()&&last?.id&&last.id!=='classic'&&campaignById(last.id)?tr(campaignCity(last.id))+' '+(Math.max(0,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)))+1)+' / 8':tr(hasProgress()?'Wróć na swoją trasę':'Twój pierwszy odjazd');
+    $('#homePlayHint').textContent=onlineActive()?tr('Wróć do wyzwania'):['count','run'].includes(mode)?tr('Wznów bieżącą trasę'):hasProgress()&&last?.id&&last.id!=='classic'&&campaignById(last.id)?tr(campaignCity(last.id))+' '+(Math.max(0,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)))+1)+' / 8':tr(hasProgress()?'Wróć na swoją trasę':'Twój pierwszy odjazd');
     homeScreen.scrollTop=0;
     paintHomeTrain();if(homeVisits===1)animateHomeTrain();
     $('#homePlay').focus({preventScroll:true});
@@ -1492,25 +1492,28 @@ function chooseDifficulty(back=dismiss){
     const running=mode==='count'||mode==='run';
     const options=Object.entries(difficulties).map(([id,settings])=>{
         const {limit}=timetable(level,id);
-        const rate=settings.speed.toLocaleString(tr('pl-PL'),{minimumFractionDigits:2});
+        const rate=settings.speed.toLocaleString(tr('pl-PL'),{minimumFractionDigits:2,maximumFractionDigits:2});
+        const paceText=tr(id==='easy'?'25% wolniej':id==='hard'?'35% szybciej':'Tempo bazowe');
         const selected=id===difficulty;
         return '<button class="key pace '+(selected?'gold':'')+'" data-pace="'+id+'" aria-pressed="'+selected+'">'+
-            '<span>'+tr(settings.name)+tr('</span><span>Start po ')+limit+' s</span><strong>×'+rate+'</strong></button>';
+            '<span>'+tr(settings.name)+'</span><span>'+limit+' s</span><strong>×'+rate+'<small>'+paceText+'</small></strong></button>';
     }).join('');
-    show(tr('Poziom trudności'),tr('<p>Odjazd i prędkość na poziomie ')+(level+1)+'</p>'+options+
+    show(tr('Poziom trudności'),tr('<p>Odjazd i prędkość na poziomie ')+(level+1)+'</p>'+
+        '<div class="pace-note">'+tr('Mnożnik × oznacza prędkość pociągów względem poziomu Normalnego. ×1,00 to prędkość bazowa (100%).')+'</div>'+
+        '<div class="pace-head" aria-hidden="true"><span>'+tr('Trudność')+'</span><span>'+tr('Do odjazdu')+'</span><span>'+tr('Prędkość')+'</span></div>'+options+
         '<p>'+(running?tr('Zmiana trudności rozpocznie tę samą planszę od początku.'):tr('Zegar ruszy po pierwszym obrocie toru.'))+'</p>'+
         choice('back',tr('Wróć do gry'),false),back);
     for(const button of modal.querySelectorAll('[data-pace]')){
         button.onclick=()=>{
-            if(difficulty===button.dataset.pace){dismiss();return}
+            if(difficulty===button.dataset.pace){back();return}
             const fromHome=homeVisible();
             difficulty=button.dataset.pace;
             save();
             retry();
-            if(fromHome)showHome();
+            if(fromHome){showHome();back()}
         };
     }
-    $('#back').onclick=dismiss;
+    $('#back').onclick=back;
 }
 function newBoard(){
     if(onlineActive()||campaignId)return;
