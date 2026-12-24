@@ -60,19 +60,20 @@ test('purchases persist atomically, unlock prerequisites, three ranks and equipm
     assert.equal(api.workshopBalance(api.loadCampaignProgress()),api.workshopBalance(p));
     assert.deepEqual(Array.from(api.workshopEquipment(api.loadCampaignProgress(),'pt47')),['precision','departure','brake']);
 });
-test('freight bonus can only be purchased on freight-capable locomotives, with sequential ranks',()=>{
+test('freight bonus is bought for the country and can only be equipped on freight locomotives, with sequential ranks',()=>{
     const api=context();let p=api.createCampaignProgress(null);
     for(let i=0;i<41;i++){const {id,stage}=api.campaignResume(p);api.awardCampaign(p,id,stage,3,200);}
-    assert.equal(api.workshopPurchase(p,'classic','freight'),null);
-    assert.equal(api.workshopPurchase(p,'pt47','freight'),null);
-    for(let i=1;i<=3;i++){
+    p=api.workshopPurchase(p,'pt47','freight');assert.ok(p);
+    assert.equal(api.workshopEquip(p,'pt47','freight'),null);
+    p=api.workshopEquip(p,'et22','freight');assert.ok(p);
+    for(let i=2;i<=3;i++){
         p=api.workshopPurchase(p,'et22','freight');assert.ok(p);
         assert.equal(api.workshopRanks(p,'et22').freight,i);
     }
     assert.equal(api.workshopPurchase(p,'et22','freight'),null);
     assert.deepEqual(Array.from(api.workshopEquipment(p,'et22')),['freight']);
     const forged=api.createCampaignProgress({...p,upgrades:[...p.upgrades,{skin:'pt47',id:'freight',rank:1,cost:25}]});
-    assert.equal(api.workshopRanks(forged,'pt47').freight,undefined);
+    assert.equal(api.workshopRanks(forged,'pt47').freight,3);
     assert.equal(api.workshopBalance(forged),api.workshopBalance(p));
 });
 
@@ -99,4 +100,25 @@ test('legacy workshop purchases preserve paid balance; new higher prices only ap
     assert.equal(api.workshopBalance(forged),75);
     assert.equal(api.workshopRanks(forged,'pt47').brake,undefined);
     assert.equal(api.workshopRanks(forged,'pt47').warning,undefined);
+});
+
+test('legacy duplicate engine purchases preserve spend and become one reusable maximum rank',()=>{
+    const api=context();
+    const raw={version:1,routes:{city:Array.from({length:8},()=>({stars:3,points:100})),mountain:Array.from({length:8},()=>({stars:3,points:100}))},skin:'classic',
+      upgrades:[{skin:'classic',id:'precision',rank:1,cost:20},{skin:'pt47',id:'precision',rank:1,cost:20},{skin:'pt47',id:'precision',rank:2,cost:35}],
+      equipment:{classic:['precision']}};
+    const old=api.createCampaignProgress(raw,1),p=api.createCampaignProgress(old);
+    assert.equal(p.skin,'pt47');assert.equal(p.workshopVersion,2);
+    assert.equal(api.workshopBalance(p),api.workshopBalance(old));
+    assert.deepEqual(Array.from(p.upgrades,e=>e.cost),[20,20,35]);
+    assert.deepEqual(Array.from(api.workshopEquipment(p,'pt47')),['precision']);
+    assert.equal(api.workshopRanks(p,'ty2').precision,2);
+    let next=api.workshopEquip(p,'ty2','precision');assert.ok(next);
+    assert.equal(api.workshopBalance(next),api.workshopBalance(p));
+    next=api.workshopPurchase(next,'ty2','precision');assert.ok(next);
+    assert.equal(next.upgrades[3].skin,'shared');
+    assert.equal(api.workshopRanks(next,'pt47').precision,3);
+    assert.equal(api.workshopPurchase(next,'pt47','precision'),null);
+    const copy=api.createCampaignProgress({...next,upgrades:[...next.upgrades,next.upgrades[3]]});
+    assert.equal(api.workshopBalance(copy),api.workshopBalance(next));
 });

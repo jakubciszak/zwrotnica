@@ -259,8 +259,9 @@ function selectCampaignCountry(id){
     campaignSkins=makeCampaignSkins();
     return true;
 }
-function createCampaignProgress(saved){
+function createCampaignProgress(saved,workshopVersion=2){
     const data={version:1,locomotiveUnlockVersion:2,retainedLocomotives:[],routes:{},last:null,skin:'classic',upgrades:[],equipment:{},layoutSeed:validLayoutSeed(saved?.layoutSeed)&&saved.version===1?saved.layoutSeed:randomLayoutSeed(),legacyRouteCounts:{}};
+    if(workshopVersion===2)data.workshopVersion=2;
     if(!saved||saved.version!==1)return data;
     for(const c of campaignList){
         const src=saved.routes?.[c.id];
@@ -300,6 +301,7 @@ function createCampaignProgress(saved){
     if(campaignSkins.some(k=>k.id===saved.skin&&k.unlocked(data)))data.skin=saved.skin;
     data.upgrades=normalizeWorkshopPurchases(saved.upgrades,data);
     data.equipment=normalizeWorkshopEquipment(saved.equipment,data);
+    retireGenericSelection(data);
     return data;
 }
 function campaignRoutes(data,id){return data.routes[id]||[]}
@@ -339,10 +341,11 @@ function awardCampaign(data,id,stage,stars,points){
     const routes=(data.routes[id]??=[]),before=routes[stage];
     const gains=!before||stars>before.stars||points>before.points;
     const newRecord=points>(before?.points||0);
-    const previousSkin=new Set(campaignSkins.filter(k=>k.unlocked(data)).map(k=>k.id));
+    const previousSkin=new Set(locomotiveCollection.filter(k=>locomotiveProgress(k,data).unlocked).map(k=>k.id));
     routes[stage]={stars:Math.max(stars,before?.stars||0),points:Math.max(points,before?.points||0)};
     data.last={id,stage:Math.min(Math.max(stage+1,routes.length),campaignUnlocked(data,id))};
-    const unlocks=campaignSkins.filter(k=>k.unlocked(data)&&!previousSkin.has(k.id)).map(k=>k.id);
+    const unlocks=locomotiveCollection.filter(k=>locomotiveProgress(k,data).unlocked&&!previousSkin.has(k.id)).map(k=>k.id);
+    retireGenericSelection(data);
     return {newRecord,gains,unlocks,completedCampaign:routes.length===c.tiers.length&&!before};
 }
 function loadCampaignProgress(){
@@ -373,20 +376,36 @@ function workshopEarned(data){
     const total=campaignTotals(data);
     return 20*total.completed+5*total.stars;
 }
+// Keep each validated historical purchase at its original paid price. Shared
+// ownership grants the strongest rank already bought in a country to every
+// locomotive, without refunding or charging any historic purchase again.
+const sharedWorkshopSkin='shared';
 function normalizeWorkshopPurchases(raw,data){
-    const valid=[],ranks=new Map();let remaining=workshopEarned(data);
+    const valid=[],ranks=new Map(),best=new Map();let remaining=workshopEarned(data);
     if(!Array.isArray(raw))return valid;
+    // Legacy records retain per-model rank continuity and unlock checks.
     for(const entry of raw){
         const skin=campaignSkins.find(s=>s.id===entry?.skin);
         const upgrade=workshopUpgrades.find(u=>u.id===entry?.id);
         const key=skin?.id+':'+upgrade?.id,rank=(ranks.get(key)||0)+1;
-        // Pre-0.7.1 records had no priceVersion. Their original paid prices
-        // remain authoritative; new purchases must match the new price book.
         const priceVersion=entry?.priceVersion===undefined?1:entry.priceVersion;
         const expected=priceVersion===1?upgrade?.legacyCosts[rank-1]:priceVersion===2?upgrade?.costs[rank-1]:undefined;
         if(!skin?.unlocked(data)||!upgrade||!workshopSupports(skin.id,upgrade.id)||rank>3||entry.rank!==rank||!Number.isInteger(expected)||entry.cost!==expected||remaining<entry.cost)continue;
-        ranks.set(key,rank);remaining-=entry.cost;
+        ranks.set(key,rank);best.set(upgrade.id,Math.max(rank,best.get(upgrade.id)||0));remaining-=entry.cost;
         valid.push({skin:skin.id,id:upgrade.id,rank,cost:entry.cost,priceVersion});
+    }
+    if(data.workshopVersion!==2)return valid;
+    // A shared record is a purchase independent of a particular model. A
+    // concurrent older device may have bought a matching legacy rank; keep
+    // both actual paid entries. No extra rank or refund is synthesized.
+    const sharedRanks=new Set();
+    for(const entry of raw){
+        if(entry?.skin!==sharedWorkshopSkin)continue;
+        const upgrade=workshopUpgrades.find(u=>u.id===entry.id);
+        const rank=entry.rank,key=entry.id+':'+rank,previous=best.get(entry.id)||0;
+        if(!upgrade||!Number.isInteger(rank)||rank<1||rank>3||rank>previous+1||entry.priceVersion!==2||entry.cost!==upgrade.costs[rank-1]||remaining<entry.cost||sharedRanks.has(key))continue;
+        sharedRanks.add(key);best.set(entry.id,Math.max(previous,rank));remaining-=entry.cost;
+        valid.push({skin:sharedWorkshopSkin,id:entry.id,rank,cost:entry.cost,priceVersion:2});
     }
     return valid;
 }
@@ -395,7 +414,9 @@ function workshopBalance(data){
 }
 function workshopRanks(data,skin){
     const ranks={};
-    for(const p of normalizeWorkshopPurchases(data.upgrades,data))if(p.skin===skin)ranks[p.id]=p.rank;
+    for(const p of normalizeWorkshopPurchases(data.upgrades,data)){
+        if(data.workshopVersion===2||p.skin===skin)ranks[p.id]=Math.max(ranks[p.id]||0,p.rank);
+    }
     return ranks;
 }
 function workshopOwned(data,skin){return Object.keys(workshopRanks(data,skin))}
@@ -403,18 +424,19 @@ function normalizeWorkshopEquipment(raw,data){
     const equipped={};
     for(const model of campaignSkins.filter(s=>s.unlocked(data))){
         const entries=raw?.[model.id];
-        if(Array.isArray(entries))equipped[model.id]=validWorkshopEquipment(entries,workshopRanks(data,model.id));
+        if(Array.isArray(entries))equipped[model.id]=validWorkshopEquipment(entries,workshopRanks(data,model.id),model.id);
     }
     return equipped;
 }
-function validWorkshopEquipment(entries,ranks){
-    return Array.isArray(entries)?[...new Set(entries.filter(id=>Object.hasOwn(ranks,id)))].slice(0,3):[];
+function validWorkshopEquipment(entries,ranks,skin){
+    return Array.isArray(entries)?[...new Set(entries.filter(id=>Object.hasOwn(ranks,id)&&(skin===undefined||workshopSupports(skin,id))))].slice(0,3):[];
 }
 function workshopEquipment(data,skin){
-    return validWorkshopEquipment(data.equipment?.[skin],workshopRanks(data,skin));
+    return validWorkshopEquipment(data.equipment?.[skin],workshopRanks(data,skin),skin);
 }
 function workshopEquip(data,skin,id){
-    if(!workshopOwned(data,skin).includes(id))return null;
+    const model=campaignSkins.find(s=>s.id===skin);
+    if(!model?.unlocked(data)||!workshopSupports(skin,id)||!workshopOwned(data,skin).includes(id))return null;
     const equipment=normalizeWorkshopEquipment(data.equipment,data),list=equipment[skin]||[];
     if(!list.includes(id)&&list.length===3)return null;
     equipment[skin]=list.includes(id)?list.filter(x=>x!==id):[...list,id];
@@ -422,11 +444,25 @@ function workshopEquip(data,skin,id){
 }
 function workshopPurchase(data,skin,id){
     const model=campaignSkins.find(s=>s.id===skin),upgrade=workshopUpgrades.find(u=>u.id===id);
+    const shared=data.workshopVersion===2;
     const rank=(workshopRanks(data,skin)[id]||0)+1,cost=upgrade?.costs[rank-1];
-    if(!model?.unlocked(data)||!upgrade||!workshopSupports(skin,id)||rank>3||workshopBalance(data)<cost)return null;
-    const next={...data,upgrades:[...normalizeWorkshopPurchases(data.upgrades,data),{skin,id,rank,cost,priceVersion:2}]};
-    if(rank===1&&workshopEquipment(data,skin).length<3)return workshopEquip(next,skin,id);
+    if(!model?.unlocked(data)||!upgrade||(!shared&&!workshopSupports(skin,id))||rank>3||workshopBalance(data)<cost)return null;
+    const next={...data,upgrades:[...normalizeWorkshopPurchases(data.upgrades,data),{skin:shared?sharedWorkshopSkin:skin,id,rank,cost,priceVersion:2}]};
+    if(rank===1&&workshopSupports(skin,id)&&workshopEquipment(data,skin).length<3)return workshopEquip(next,skin,id);
     return next;
+}
+// Generic paint jobs are retired. Once a real model is available, choose
+// the first earned real locomotive and keep any compatible fitted modules.
+function retireGenericSelection(data){
+    if(data.workshopVersion!==2||locomotiveById(data.skin))return;
+    const model=locomotiveCollection.find(m=>locomotiveProgress(m,data).unlocked);
+    if(!model)return;
+    const old=data.skin;
+    data.skin=model.id;
+    if(!Object.hasOwn(data.equipment,model.id)){
+        const fitted=validWorkshopEquipment(data.equipment?.[old],workshopRanks(data,model.id),model.id);
+        if(fitted.length)data.equipment[model.id]=fitted;
+    }
 }
 // Synchronous, isolated country context for validating and merging saves from
 // the other maps without changing the player's selected country or UI.
@@ -436,7 +472,7 @@ function withCampaignCountry(country,fn){
     try{gameCountry=country;selectLocomotiveCountry(country);campaignList=campaignsForCountry(country);campaignSkins=makeCampaignSkins();return fn();}
     finally{gameCountry=prior;selectLocomotiveCountry(prior);campaignList=campaignsForCountry(prior);campaignSkins=makeCampaignSkins();}
 }
-function cloudNormalizeCampaign(country,save){return withCampaignCountry(country,()=>createCampaignProgress(save));}
+function cloudNormalizeCampaign(country,save,workshopVersion=2){return withCampaignCountry(country,()=>createCampaignProgress(save,workshopVersion));}
 function cloudCampaignEmpty(data){return !data||(!Object.values(data.routes||{}).some(r=>r.length)&&!data.upgrades?.length&&!data.retainedLocomotives?.length);}
 function mergeCloudCampaign(country,local,remote){return withCampaignCountry(country,()=>{
     const a=createCampaignProgress(local),b=createCampaignProgress(remote);
