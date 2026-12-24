@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -59,6 +61,18 @@ public final class GameActivity extends Activity {
         game.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if (request.isForMainFrame() && request.hasGesture() && "GET".equals(request.getMethod()) && isPlayListing(uri)) {
+                    // Delegate installation to the official Play Store only.
+                    // No APK download, sideload prompt or arbitrary external URL.
+                    try {
+                        Intent store = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + getPackageName()));
+                        store.setPackage("com.android.vending");
+                        startActivity(store);
+                    } catch (ActivityNotFoundException e) {
+                        Toast.makeText(GameActivity.this, "Google Play unavailable / Google Play niedostępny", Toast.LENGTH_LONG).show();
+                    }
+                    return true;
+                }
                 if (request.isForMainFrame() && request.hasGesture() && "GET".equals(request.getMethod()) && isGoogleLaunch(uri)) {
                     // Google rejects embedded webviews. A direct user click may open
                     // only our one-time HTTPS sign-in launch page in the system browser.
@@ -75,6 +89,8 @@ public final class GameActivity extends Activity {
             }
             @Override public void onPageFinished(WebView view, String url) {
                 if (URL.equals(url)) connectGoogleChannel();
+                Uri page = Uri.parse(url);
+                if (isLocal(page) && "/assets/index.html".equals(page.getPath())) publishReleaseFacts();
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -117,6 +133,27 @@ public final class GameActivity extends Activity {
 
     // A message port is delivered only to the bundled game's origin. Unlike a global
     // JavaScript interface, no public Java methods are exposed to WebView frames.
+    // Send only local boolean installation facts, not raw timestamps or
+    // identifiers, to the bundled page. No networking or new SDK is involved.
+    private void publishReleaseFacts() {
+        try {
+            PackageManager manager = getPackageManager();
+            PackageInfo info = manager.getPackageInfo(getPackageName(), 0);
+            long code = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+            boolean updated = info.lastUpdateTime > info.firstInstallTime;
+            String installer;
+            if (Build.VERSION.SDK_INT >= 30) installer = manager.getInstallSourceInfo(getPackageName()).getInstallingPackageName();
+            else installer = manager.getInstallerPackageName(getPackageName());
+            boolean play = "com.android.vending".equals(installer);
+            String message = "switchyard-native-release:" + code + ":" + (updated ? 1 : 0) + ":" + (play ? 1 : 0);
+            game.postWebMessage(new WebMessage(message), Uri.parse("https://" + HOST));
+        } catch (PackageManager.NameNotFoundException | SecurityException ignored) {
+            // Local changelog remains available even if package information fails.
+        }
+    }
+    private static boolean isPlayListing(Uri uri) {
+        return "https://play.google.com/store/apps/details?id=pl.zwrotnica.game".equals(uri.toString());
+    }
     private void connectGoogleChannel() {
         if (nativePort != null) nativePort.close();
         nativeReady = false;

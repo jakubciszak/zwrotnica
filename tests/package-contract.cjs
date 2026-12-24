@@ -38,3 +38,17 @@ test('Native return accepts only a verified exact HTTPS app link and targeted me
     assert.match(android,/createWebMessageChannel/);assert.match(android,/postWebMessage\(new WebMessage/);assert.match(android,/Uri.parse\("https:\/\/" \+ HOST\)/);assert.doesNotMatch(android,/addJavascriptInterface/);
     const asset=JSON.parse(read('.well-known/assetlinks.json'))[0];assert.equal(asset.target.package_name,'pl.zwrotnica.game');assert.deepEqual(asset.relation,['delegate_permission/common.handle_all_urls']);assert.equal(asset.target.sha256_cert_fingerprints.length,2);
 });
+
+test('Release history matches the Android package, and update links are Play only',()=>{
+    const game=read('game.js'),manifest=read('android/src/main/AndroidManifest.xml'),android=read('android/src/main/java/pl/zwrotnica/game/GameActivity.java');
+    const version=/android:versionCode="(\d+)" android:versionName="([^"]+)"/.exec(manifest);
+    const latest=/const releaseHistory=Object.freeze\(\[\s*\{code:(\d+),version:'([^']+)'/.exec(game);
+    assert.deepEqual(latest.slice(1),version.slice(1));
+    assert.match(android,/request.isForMainFrame\(\) && request.hasGesture\(\) && "GET".equals\(request.getMethod\(\)\) && isPlayListing\(uri\)/);
+    assert.match(android,/store.setPackage\("com.android.vending"\)/);
+    assert.match(android,/market:\/\/details\?id=/);
+    assert.match(android,/lastUpdateTime > info.firstInstallTime/);
+    assert.match(android,/switchyard-native-release/);
+    assert.match(android,/postWebMessage\(new WebMessage\(message\), Uri.parse\("https:\/\/" \+ HOST\)\)/);
+    assert.doesNotMatch(manifest,/REQUEST_INSTALL_PACKAGES/);
+});
