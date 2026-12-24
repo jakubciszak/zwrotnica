@@ -1,13 +1,19 @@
-# Zwrotnica / Switchyard 0.7.4
+# Zwrotnica / Switchyard 0.7.5
 
 **PL**
-- Tryb rodzinny online: prywatny pojedynek po kodzie między dwiema osobami, bez profilu, czatu i publicznego rankingu.
-- Wyzwanie dnia bez konta, z wynikiem pozostającym na urządzeniu.
-- Pojedynki wygasają po dwóch godzinach, nie zapisują się w bazie i można je zakończyć wcześniej. Konta, ranking publiczny oraz opcjonalna kopia kampanii pozostają osobne.
+- Klucze mają kolor i literę stacji, którą odblokowują.
+- Widoczny przycisk Menu w grze, bez utraty bieżącej próby; wyjaśnienie mnożników prędkości.
+- Ulepszenia kupowane raz na kraj, montowane bezpłatnie na zgodnych lokomotywach. Dotychczasowe zakupy zachowane; klasyczne malowania wycofane z kolekcji.
+- Niezależny wybór fryzury, koloru włosów, zarostu i dodatków.
+- Waluty gry: zł (PL), £ (GB), $ (USA). Wartości sald bez zmian.
+- Zgodna migracja zapisów warsztatu i kopii w chmurze. Po migracji kopii zaktualizuj aplikację na wszystkich urządzeniach, aby dalej synchronizować postępy.
 
 **EN**
-- Account-free family mode: private code-invited two-player duels, no profile, chat or public leaderboard.
-- Daily challenge without an account; score stays on the device.
-- Duels live in memory for up to two hours and can be ended early. Account-backed rankings and optional campaign backups remain separate.
+- Keys match their destination station color and letter.
+- Visible in-game Menu button preserving the ongoing attempt; speed multipliers explained.
+- Buy upgrades once per country and fit them free on compatible locomotives. Existing purchases preserved; generic paint rewards retired.
+- Independent hairstyle, hair color, facial hair and accessories.
+- Separate game currencies: PLN, GBP and USD; existing balances unchanged.
+- Safe workshop and cloud backup migration. Update all devices after migrating a cloud backup to continue syncing.
 
-Android 8+. Version code 15. Internal test build; not a public Play production rollout.
+Android 8+. Version code 16. Internal test build; not a public Play production rollout.
