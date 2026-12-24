@@ -462,6 +462,25 @@ canvas{width:auto}
 #workshopModel{width:100%;margin:8px 0;background:#1a2539;color:#fff4d8;border:1px solid #8495ae;border-radius:6px;min-height:44px;font:inherit;padding:5px}
 .workshop-model{display:flex;justify-content:center;padding:8px}
 .workshop-model canvas{width:150px;height:100px}
+.workshop-model canvas{width:210px;height:140px;max-width:100%;object-fit:contain;image-rendering:pixelated}
+.workshop-fitted{background:#203449;border:1px solid #718a91;padding:9px 10px;border-radius:8px;margin:6px 0 12px;text-align:left;color:#e7f2f4}
+.workshop-fitted>strong{display:block;color:#ffdd88;font-size:13px;margin:0 0 6px}
+.workshop-fitted ul{display:grid;gap:4px;padding:0;margin:0;list-style:none}
+.workshop-fitted li{display:flex;align-items:center;gap:6px;font-size:13px;line-height:1.35}
+.workshop-module{color:var(--module-color);background:#26333e;border:1px solid #d5af72;padding:0 5px;border-radius:3px}
+#content .workshop-empty{font-size:13px;color:#c3d2e3;margin:4px 0 10px}
+.workshop-purchase-success{display:grid;gap:7px;margin:9px 0 12px;padding:12px;background:linear-gradient(150deg,#215847,#1d3d4c);color:#e2fff0;border:2px solid #83dba9;border-radius:9px;box-shadow:0 0 0 2px #172f2d}
+.workshop-purchase-success>strong{font-size:20px;color:#c4ffce}
+.workshop-purchase-success>span{font-size:15px;font-weight:800}
+.workshop-transaction{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;border-top:1px solid #779b9b;padding-top:7px}
+.workshop-transaction b{font-size:19px;color:#ffe28c}
+.workshop-transaction span{font-size:14px;font-weight:800}
+.workshop-purchase-success small{font-size:12px}
+.workshop-purchase-success:focus,.workshop-purchase-error:focus{outline:2px solid #d5fce1;outline-offset:3px}
+#content .workshop-purchase-error{color:#ffe7c0;background:#65373e;padding:12px;border:2px solid #d78273;border-radius:8px}
+.workshop-list article.fitted{border-color:#82c3a9}
+.workshop-fitted-tag,.collection-fitted{display:inline-block;font-size:11px;font-weight:800;margin:3px 4px;color:#b9ffcf}
+.workshop-price-gap{display:block;text-align:center;padding:5px;color:#ffcf9c;font-size:12px}
 .workshop-list{display:grid;gap:10px;text-align:left}
 .workshop-list article{background:#1b273d;border:1px solid #7789a2;border-radius:7px;padding:12px}
 .workshop-list article strong{color:#ffe1a0}
