@@ -108,8 +108,8 @@
         const owner=profile.token,allowed=()=>cloudEnabled()&&profile?.token===owner;
         cloudStatus('Synchronizuję…','Syncing…');
         cloudRunning=(async()=>{
-            const {campaigns,format}=await request('/v1/campaigns?format=2','GET',undefined,owner);
-            if(format!==2)throw {status:426};
+            const {campaigns,format}=await request('/v1/campaigns?format=3','GET',undefined,owner);
+            if(format!==3)throw {status:426};
             if(!allowed()||!campaigns||typeof campaigns!=='object')return;
             const conflicts={};let deferred=false;
             for(const country of cloudCountries){
@@ -126,7 +126,7 @@
                     // both sides so a running attempt never changes worlds.
                     if(!sameSave(merged,local)&&country===gameCountry&&!window.SwitchyardGame?.cloudSafe?.()){deferred=true;continue;}
                     if(!sameSave(localCampaign(country),local)){deferred=true;continue;}
-                    const result=await request('/v1/campaigns/'+country+'?format=2','POST',{revision:entry?.revision||0,save:merged},owner);
+                    const result=await request('/v1/campaigns/'+country+'?format=3','POST',{revision:entry?.revision||0,save:merged},owner);
                     if(!allowed())return;
                     if(result.revision!==(entry?.revision||0)+1)throw Error('invalid_revision');
                 }
@@ -150,14 +150,14 @@
         // touching the selected save. A stale revision can never overwrite it.
         if(!archive(country,useCloud?conflict.local:conflict.remote))throw Error('recovery_storage');
         if(useCloud){
-            const latest=await request('/v1/campaigns?format=2','GET',undefined,owner);
-            if(latest.format!==2)throw {status:426};
+            const latest=await request('/v1/campaigns?format=3','GET',undefined,owner);
+            if(latest.format!==3)throw {status:426};
             if(profile?.token!==owner||!cloudEnabled())return;
             const entry=latest.campaigns?.[country];
             if(entry?.revision!==conflict.revision||!sameSave(entry.save,conflict.remote))throw {status:409};
             if(!applyCloud(country,conflict.remote,conflict.local))throw Error('local_changed');
         }else{
-            const result=await request('/v1/campaigns/'+country+'?format=2','POST',{revision:conflict.revision,save:conflict.local},owner);
+            const result=await request('/v1/campaigns/'+country+'?format=3','POST',{revision:conflict.revision,save:conflict.local},owner);
             if(result.revision!==conflict.revision+1)throw Error('invalid_revision');
         }
         if(profile?.token===owner&&cloudEnabled()){delete cloudConflicts[country];await cloudSync();}

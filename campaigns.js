@@ -259,9 +259,9 @@ function selectCampaignCountry(id){
     campaignSkins=makeCampaignSkins();
     return true;
 }
-function createCampaignProgress(saved,workshopVersion=2){
+function createCampaignProgress(saved,workshopVersion=3){
     const data={version:1,locomotiveUnlockVersion:2,retainedLocomotives:[],routes:{},last:null,skin:'classic',upgrades:[],equipment:{},layoutSeed:validLayoutSeed(saved?.layoutSeed)&&saved.version===1?saved.layoutSeed:randomLayoutSeed(),legacyRouteCounts:{}};
-    if(workshopVersion===2)data.workshopVersion=2;
+    if(workshopVersion>=2)data.workshopVersion=workshopVersion;
     if(!saved||saved.version!==1)return data;
     for(const c of campaignList){
         const src=saved.routes?.[c.id];
@@ -269,7 +269,12 @@ function createCampaignProgress(saved,workshopVersion=2){
         const routes=[];
         for(const v of src.slice(0,c.tiers.length)){
             if(!v||!Number.isInteger(v.stars)||v.stars<1||v.stars>3)break;
-            routes.push({stars:v.stars,points:Number.isSafeInteger(v.points)&&v.points>=0?v.points:0});
+            const points=Number.isSafeInteger(v.points)&&v.points>=0?v.points:0;
+            const route={stars:v.stars,points};
+            // Missing reward is historical: 20 units already earned. Never
+            // reinterpret legacy points under the new, higher scoring scale.
+            if(workshopVersion===3&&saved.workshopVersion===3&&Number.isInteger(v.reward)&&v.reward>=15&&v.reward<=25&&v.reward!==20)route.reward=v.reward;
+            routes.push(route);
         }
         data.routes[c.id]=routes;
     }
@@ -335,18 +340,34 @@ function campaignTotals(data){
     }
     return {stars,points,completed,campaigns,perfect,total:campaignList.reduce((n,c)=>n+c.tiers.length,0)};
 }
-function awardCampaign(data,id,stage,stars,points){
+// Normalize the base points against the tier's board and a normal-speed
+// planning budget. Equipment points never multiply currency. A completed
+// route grants 15–25 units plus five per best star: improving a record only
+// pays the difference, even after changing difficulty or equipment.
+function campaignScoreReward(tier,score){
+    if(!levels[tier]||!Number.isFinite(score)||score<0)return 15;
+    const {w,h,trains}=levels[tier];
+    const benchmark=600+10*(w+h)*trains+4*timetable(tier,'normal').limit+(tier>=6?150:0)+(tier>=13?100:0);
+    return 15+Math.max(0,Math.min(10,Math.floor((score/benchmark-.5)*10/.5)));
+}
+const campaignRouteReward=r=>r?Number.isInteger(r.reward)?r.reward:20:0;
+function awardCampaign(data,id,stage,stars,points,economyScore){
     const c=campaignById(id);
     if(!c||!campaignAvailable(data,id)||!Number.isInteger(stage)||stage<0||stage>campaignUnlocked(data,id)||!Number.isInteger(stars)||stars<1||stars>3||!Number.isSafeInteger(points)||points<0)return null;
     const routes=(data.routes[id]??=[]),before=routes[stage];
-    const gains=!before||stars>before.stars||points>before.points;
+    let gains=!before||stars>before.stars||points>before.points;
     const newRecord=points>(before?.points||0);
     const previousSkin=new Set(locomotiveCollection.filter(k=>locomotiveProgress(k,data).unlocked).map(k=>k.id));
     routes[stage]={stars:Math.max(stars,before?.stars||0),points:Math.max(points,before?.points||0)};
+    if(data.workshopVersion===3){
+        const earned=Math.max(campaignRouteReward(before),economyScore===undefined?20:campaignScoreReward(c.tiers[stage],economyScore));
+        if(earned!==20)routes[stage].reward=earned;
+        gains=gains||earned>campaignRouteReward(before);
+    }
     data.last={id,stage:Math.min(Math.max(stage+1,routes.length),campaignUnlocked(data,id))};
     const unlocks=locomotiveCollection.filter(k=>locomotiveProgress(k,data).unlocked&&!previousSkin.has(k.id)).map(k=>k.id);
     retireGenericSelection(data);
-    return {newRecord,gains,unlocks,completedCampaign:routes.length===c.tiers.length&&!before};
+    return {newRecord,gains,unlocks,routeGain:campaignRouteReward(routes[stage])-campaignRouteReward(before),starGain:5*(routes[stage].stars-(before?.stars||0)),completedCampaign:routes.length===c.tiers.length&&!before};
 }
 function loadCampaignProgress(){
     try{return createCampaignProgress(JSON.parse(localStorage.getItem(campaignStorageKey())))}catch{return createCampaignProgress(null)}
@@ -355,8 +376,8 @@ function saveCampaignProgress(data){
     try{localStorage.setItem(campaignStorageKey(),JSON.stringify(data));if(typeof window!=='undefined')window.SwitchyardOnline?.campaignChanged?.();return true}catch{return false}
 }
 
-// Gold is earned from existing canonical campaign achievements, not from
-// replayable score events. Purchases live in the same versioned country save.
+// Currency is earned from best route achievements, not replayable score events.
+// Purchases and bounded route rewards live in the same versioned country save.
 const workshopUpgrades=Object.freeze([
     {id:'precision',name:'Precyzyjny rozjazd',description:'Premia za pierwszy poprawny przejazd każdego składu przez rozjazd: +10 / 20 / 30%.',legacyCosts:Object.freeze([20,35,55]),costs:Object.freeze([45,90,150])},
     {id:'switchman',name:'Automatyczny nastawniczy',description:'Ustaw najbliższy dostępny błędny rozjazd dla wybranego składu. 1 / 2 / 3 użycia na trasę.',legacyCosts:Object.freeze([35,55,80]),costs:Object.freeze([65,125,200])},
@@ -373,8 +394,7 @@ const workshopUpgrades=Object.freeze([
 const workshopFreightModels=new Set(['ty2','et22','dragon','ty51','et21','st44','gb-9f','gb-class66','gb-8f','gb-class92','gb-class99','us-bigboy','us-sd40','us-es44','us-up428','us-it1565','us-et44']);
 const workshopSupports=(skin,id)=>id!=='freight'||workshopFreightModels.has(skin);
 function workshopEarned(data){
-    const total=campaignTotals(data);
-    return 20*total.completed+5*total.stars;
+    return campaignList.reduce((sum,c)=>sum+campaignRoutes(data,c.id).reduce((n,r)=>n+campaignRouteReward(r)+5*r.stars,0),0);
 }
 // Keep each validated historical purchase at its original paid price. Shared
 // ownership grants the strongest rank already bought in a country to every
@@ -394,7 +414,7 @@ function normalizeWorkshopPurchases(raw,data){
         ranks.set(key,rank);best.set(upgrade.id,Math.max(rank,best.get(upgrade.id)||0));remaining-=entry.cost;
         valid.push({skin:skin.id,id:upgrade.id,rank,cost:entry.cost,priceVersion});
     }
-    if(data.workshopVersion!==2)return valid;
+    if(!(data.workshopVersion>=2))return valid;
     // A shared record is a purchase independent of a particular model. A
     // concurrent older device may have bought a matching legacy rank; keep
     // both actual paid entries. No extra rank or refund is synthesized.
@@ -415,7 +435,7 @@ function workshopBalance(data){
 function workshopRanks(data,skin){
     const ranks={};
     for(const p of normalizeWorkshopPurchases(data.upgrades,data)){
-        if(data.workshopVersion===2||p.skin===skin)ranks[p.id]=Math.max(ranks[p.id]||0,p.rank);
+        if(data.workshopVersion>=2||p.skin===skin)ranks[p.id]=Math.max(ranks[p.id]||0,p.rank);
     }
     return ranks;
 }
@@ -444,7 +464,7 @@ function workshopEquip(data,skin,id){
 }
 function workshopPurchase(data,skin,id){
     const model=campaignSkins.find(s=>s.id===skin),upgrade=workshopUpgrades.find(u=>u.id===id);
-    const shared=data.workshopVersion===2;
+    const shared=data.workshopVersion>=2;
     const rank=(workshopRanks(data,skin)[id]||0)+1,cost=upgrade?.costs[rank-1];
     if(!model?.unlocked(data)||!upgrade||(!shared&&!workshopSupports(skin,id))||rank>3||workshopBalance(data)<cost)return null;
     const next={...data,upgrades:[...normalizeWorkshopPurchases(data.upgrades,data),{skin:shared?sharedWorkshopSkin:skin,id,rank,cost,priceVersion:2}]};
@@ -454,7 +474,7 @@ function workshopPurchase(data,skin,id){
 // Generic paint jobs are retired. Once a real model is available, choose
 // the first earned real locomotive and keep any compatible fitted modules.
 function retireGenericSelection(data){
-    if(data.workshopVersion!==2||locomotiveById(data.skin))return;
+    if(!(data.workshopVersion>=2)||locomotiveById(data.skin))return;
     const model=locomotiveCollection.find(m=>locomotiveProgress(m,data).unlocked);
     if(!model)return;
     const old=data.skin;
@@ -472,7 +492,7 @@ function withCampaignCountry(country,fn){
     try{gameCountry=country;selectLocomotiveCountry(country);campaignList=campaignsForCountry(country);campaignSkins=makeCampaignSkins();return fn();}
     finally{gameCountry=prior;selectLocomotiveCountry(prior);campaignList=campaignsForCountry(prior);campaignSkins=makeCampaignSkins();}
 }
-function cloudNormalizeCampaign(country,save,workshopVersion=2){return withCampaignCountry(country,()=>createCampaignProgress(save,workshopVersion));}
+function cloudNormalizeCampaign(country,save,workshopVersion=3){return withCampaignCountry(country,()=>createCampaignProgress(save,workshopVersion));}
 function cloudCampaignEmpty(data){return !data||(!Object.values(data.routes||{}).some(r=>r.length)&&!data.upgrades?.length&&!data.retainedLocomotives?.length);}
 function mergeCloudCampaign(country,local,remote){return withCampaignCountry(country,()=>{
     const a=createCampaignProgress(local),b=createCampaignProgress(remote);
@@ -484,7 +504,12 @@ function mergeCloudCampaign(country,local,remote){return withCampaignCountry(cou
     const routes={};
     for(const c of campaignList){
         const x=campaignRoutes(a,c.id),y=campaignRoutes(b,c.id);
-        if(x.length||y.length)routes[c.id]=Array.from({length:Math.max(x.length,y.length)},(_,i)=>({stars:Math.max(x[i]?.stars||0,y[i]?.stars||0),points:Math.max(x[i]?.points||0,y[i]?.points||0)}));
+        if(x.length||y.length)routes[c.id]=Array.from({length:Math.max(x.length,y.length)},(_,i)=>{
+            const route={stars:Math.max(x[i]?.stars||0,y[i]?.stars||0),points:Math.max(x[i]?.points||0,y[i]?.points||0)};
+            const reward=Math.max(campaignRouteReward(x[i]),campaignRouteReward(y[i]));
+            if(reward!==20)route.reward=reward;
+            return route;
+        });
     }
     const purchases=new Map();
     for(const p of [...a.upgrades,...b.upgrades]){

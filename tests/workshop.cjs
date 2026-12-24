@@ -8,7 +8,7 @@ const source=['levels.js','countries.js','international-locomotives.js','locomot
 function context(){
     const saved=new Map();
     const localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
-    return vm.runInNewContext(source+'\n({createCampaignProgress,awardCampaign,workshopEarned,workshopBalance,workshopPurchase,workshopOwned,workshopRanks,workshopEquip,workshopEquipment,loadCampaignProgress,saveCampaignProgress,selectCampaignCountry,campaignResume})',{localStorage});
+    return vm.runInNewContext(source+'\n({createCampaignProgress,awardCampaign,workshopEarned,workshopBalance,workshopPurchase,workshopOwned,workshopRanks,workshopEquip,workshopEquipment,loadCampaignProgress,saveCampaignProgress,selectCampaignCountry,campaignResume,campaignScoreReward,mergeCloudCampaign})',{localStorage});
 }
 test('gold migrates from real achievements, first clear and incremental best stars only',()=>{
     const api=context(),p=api.createCampaignProgress(null);
@@ -108,7 +108,7 @@ test('legacy duplicate engine purchases preserve spend and become one reusable m
       upgrades:[{skin:'classic',id:'precision',rank:1,cost:20},{skin:'pt47',id:'precision',rank:1,cost:20},{skin:'pt47',id:'precision',rank:2,cost:35}],
       equipment:{classic:['precision']}};
     const old=api.createCampaignProgress(raw,1),p=api.createCampaignProgress(old);
-    assert.equal(p.skin,'pt47');assert.equal(p.workshopVersion,2);
+    assert.equal(p.skin,'pt47');assert.equal(p.workshopVersion,3);
     assert.equal(api.workshopBalance(p),api.workshopBalance(old));
     assert.deepEqual(Array.from(p.upgrades,e=>e.cost),[20,20,35]);
     assert.deepEqual(Array.from(api.workshopEquipment(p,'pt47')),['precision']);
@@ -121,4 +121,48 @@ test('legacy duplicate engine purchases preserve spend and become one reusable m
     assert.equal(api.workshopPurchase(next,'pt47','precision'),null);
     const copy=api.createCampaignProgress({...next,upgrades:[...next.upgrades,next.upgrades[3]]});
     assert.equal(api.workshopBalance(copy),api.workshopBalance(next));
+});
+
+
+test('score-based route currency is capped, better replay earns only a difference, stars remain separate and old purchases survive',()=>{
+    const api=context(),p=api.createCampaignProgress(null);
+    const low=api.awardCampaign(p,'city',0,1,200,200);
+    assert.equal(low.routeGain,15);assert.equal(low.starGain,5);assert.equal(api.workshopBalance(p),20);
+    const high=api.awardCampaign(p,'city',0,3,2000,2000);
+    assert.equal(high.routeGain,10);assert.equal(high.starGain,10);assert.equal(api.workshopBalance(p),40);
+    for(let i=0;i<50;i++){
+        const same=api.awardCampaign(p,'city',0,3,5000+i,2000);
+        assert.equal(same.routeGain,0);assert.equal(same.starGain,0);
+    }
+    assert.equal(api.workshopBalance(p),40);
+    api.awardCampaign(p,'city',1,3,500,500);
+    const balance=api.workshopBalance(p);
+    const purchased=api.workshopPurchase(p,'pt47','precision');
+    assert.ok(purchased);assert.equal(api.workshopBalance(purchased),balance-45);
+    const restored=api.createCampaignProgress(JSON.parse(JSON.stringify(purchased)));
+    assert.equal(api.workshopBalance(restored),balance-45);
+    const legacy=api.createCampaignProgress({...purchased,workshopVersion:2,routes:{city:[{stars:3,points:10000},{stars:3,points:20000}]}});
+    assert.equal(api.workshopBalance(legacy),25);
+    assert.equal(api.workshopRanks(legacy,'pt47').precision,1);
+    const replay=api.awardCampaign(legacy,'city',0,1,100,100);
+    assert.equal(replay.routeGain,0);assert.equal(api.workshopBalance(legacy),25);
+    const upgraded=api.awardCampaign(legacy,'city',0,3,2000,2000);
+    assert.equal(upgraded.routeGain,5);assert.equal(api.workshopBalance(legacy),30);
+    assert.equal(api.workshopBalance(api.createCampaignProgress(JSON.parse(JSON.stringify(legacy)))),30);
+    const best=api.mergeCloudCampaign('pl',p,restored);
+    assert.equal(api.workshopBalance(best),balance-45);
+    api.selectCampaignCountry('gb');assert.equal(api.workshopEarned(api.createCampaignProgress(null)),0);
+});
+
+test('same board reward recognizes efficient base score, not workshop-enhanced points, and scales with tier',()=>{
+    const api=context();
+    assert.ok(api.campaignScoreReward(0,700)>api.campaignScoreReward(0,400));
+    assert.ok(api.campaignScoreReward(19,700)<api.campaignScoreReward(0,700));
+    for(let tier=0;tier<20;tier++){
+        assert.equal(api.campaignScoreReward(tier,0),15);
+        assert.equal(api.campaignScoreReward(tier,10000000),25);
+    }
+    const a=api.createCampaignProgress(null),b=api.createCampaignProgress(null);
+    api.awardCampaign(a,'city',0,2,750,500);api.awardCampaign(b,'city',0,2,500,500);
+    assert.equal(api.workshopEarned(a),api.workshopEarned(b));
 });

@@ -17,7 +17,7 @@ let driverProfile=loadDriver();
 let onlineAccumulator=0;
 let playbackRate=1;
 const playbackRates=[1,2,4];
-let runWorkshop={owned:{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,skin:'classic'};
+let runWorkshop={owned:{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,routeGain:0,starGain:0,skin:'classic'};
 const workshopManual=['switchman','brake','warning','undo'];
 const workshopActive=()=>!onlineActive()&&!practice;
 const workshopRank=id=>workshopActive()?(runWorkshop.owned[id]||0):0;
@@ -491,7 +491,7 @@ function reset(n=level,training=practice,boardData=null){
     $('#difficultyName').textContent=name;
     $('#difficulty').setAttribute('aria-label',tr('Poziom trudności: ')+name+tr('. Zmień trudność'));
     tiles=Array.from(l.grid,v=>v==='.'?-1:Number(v));
-    runWorkshop={owned:workshopActive()?Object.fromEntries(workshopEquipment(campaignProgress,campaignProgress.skin).map(id=>[id,workshopRanks(campaignProgress,campaignProgress.skin)[id]])):{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,skin:campaignProgress.skin};
+    runWorkshop={owned:workshopActive()?Object.fromEntries(workshopEquipment(campaignProgress,campaignProgress.skin).map(id=>[id,workshopRanks(campaignProgress,campaignProgress.skin)[id]])):{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,routeGain:0,starGain:0,skin:campaignProgress.skin};
     $('#workshopPanel').hidden=true;
     mode='ready';moves=0;hints=3;originalPlanningLimit=settings.limit;departureRemaining=0;remaining=limit=originalPlanningLimit+([0,3,6,10][workshopRank('departure')]);
     speed=settings.speed;
@@ -885,8 +885,8 @@ function syncWorkshopControls(){
 }
 function currencyBalanceLabel(){return tr('Saldo: ')+formatGameCurrency(workshopBalance(campaignProgress));}
 function currencyHelpText(){
-    return tr('Pierwsze ukończenie trasy kampanii: {route}. Każda nowa gwiazdka: {star}. Saldo waluty gry ({currency}) jest osobne dla każdego kraju.')
-        .replace('{route}',formatGameCurrency(20)).replace('{star}',formatGameCurrency(5)).replace('{currency}',countryCurrency[gameCountry]);
+    return tr('Za ukończenie trasy: od {min} do {max}, zależnie od punktów bez premii warsztatu i poziomu trasy. Każda nowa gwiazdka: {star}. Powtórka wypłaca tylko różnicę do lepszego wyniku. Saldo ({currency}) jest osobne dla każdego kraju.')
+        .replace('{min}',formatGameCurrency(15)).replace('{max}',formatGameCurrency(25)).replace('{star}',formatGameCurrency(5)).replace('{currency}',countryCurrency[gameCountry]);
 }
 function updateWorkshopHome(){
     $('#homeGold').textContent=formatGameCurrency(workshopBalance(campaignProgress))+' · '+tr('Ulepsz lokomotywy');
@@ -1225,7 +1225,14 @@ function endGame(win){
             collectionUnread();
             const beforeRewards=new Set(earnedRewardKeys());
             const beforeRegions=new Set(campaignList.filter(c=>campaignAvailable(campaignProgress,c.id)).map(c=>c.id));
-            const result=awardCampaign(campaignProgress,campaignId,campaignStage,rating(),points().total);
+            const score=points();
+            // The score uses actual countdown seconds; conversion to currency
+            // uses the same fraction of the normal planning budget on every
+            // difficulty and ignores point multipliers from owned upgrades.
+            const economyScore=score.fields*fieldPoints+score.station+score.bridge+score.efficiency+
+                4*Math.floor(score.seconds*timetable(level,'normal').limit/originalPlanningLimit);
+            const result=awardCampaign(campaignProgress,campaignId,campaignStage,rating(),score.total,economyScore);
+            runWorkshop.routeGain=result?.routeGain||0;runWorkshop.starGain=result?.starGain||0;
             runWorkshop.goldGain=workshopEarned(campaignProgress)-beforeGold;
             newRecord=result?.newRecord||false;
             saveCampaignProgress(campaignProgress);
@@ -1875,7 +1882,12 @@ function result(){
         const earned=campaignId?campaignRoutes(campaignProgress,campaignId).reduce((s,r)=>s+r.stars,0):stamps.reduce((s,n)=>s+n,0);
         body+=tr('<p>Za Tobą wszystkie trasy!<br>Zdobyte gwiazdki <strong>')+earned+' / '+(stageCount()*3)+'</strong></p>';
     }
-    if(win&&campaignId&&!onlineActive()&&!practice)body+='<div class="workshop-reward"><strong>+'+formatGameCurrency(runWorkshop.goldGain)+'</strong><small>'+tr(runWorkshop.goldGain?'Nagroda za nowe postępy kampanii.':'Nagrodę za tę trasę i zdobyte gwiazdki już odebrano.')+'</small><small>'+currencyBalanceLabel()+'</small>'+choice('reward-workshop',tr('Otwórz warsztat'),false)+'</div>';
+    if(win&&campaignId&&!onlineActive()&&!practice){
+        const record=campaignRoutes(campaignProgress,campaignId)[campaignStage];
+        const maxed=campaignRouteReward(record)===25&&record?.stars===3;
+        const message=runWorkshop.goldGain?'Nagroda za nowe postępy kampanii.':maxed?'Odebrano maksymalną nagrodę za tę trasę.':'Popraw swój wynik lub liczbę gwiazdek, aby zdobyć więcej waluty.';
+        body+='<div class="workshop-reward"><strong>+'+formatGameCurrency(runWorkshop.goldGain)+'</strong><small>'+tr(message)+'</small><small>'+tr('Trasa i wynik: ')+'+'+formatGameCurrency(runWorkshop.routeGain)+' · '+tr('Nowe gwiazdki: ')+'+'+formatGameCurrency(runWorkshop.starGain)+'</small><small>'+tr('Najlepsza nagroda za trasę: ')+formatGameCurrency(campaignRouteReward(record))+' / '+formatGameCurrency(25)+'</small><small>'+currencyBalanceLabel()+'</small>'+choice('reward-workshop',tr('Otwórz warsztat'),false)+'</div>';
+    }
     if(onlineActive())body+='<p>'+tr(win?'Wynik wyzwania jest rozliczany online.':'Powtórz tę samą trasę, aby poprawić wynik.')+'</p>';
     if(win&&ratingNow<3)body+=tr('<p>Zdobądź 3 gwiazdki w maksymalnie ')+starLimit()+tr(' ruchach bez podpowiedzi.</p>');
     if(practice)body+=tr('<p>Trening nie zmienia wyniku kampanii.</p>');

@@ -8,7 +8,7 @@ test('country currencies on actual mobile routes, country switch, map, collectio
     const errors=[];
     try{for(const language of ['pl','en']){
         const context=await browser.newContext({locale:language==='pl'?'pl-PL':'en-GB',viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});
-        const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
+        const balances={};const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
         await page.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
         await page.goto(url+'/?lang='+language);await page.locator('#home:not([hidden])').waitFor();
         const select=async id=>{await page.locator('#homeCountry').tap();await page.locator('[data-country='+id+']').tap()};
@@ -27,7 +27,7 @@ test('country currencies on actual mobile routes, country switch, map, collectio
             assert.equal(await page.evaluate(()=>corrections().length),0);
             await page.locator('#go').tap();await page.evaluate(()=>{for(let i=0;i<2000&&mode==='run';i++)advance(.025);advance(1.05)});
             const reward=page.locator('.workshop-reward');await reward.waitFor();
-            const earned=await page.evaluate(()=>workshopBalance(campaignProgress));assert.ok(earned>=25&&earned<=35);
+            const earned=await page.evaluate(()=>workshopBalance(campaignProgress));assert.ok(earned>=20&&earned<=40);
             await includes(reward,earned,id);
             await page.locator('#reward-collection').tap();await includes(page.locator('.collection-banner'),earned,id);
             await page.locator('#collection-workshop').tap();
@@ -40,14 +40,14 @@ test('country currencies on actual mobile routes, country switch, map, collectio
             const balance=await page.evaluate(()=>workshopBalance(campaignProgress));
             await page.locator('#homeWorkshop').tap();await page.locator('[data-buy-upgrade=precision]').tap();
             const tx=page.locator('.workshop-transaction');await includes(tx,price,id);await includes(tx,balance,id);await includes(tx,balance-price,id);
-            assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),balance-price);
+            assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),balance-price);balances[id]=balance-price;
             await page.locator('#close').tap();await page.evaluate(()=>showHome());
         }
         // Save remains separate, exact and intact on reload and country switching.
         await page.reload();await page.locator('#home:not([hidden])').waitFor();
         for(const id of ['pl','gb','us']){
             await select(id);const balance=await page.evaluate(()=>workshopBalance(campaignProgress));
-            assert.ok(balance>=15&&balance<=25);
+            assert.equal(balance,balances[id]);
             await includes(page.locator('#homeGold'),balance,id);
         }
         await context.close();
