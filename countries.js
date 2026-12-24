@@ -8,6 +8,16 @@ const countryList=Object.freeze([
     {id:'us',name:'Stany Zjednoczone',flag:'🇺🇸',cities:['Chicago','Denver','Seattle'],seeds:[0xa635b742,0x30b9dd45,0xf6c02f71]}
 ].map(c=>Object.freeze({...c,cities:Object.freeze(c.cities),seeds:Object.freeze(c.seeds)})));
 const countryById=id=>countryList.find(c=>c.id===id);
+// Display units only: progression, prices and balances stay whole fictional
+// game-currency units in their existing independent country saves.
+const countryCurrency=Object.freeze({pl:'PLN',gb:'GBP',us:'USD'});
+function formatGameCurrency(amount,country=gameCountry,language=gameLanguage){
+    return new Intl.NumberFormat(language==='pl'?'pl-PL':'en-GB',{
+        style:'currency',currency:countryCurrency[country],currencyDisplay:'narrowSymbol',
+        minimumFractionDigits:0,maximumFractionDigits:0
+    }).format(amount);
+}
+
 function defaultCountry(locale){
     let region;
     try{region=new Intl.Locale(locale).region}catch{}

@@ -153,7 +153,7 @@ function openTutorial(){
 function campaignCity(id){return internationalCountryMaps[gameCountry].places[campaignList.findIndex(c=>c.id===id)]?.city||''}
 function countryPicker(back=showHome){
     if(onlineActive())return;
-    show(tr('Wybierz kraj'),'<p>'+tr('Każdy kraj ma własną mapę, trasy i kolekcję. Postępy są zapisywane osobno.')+'</p><div class="country-options">'+countryList.map(country=>'<button class="campaign-card country-option" data-country="'+country.id+'" aria-pressed="'+(gameCountry===country.id)+'"><span class="country-flag">'+country.flag+'</span><span class="campaign-info"><strong>'+tr(country.name)+'</strong><small>'+country.cities.map(tr).join(' → ')+'</small></span><span aria-hidden="true">'+(gameCountry===country.id?'✓':'›')+'</span></button>').join('')+'</div>'+choice('country-back',tr('Wróć'),false),back);
+    show(tr('Wybierz kraj'),'<p>'+tr('Każdy kraj ma własną mapę, trasy, kolekcję i walutę gry. Postępy i saldo zapisują się osobno.')+'</p><div class="country-options">'+countryList.map(country=>'<button class="campaign-card country-option" data-country="'+country.id+'" aria-pressed="'+(gameCountry===country.id)+'"><span class="country-flag">'+country.flag+'</span><span class="campaign-info"><strong>'+tr(country.name)+'</strong><small>'+country.cities.map(tr).join(' → ')+' · '+countryCurrency[country.id]+'</small></span><span aria-hidden="true">'+(gameCountry===country.id?'✓':'›')+'</span></button>').join('')+'</div>'+choice('country-back',tr('Wróć'),false),back);
     modal.querySelectorAll('[data-country]').forEach(button=>button.onclick=()=>{
         const next=button.dataset.country;
         if(next!==gameCountry){
@@ -877,8 +877,13 @@ function syncWorkshopControls(){
     }).join('');
     $('#workshopNote').textContent=tr('Gra nie jest wstrzymana. Uważaj na pozostałe składy!');
 }
+function currencyBalanceLabel(){return tr('Saldo: ')+formatGameCurrency(workshopBalance(campaignProgress));}
+function currencyHelpText(){
+    return tr('Pierwsze ukończenie trasy kampanii: {route}. Każda nowa gwiazdka: {star}. Saldo waluty gry ({currency}) jest osobne dla każdego kraju.')
+        .replace('{route}',formatGameCurrency(20)).replace('{star}',formatGameCurrency(5)).replace('{currency}',countryCurrency[gameCountry]);
+}
 function updateWorkshopHome(){
-    $('#homeGold').textContent='🟡 '+workshopBalance(campaignProgress)+' '+tr('złota')+' · '+tr('Ulepsz lokomotywy');
+    $('#homeGold').textContent=formatGameCurrency(workshopBalance(campaignProgress))+' · '+tr('Ulepsz lokomotywy');
     $('#homeWorkshop').disabled=onlineActive();
 }
 function workshopLoadout(data,skin){
@@ -899,7 +904,7 @@ function workshopPurchaseFeedback(notice){
     const u=workshopUpgrades.find(v=>v.id===notice.id);
     return '<div class="workshop-purchase-success" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">'+
         '<strong>✓ '+tr('Ulepszenie kupione!')+'</strong><span>'+tr(u.name)+' · '+tr('Poziom')+' '+notice.rank+'/3</span>'+
-        '<div class="workshop-transaction"><b>−'+notice.cost+' '+tr('złota')+'</b><span>'+tr('Saldo: ')+notice.before+' → '+notice.after+'</span></div>'+
+        '<div class="workshop-transaction"><b>−'+formatGameCurrency(notice.cost)+'</b><span>'+tr('Saldo: ')+formatGameCurrency(notice.before)+' → '+formatGameCurrency(notice.after)+'</span></div>'+
         '<small>'+tr(notice.equipped?'Zamontowano na lokomotywie':'Kupiono do kolekcji. Wyposażenie ustawisz poniżej.')+'</small></div>';
 }
 // The workshop browses unlocked locomotives only. Browsing is intentionally
@@ -980,14 +985,14 @@ function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=''){
     const models=campaignSkins.filter(s=>s.unlocked(campaignProgress));
     if(!models.some(m=>m.id===skin))skin='classic';
     const balance=workshopBalance(campaignProgress),ranks=workshopRanks(campaignProgress,skin),equipped=workshopEquipment(campaignProgress,skin);
-    show(tr('Warsztat'),'<div class="workshop-balance">🟡 <strong>'+balance+'</strong> '+tr('złota')+'</div>'+workshopPurchaseFeedback(notice)+'<p>'+tr('20 złota za pierwsze ukończenie trasy kampanii i 5 za każdą nową gwiazdkę. Saldo zapisuje się osobno dla każdego kraju.')+'</p>'+
+    show(tr('Warsztat'),'<div class="workshop-balance"><strong>'+formatGameCurrency(balance)+'</strong></div>'+workshopPurchaseFeedback(notice)+'<p>'+currencyHelpText()+'</p>'+
         workshopCarousel(models,skin)+
         workshopEquipmentLabels(campaignProgress,skin)+
         '<p>'+tr('Wyposażenie: ')+equipped.length+'/3</p><div class="workshop-list">'+workshopUpgrades.filter(u=>workshopSupports(skin,u.id)).map(u=>{
             const rank=ranks[u.id]||0,active=equipped.includes(u.id),cost=u.costs[rank];
-            return '<article class="'+(active?'fitted':'')+'"><strong>'+tr(u.name)+' · '+rank+'/3</strong>'+(active?'<span class="workshop-fitted-tag">✓ '+tr('Zamontowane')+'</span>':'')+'<p>'+tr(u.description)+'</p><button class="key '+(rank<3&&balance>=cost?'gold':'')+'" data-buy-upgrade="'+u.id+'" '+(rank===3||balance<cost?'disabled':'')+'>'+ (rank===3?'✓ '+tr('Maksymalny poziom'):cost+' '+tr('złota')+' · '+tr('Ulepsz'))+'</button>'+
-            (rank<3&&balance<cost?'<small class="workshop-price-gap">'+tr('Brakuje: ')+(cost-balance)+' '+tr('złota')+'</small>':'')+(rank?'<button class="key" data-equip-upgrade="'+u.id+'" aria-pressed="'+active+'" '+(!active&&equipped.length===3?'disabled':'')+'>'+tr(active?'Zdejmij wyposażenie':'Wyposaż')+'</button>':'')+'</article>';
-        }).join('')+'</div><p>'+tr('Ulepszenia działają od następnej próby w kampanii i swobodnej grze. Ranking online i trening pozostają bez bonusów. Złota nie można kupić za pieniądze.')+'</p>'+
+            return '<article class="'+(active?'fitted':'')+'"><strong>'+tr(u.name)+' · '+rank+'/3</strong>'+(active?'<span class="workshop-fitted-tag">✓ '+tr('Zamontowane')+'</span>':'')+'<p>'+tr(u.description)+'</p><button class="key '+(rank<3&&balance>=cost?'gold':'')+'" data-buy-upgrade="'+u.id+'" '+(rank===3||balance<cost?'disabled':'')+'>'+ (rank===3?'✓ '+tr('Maksymalny poziom'):formatGameCurrency(cost)+' · '+tr('Ulepsz'))+'</button>'+
+            (rank<3&&balance<cost?'<small class="workshop-price-gap">'+tr('Brakuje: ')+formatGameCurrency(cost-balance)+'</small>':'')+(rank?'<button class="key" data-equip-upgrade="'+u.id+'" aria-pressed="'+active+'" '+(!active&&equipped.length===3?'disabled':'')+'>'+tr(active?'Zdejmij wyposażenie':'Wyposaż')+'</button>':'')+'</article>';
+        }).join('')+'</div><p>'+tr('Ulepszenia działają od następnej próby w kampanii i swobodnej grze. Ranking online i trening pozostają bez bonusów. Walut gry nie można kupić za prawdziwe pieniądze ani wymieniać między krajami.')+'</p>'+
         (skin!==campaignProgress.skin?choice('workshop-equip',tr('Wybierz do gry')):'')+choice('workshop-back',tr('Wróć'),false),back);
     drawCollectionArt();
     if(notice)modal.querySelector('.workshop-purchase-success,.workshop-purchase-error')?.focus();
@@ -1576,7 +1581,7 @@ function picker(back=exitPicker){
         '<button class="key country-select" id="mapCountry" '+(onlineActive()?'disabled':'')+'>'+countryById(gameCountry).flag+' '+tr(countryById(gameCountry).name)+' ▾</button><div class="campaign-summary"><span><strong>'+total.completed+'/'+total.total+'</strong>'+tr('Trasy')+'</span>'+
         '<span><strong>★ '+total.stars+'/'+(total.total*3)+'</strong>'+tr('Gwiazdki')+'</span>'+
         '<span><strong>'+total.points+'</strong>'+tr('Punkty')+'</span></div>'+
-        campaignMap()+
+        '<p class="currency-balance">'+currencyBalanceLabel()+'</p>'+campaignMap()+
         (window.SwitchyardOnline?.open?'<button class="campaign-card campaign-online" id="online"><span class="campaign-mark" aria-hidden="true">◎</span><span class="campaign-info"><strong>'+tr('Graj online')+'</strong><span>'+tr('Wyzwanie dnia, ranking i pojedynki ze znajomymi')+'</span></span><span aria-hidden="true">❯</span></button>':'')+
         choice('profile',tr('Kolekcja lokomotyw'),false)+choice('classic',tr('Klasyczne 20 poziomów'),false)+
         practiceHtml()+choice('back',tr(homeVisible()?'Wróć do menu':'Wróć do gry'),false),
@@ -1745,7 +1750,7 @@ function profilePicker(back=exitPicker){
         return '<button class="collection-card '+(p.unlocked?'unlocked':'locked')+(selected?' selected':'')+(fresh?' unseen':'')+'" data-model="'+model.id+'" aria-label="'+model.name+', '+tr(p.unlocked?'Odblokowana':'Zablokowana')+(fitted?', '+tr('Wyposażenie: ')+fitted+'/3':'')+'"><div class="collection-art"><canvas data-train="'+model.id+'" aria-hidden="true"></canvas><span class="collection-state" aria-hidden="true">'+(selected?'✓':p.unlocked?'★':'🔒')+'</span>'+(fresh?'<span class="collection-new">'+tr('Nowe')+'</span>':'')+'</div><strong>'+model.name+'</strong><small>'+collectionType(model)+' · '+model.year+'</small>'+(fitted?'<span class="collection-fitted">◆ '+tr('Wyposażenie: ')+fitted+'/3</span>':'')+'<span class="collection-goal-mini">'+(selected?tr('Wybrana'):p.unlocked?tr('Zobacz model'):collectionGoal(model))+'</span></button>';
     }).join('');
     const legacy=campaignSkins.filter(s=>!locomotiveById(s.id));
-    show(tr('Kolekcja lokomotyw'),'<div class="collection-banner"><span>'+tr('Zebrane modele')+'</span><strong>'+collectionCount(campaignProgress)+' / '+locomotiveCollection.length+'</strong><span>'+tr('Prawdziwe lokomotywy za postępy w grze')+'</span></div><div class="collection-grid">'+cards+'</div><p class="collection-note">'+tr('Każdy odblokowany model możesz wybrać do jazdy i ulepszyć w warsztacie.')+'</p><details class="collection-extras" data-extra="skin"><summary>'+tr('Klasyczne malowania')+(unread.some(id=>id.startsWith('skin:'))?' <span class="extra-new">'+tr('Nowe')+'</span>':'')+'</summary><div class="skin-list">'+legacy.map(s=>{
+    show(tr('Kolekcja lokomotyw'),'<div class="collection-banner"><span>'+tr('Zebrane modele')+'</span><strong>'+collectionCount(campaignProgress)+' / '+locomotiveCollection.length+'</strong><span>'+tr('Prawdziwe lokomotywy za postępy w grze')+'</span><span class="currency-balance">'+currencyBalanceLabel()+'</span></div><div class="collection-grid">'+cards+'</div><p class="collection-note">'+tr('Każdy odblokowany model możesz wybrać do jazdy i ulepszyć w warsztacie.')+'</p><details class="collection-extras" data-extra="skin"><summary>'+tr('Klasyczne malowania')+(unread.some(id=>id.startsWith('skin:'))?' <span class="extra-new">'+tr('Nowe')+'</span>':'')+'</summary><div class="skin-list">'+legacy.map(s=>{
         const unlocked=s.unlocked(campaignProgress);
         return '<button data-skin="'+s.id+'" class="campaign-card skin-card" '+(unlocked?'':'disabled')+' aria-pressed="'+(s.id===campaignProgress.skin)+'"><canvas class="skin-art" data-train="'+s.id+'"></canvas><span class="campaign-info"><strong>'+tr(s.name)+'</strong><small>'+tr(unlocked?(s.id===campaignProgress.skin?'Wybrana':'Wybierz'):s.description)+'</small></span><span aria-hidden="true">'+(unlocked?s.id===campaignProgress.skin?'✓':'❯':'🔒')+'</span></button>';
     }).join('')+'</div></details><details class="collection-extras" data-extra="badge"><summary>'+tr('Odznaki')+(unread.some(id=>id.startsWith('badge:'))?' <span class="extra-new">'+tr('Nowe')+'</span>':'')+'</summary><div class="badge-list">'+badges.map(([key,name,desc,earned])=>
@@ -1859,7 +1864,7 @@ function result(){
         const earned=campaignId?campaignRoutes(campaignProgress,campaignId).reduce((s,r)=>s+r.stars,0):stamps.reduce((s,n)=>s+n,0);
         body+=tr('<p>Za Tobą wszystkie trasy!<br>Zdobyte gwiazdki <strong>')+earned+' / '+(stageCount()*3)+'</strong></p>';
     }
-    if(win&&campaignId&&!onlineActive()&&!practice)body+='<div class="workshop-reward"><strong>🟡 +'+runWorkshop.goldGain+' '+tr('złota')+'</strong><small>'+tr(runWorkshop.goldGain?'Nagroda za nowe postępy kampanii.':'Za tę trasę i zdobyte gwiazdki odebrano już złoto.')+'</small><small>'+tr('Saldo: ')+workshopBalance(campaignProgress)+' '+tr('złota')+'</small>'+choice('reward-workshop',tr('Otwórz warsztat'),false)+'</div>';
+    if(win&&campaignId&&!onlineActive()&&!practice)body+='<div class="workshop-reward"><strong>+'+formatGameCurrency(runWorkshop.goldGain)+'</strong><small>'+tr(runWorkshop.goldGain?'Nagroda za nowe postępy kampanii.':'Nagrodę za tę trasę i zdobyte gwiazdki już odebrano.')+'</small><small>'+currencyBalanceLabel()+'</small>'+choice('reward-workshop',tr('Otwórz warsztat'),false)+'</div>';
     if(onlineActive())body+='<p>'+tr(win?'Wynik wyzwania jest rozliczany online.':'Powtórz tę samą trasę, aby poprawić wynik.')+'</p>';
     if(win&&ratingNow<3)body+=tr('<p>Zdobądź 3 gwiazdki w maksymalnie ')+starLimit()+tr(' ruchach bez podpowiedzi.</p>');
     if(practice)body+=tr('<p>Trening nie zmienia wyniku kampanii.</p>');
@@ -1902,6 +1907,7 @@ function help(back=dismiss){
         row('flag',tr('Od poziomu 14 turkusowy klucz otwiera most. Na poziomach 17, 19 i 20 przejedź pętlę składem B i przestaw oba rozjazdy przed jego powrotem. Kliknij pasek punktów, aby zobaczyć cele trasy.'))+
         row('bulb',tr(onlineActive()?'W wyzwaniu rankingowym podpowiedzi są wyłączone.':'Żarówka ustawia pierwszy błędny tor. Masz 3 podpowiedzi na próbę.'))+
         row('star',tr('Jedną gwiazdkę daje ukończenie trasy, dwie jazda bez podpowiedzi, a trzy dodatkowo zmieszczenie się w limicie ruchów. Teraz masz na to <strong>')+starLimit()+'</strong>.')+
+        row('star',currencyHelpText())+
         (touchControls?'':tr('<p>Spacja - odjazd lub pauza<br>P - pauza &nbsp; R - od nowa &nbsp; H - podpowiedź</p>'))+
         choice('understood',tr('Gram!')),back);
     $('#understood').onclick=dismiss;

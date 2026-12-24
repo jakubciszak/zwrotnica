@@ -550,3 +550,6 @@ canvas{width:auto}
 @media (prefers-reduced-motion:reduce){.reward-card.just-revealed .reward-art{animation:none}}
 
 .home-card.home-google{background:#f7fafc;color:#25354e;border-color:#c8d6e5;box-shadow:0 4px #394b60}.home-google .home-symbol{background:white;border-color:#d6e2ec;box-shadow:none}.home-google small,.home-google .home-arrow{color:#4b6176}.home-google[hidden]{display:none}
+/* Country game-currency balance stays distinct from route scores. */
+.currency-balance{font-weight:700;color:#ffdc76;font-variant-numeric:tabular-nums}
+.collection-banner .currency-balance{grid-column:1/-1}
