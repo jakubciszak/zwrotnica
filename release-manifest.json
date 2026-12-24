@@ -1,1 +1,5 @@
-{"version":"0.7.3","archive_commit":"d884e2b0253135d0c4ebc4a388061af9bf107dde","sha256":"ffe36f0f35a5a32e324a3655092bcaa72a71a20d463b78897ffb5881e9c55ea2"}
+{
+  "version": "0.7.4",
+  "archive_commit": "10b738c0e1f9f6d5e17089d001f92feb65f5d61f",
+  "sha256": "7407ca2bd11e001ec35491b59d216af69cbc4987f6fbd44425c3b0c3b9a1f478"
+}

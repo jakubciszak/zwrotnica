@@ -28,21 +28,31 @@
         nativePort.postMessage('ready');
     });
     let pending=read(pendingKey,[]);if(!Array.isArray(pending))pending=[];
+    let familySession=null,familyActive=false,familyPending=null;
     let current=null,proof=null,dialog,heading,body,busy=false,flushing=null,lastStatus='',volatileProfile=false;
     const status=(pl,en)=>lastStatus=txt(pl,en);
     function configOK(c){return c&&['daily','duel'].includes(c.kind)&&/^([df]):[\w-]+$/.test(c.id)&&Number.isInteger(c.level)&&c.level>=0&&c.level<20&&Number.isInteger(c.seed)&&c.seed>=0&&c.seed<=0xffffffff&&['easy','normal','hard'].includes(c.difficulty);}
     function board(config){
-        if(!adult()||!configOK(config))throw new Error('Invalid challenge');
+        if(!allowedChallenge(config)||!configOK(config))throw new Error('Invalid challenge');
         let seed=config.seed;
         return generateLevel(config.level,()=> (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);
     }
-    function begin(config){if(!adult()||!configOK(config)||!profile)throw new Error('Invalid online profile');current={...config};proof={ticks:0,actions:[]};lastStatus='';}
+    function allowedChallenge(c){return c?.family===true?familyActive&&(c.kind==='daily'||familySession?.config.id===c.id):adult()&&!!profile;}
+    function begin(config){if(!allowedChallenge(config)||!configOK(config))throw new Error('Invalid online profile');current={...config};proof={ticks:0,actions:[]};lastStatus='';}
     function leave(){current=null;proof=null;}
     function action(event){if(proof&&proof.actions.length<2049)proof.actions.push({tick:proof.ticks,...event});}
     function tick(){if(proof)proof.ticks++;}
     async function request(path,method='GET',data,token=profile?.token){
-        // Central deny-by-default: no network call of any kind without this session's local declaration.
+        // Account-backed APIs are reserved for adult mode.
         if(!adult())throw Object.assign(new Error('offline_only'),{status:403});
+        return transport(path,method,data,token);
+    }
+    function familyRequest(path,method='GET',data,token=null){
+        if(!familyActive||!['/daily','/create','/join','/room','/result'].includes(path))throw Error('offline_only');
+        // Explicit null prevents accidental use of the adult profile's token.
+        return transport('/v1/family'+path,method,data,token);
+    }
+    async function transport(path,method,data,token){
         const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9000);
         try{
             const headers={};if(token)headers.Authorization='Bearer '+token;
@@ -215,6 +225,12 @@
         return flushing;
     }
     function finish(){
+        if(current?.family===true&&allowedChallenge(current)&&proof){
+            if(current.kind==='daily'){status('Wynik tylko na tym urządzeniu.','Score stays on this device.');proof=null;return Promise.resolve();}
+            if(proof.ticks>24000||proof.actions.length>2048){status('Zbyt długa próba.','Attempt too long.');proof=null;return Promise.resolve();}
+            familyPending={token:familySession.token,proof};proof=null;
+            status('Weryfikuję wynik…','Verifying score…');return submitFamily();
+        }
         if(!adult()||!current||!proof||!profile)return Promise.resolve();
         if(proof.ticks>24000||proof.actions.length>2048){status('Zbyt długa próba rankingowa.','Ranked attempt too long.');proof=null;return Promise.resolve()}
         pending.push({id:current.id,proof,token:profile.token});
@@ -252,11 +268,12 @@
         if(busy)return;busy=true;
         try{await fn()}catch(e){displayError(e)}finally{busy=false;}
     }
-    function start(config){if(!adult()||!configOK(config))return;close(true);window.SwitchyardGame?.startChallenge(config);}
+    function start(config){if(!allowedChallenge(config)||!configOK(config))return;close(true);window.SwitchyardGame?.startChallenge(config);}
     function showOptIn(){
         if(!adult()){showAccess();return;}
         header();body.append(note(txt('Utwórz losowy pseudonim, aby zapisywać wyniki i grać ze znajomymi. Nie podajesz nazwiska, e-maila ani numeru telefonu. Wyniki dzienne i miesięczne są publiczne dla graczy. Pojedynki są dostępne tylko uczestnikom; kod zaproszenia udostępniasz samodzielnie.','Create a random alias to save scores and challenge friends. No name, email or phone number required. Daily and monthly standings are public to players. Duels are visible to participants only; you share the invitation code yourself.')));
         body.append(note(txt('Profil zapisuje się na tym urządzeniu. Pojedynki wygasają po 30 dniach, wyniki dzienne po 120 dniach. Możesz usunąć profil z panelu.','Your profile is stored on this device. Duels expire after 30 days and daily results after 120 days. Delete your profile in this panel at any time.')));
+        body.append(button(txt('Graj bez konta – tryb rodzinny','Play without an account – family mode'),showFamilyIntro,true));
         body.append(googleButton());
         body.append(button(txt('Włącz ranking i pojedynki','Enable rankings and duels'),()=>work(async()=>{profile=await request('/v1/players','POST',{});volatileProfile=!write(profileKey,profile);await load();}),true));
         body.append(button(txt('Graj offline','Play offline'),()=>close()));
@@ -418,11 +435,12 @@
         [txt('Miejsce','Rank'),txt('Gracz','Player'),txt('Punkty','Score'),season?txt('Dni','Days'):txt('Ruchy','Moves')].forEach(t=>row.append(el('th',t)));head.append(row);table.append(head);
         const tb=el('tbody');rows.forEach((r,i)=>{const tr=el('tr');if(r.alias===profile?.alias)tr.className='sw-online-own';[i+1,r.alias,r.points,season?r.rounds:r.moves].forEach(v=>tr.append(el('td',String(v))));tb.append(tr);});table.append(tb);target.append(table);
     }
-    function share(code,target){
+    function share(code,target,includeLink=true){
         const field=el('input');field.value=code;field.readOnly=true;field.setAttribute('aria-label',txt('Kod pojedynku','Duel code'));field.onclick=()=>field.select();
         const row=el('div',undefined,'sw-online-actions');row.append(field,button(txt('Kopiuj','Copy'),async()=>{
             try{await navigator.clipboard.writeText(code);copy.textContent=txt('Skopiowano','Copied')}catch{field.focus();field.select();}
         }));const copy=row.lastElementChild;target.append(row);
+        if(!includeLink)return;
         const link='https://jakubciszak.github.io/zwrotnica/?duel='+code;
         const shareLink=button(txt('Kopiuj link do zaproszenia','Copy invitation link'),async()=>{try{await navigator.clipboard.writeText(link);shareLink.textContent=txt('Skopiowano link','Link copied')}catch{field.value=link;field.focus();field.select();}});target.append(shareLink);
     }
@@ -463,7 +481,7 @@
             else body.append(button(txt('Połącz ponownie','Reconnect'),()=>work(load),true));
             if(lastStatus)body.append(note(lastStatus));body.append(button(txt('Wróć do gry','Return to game'),()=>close()));return;
         }
-        header();body.append(note(txt('Twój pseudonim: ','Your alias: ')+profile.alias));
+        header();body.append(button(txt('Graj bez konta – tryb rodzinny','Play without an account – family mode'),showFamilyIntro));body.append(note(txt('Twój pseudonim: ','Your alias: ')+profile.alias));
         if(lastStatus)body.append(note(lastStatus,'sw-online-status'));
         if(volatileProfile)body.append(note(txt('To urządzenie blokuje zapis profilu. Profil będzie dostępny tylko w tej sesji.','This device blocks profile storage. The profile only lasts for this session.'),'sw-online-error'));
         const owned=pending.filter(item=>item?.token===profile.token).length;
@@ -499,7 +517,7 @@
     function showLocalPrivacy(){
         header(txt('Prywatność i usunięcie danych','Privacy and deleting data'));
         body.append(note(txt('Twórca: Jakub Ciszak, j.ciszak@gmail.com. Gra lokalna nie wymaga konta. Postępy są lokalne, chyba że dorosły użytkownik zaloguje się przez Google i włączy kopię kampanii. Imię i wygląd maszynisty oraz ustawienia pozostają na urządzeniu. Nie ma reklam ani śledzenia reklamowego.','Developer: Jakub Ciszak, j.ciszak@gmail.com. Local play needs no account. Progress stays local unless an adult signs in with Google and enables campaign backup. Driver name and appearance and settings stay on your device. There are no ads or advertising tracking.')));
-        body.append(note(txt('Datę urodzenia wykorzystujemy tylko na urządzeniu, aby dobrać funkcje. Nie zapisujemy ani nie wysyłamy daty. Nieznany wiek oznacza grę lokalną.','Birth date is used only on the device to choose appropriate features. We do not save or send the date. Unknown age means local play.')));
+        body.append(note(txt('Datę urodzenia wykorzystujemy tylko na urządzeniu, aby dobrać funkcje. Nie zapisujemy ani nie wysyłamy daty. Nieznany wiek oznacza grę lokalną. Tryb rodzinny online jest dostępny bez konta, a wyniki pojedynków wygasają po 2 godzinach.','Birth date is used only on the device to choose appropriate features. We do not save or send the date. Unknown age means local play. Family online mode needs no account and duel scores expire after 2 hours.')));
         body.append(note(txt('Jeśli masz już konto online, możesz poprosić o jego usunięcie bez logowania lub tworzenia nowego konta. Poproś rodzica lub opiekuna o kontakt z twórcą: j.ciszak@gmail.com. Podaj publiczny pseudonim, jeżeli go znasz. Nigdy nie wysyłaj hasła, tokenu ani kodu logowania. Twórca może poprosić o potwierdzenie własności.','If you already have an online account, you can request deletion without signing in or creating another account. Ask a parent or guardian to contact the developer at j.ciszak@gmail.com. Provide your public alias if known. Never send passwords, tokens or login codes. The developer may request ownership confirmation.')));
         if(profile)body.append(note(txt('Pseudonim zapisany na tym urządzeniu: ','Alias saved on this device: ')+profile.alias));
         body.append(note(txt('Opcjonalny profil online przechowuje publiczny losowy pseudonim, wyniki, pojedynki i token sesji; Google OpenID może połączyć stały identyfikator konta. Wyniki dzienne wygasają po 120 dniach, pojedynki po 30 dniach. Serwer tymczasowo używa adresu IP do ograniczania nadużyć. Nie pobiera imienia, e-maila ani awatara z Google.','An optional online profile stores a random public alias, scores, duels and a session token; Google OpenID can link a stable account ID. Daily scores expire after 120 days, duels after 30 days. The server temporarily uses IP addresses to limit abuse. It does not retrieve a name, email or avatar from Google.')));
@@ -513,10 +531,73 @@
         if(!dialog.open){window.SwitchyardGame?.pause();dialog.showModal();}
         showLocalPrivacy();
     }
+    function showFamilyIntro(){
+        header(txt('Tryb rodzinny online','Family online mode'));
+        body.append(note(txt('Wyzwanie dnia i prywatne pojedynki bez konta, czatu i rankingu publicznego. Kod przekazuj tylko osobie, którą znasz.','Daily challenge and private duels without an account, chat or public leaderboard. Share your code only with someone you know.')));
+        body.append(note(txt('Pojedynek i wyniki są w pamięci serwera maksymalnie 2 godziny; nie zapisujemy profilu, imienia ani danych Google. Adres sieciowy służy chwilowo do ochrony przed nadużyciami.','A duel and its scores are held in server memory for up to 2 hours; no profile, name or Google details are saved. Network address is used temporarily to prevent abuse.')));
+        body.append(button(txt('Rozpocznij grę online','Start online play'),()=>work(async()=>{familyActive=true;await loadFamily();}),true));
+        body.append(button(txt('Wróć','Back'),()=>{familyActive=false;showAccess();}));
+    }
+    async function submitFamily(){
+        const entry=familyPending;if(!entry||!familyActive||entry.token!==familySession?.token)return;
+        try{
+            const r=await familyRequest('/result','POST',{proof:entry.proof},entry.token);
+            if(familySession?.token===entry.token){familySession={...r,token:entry.token};familyPending=null;status('Wynik zapisany: '+r.result.points+' pkt.','Score submitted: '+r.result.points+' pts.');}
+        }catch(e){
+            if([400,404,422].includes(e.status)){familyPending=null;status('Pojedynek wygasł lub wynik jest nieprawidłowy.','Duel expired or invalid score.');}
+            else status('Wynik czeka – odśwież pojedynek.','Score pending – refresh the duel.');
+        }
+    }
+    async function loadFamily(){
+        if(!familyActive)return showFamilyIntro();
+        header(txt('Tryb rodzinny online','Family online mode'));
+        let daily;
+        try{daily=await familyRequest('/daily');}
+        catch(e){body.append(note(message(e),'sw-online-error'));body.append(button(txt('Połącz ponownie','Reconnect'),()=>work(loadFamily),true));return;}
+        if(!familyActive||!dialog.open)return;
+        if(familySession){
+            try{
+                await submitFamily();
+                const token=familySession.token,r=await familyRequest('/room','GET',undefined,token);
+                if(familySession?.token===token)familySession={...r,token};
+            }catch(e){if(e.status===404){familySession=null;familyPending=null;}else body.append(note(message(e),'sw-online-error'));}
+        }
+        if(!familyActive||!dialog.open)return;
+        body.append(note(txt('Bez konta · wyłącznie ty i zaproszona osoba. Nie ma publicznych wyników ani rozmów.','No account · only you and the invited person. No public scores or messaging.')));
+        if(lastStatus)body.append(note(lastStatus,'sw-online-status'));
+        const d=section(txt('Wyzwanie dnia','Daily challenge'));
+        d.append(note(daily.date+' UTC · '+txt('plansza ','board ')+(daily.config.level+1)));
+        d.append(note(txt('Ta sama plansza dla wszystkich. Wynik nie jest wysyłany.','Same board for everyone. Your score is not uploaded.')));
+        d.append(button(txt('Zagraj wyzwanie dnia','Play daily challenge'),()=>start(daily.config),true));
+        const f=section(txt('Prywatny pojedynek','Private duel'));
+        if(familySession){
+            const room=familySession,cfg=room.config,card=el('div',undefined,'sw-online-duel');
+            card.append(note(txt('Poziom ','Level ')+(cfg.level+1)+' · '+txt('Gracz ','Player ')+room.seat));
+            room.results.forEach((result,i)=>card.append(el('div',txt('Gracz ','Player ')+(i+1)+' · '+(result?result.points+' '+txt('pkt','pts')+' / '+result.moves+' '+txt('ruchów','moves'):txt('Jeszcze nie zagrano','Not played yet')))));
+            if(room.results.length===1){card.append(note(txt('Przekaż kod znajomej osobie:','Share this code with someone you know:')));share(cfg.code,card,false);}
+            if(room.results.length===2&&room.results.every(Boolean)){const [a,b]=room.results,cmp=(a.points-b.points)||(b.moves-a.moves);card.append(el('strong',cmp===0?txt('Remis','Draw'):txt('Wygrywa gracz ','Winner: player ')+(cmp>0?1:2),'sw-online-winner'));}
+            card.append(button(txt('Graj / popraw wynik','Play / improve score'),()=>start(cfg),true));
+            card.append(button(txt('Odśwież wyniki','Refresh scores'),()=>work(loadFamily)));
+            card.append(button(txt('Zakończ pojedynek','End duel'),()=>work(async()=>{await familyRequest('/room','DELETE',undefined,room.token);familySession=null;familyPending=null;lastStatus='';await loadFamily();})));
+            f.append(card);
+        }else{
+            const level=el('select');level.setAttribute('aria-label',txt('Poziom pojedynku','Duel level'));
+            for(let i=0;i<20;i++){const o=el('option',txt('Poziom ','Level ')+(i+1));o.value=String(i);level.append(o)}level.value='3';
+            const diff=el('select');diff.setAttribute('aria-label',txt('Trudność pojedynku','Duel difficulty'));
+            for(const [id,pl] of [['easy','Łatwy'],['normal','Normalny'],['hard','Trudny']]){const o=el('option',txt(pl,id[0].toUpperCase()+id.slice(1)));o.value=id;diff.append(o)}diff.value='normal';
+            const setup=el('div',undefined,'sw-online-actions');setup.append(level,diff,button(txt('Nowy pojedynek','New duel'),()=>work(async()=>{familySession=await familyRequest('/create','POST',{level:Number(level.value),difficulty:diff.value});await loadFamily();}),true));f.append(setup);
+            const code=el('input');code.placeholder=txt('Kod zaproszenia','Invitation code');code.maxLength=16;code.autocapitalize='none';code.spellcheck=false;code.setAttribute('aria-label',code.placeholder);
+            const join=el('div',undefined,'sw-online-actions');join.append(code,button(txt('Dołącz','Join'),()=>work(async()=>{const value=code.value.trim().toLowerCase();if(!/^[a-f0-9]{16}$/.test(value)){f.append(note(txt('Kod ma 16 znaków: cyfry i litery a–f.','Code has 16 characters: digits and a–f.'),'sw-online-error'));return;}familySession=await familyRequest('/join','POST',{code:value});await loadFamily();})));f.append(join);
+        }
+        body.append(note(txt('Dostęp do sesji znika po zamknięciu aplikacji, restarcie serwera lub upływie 2 godzin. Możesz też zakończyć pojedynek wcześniej.','Access to your session is lost when the app closes, the server restarts or 2 hours pass. You can also end the duel earlier.')));
+        if(adult())body.append(button(txt('Ranking i profil Google','Rankings and Google profile'),()=>{familyActive=false;showAccess();}));
+        body.append(button(txt('Wróć do gry','Return to game'),()=>close()));
+    }
     function showOffline(){
-        header(txt('Graj lokalnie','Play locally'));
+        header(txt('Graj bez konta','Play without an account'));
         body.append(note(txt('Kampanie, trening, kolekcja lokomotyw i personalizacja maszynisty są dostępne bez konta i internetu.','Campaigns, practice, locomotive collection and driver customization are available without an account or internet.')));
-        body.append(button(txt('Wróć do gry','Return to game'),()=>close(),true));
+        body.append(button(txt('Graj online bez konta','Play online without an account'),showFamilyIntro,true));
+        body.append(button(txt('Wróć do gry','Return to game'),()=>close()));
         body.append(button(txt('Prywatność i usunięcie danych','Privacy and deleting data'),showLocalPrivacy));
     }
     function showAgeGate(){
@@ -543,13 +624,15 @@
         body.append(button(txt('Prywatność i usunięcie danych','Privacy and deleting data'),()=>{day.value=month.value=year.value='';showLocalPrivacy();}));
     }
     function showAccess(){
-        if(ageMode==='restricted'){showOffline();return;}
+        if(ageMode==='restricted'){if(familyActive)work(loadFamily);else showOffline();return;}
         if(!adult()){showAgeGate();return;}
+        if(familyActive&&!googleEntry){work(loadFamily);return;}
         if(heldReturn){const proof=heldReturn;heldReturn=null;nativeReturn(proof);return;}
         if(googleEntry&&!profile?.googleSession){googleEntry=false;work(()=>googleStart(false));return;}
         googleEntry=false;if(!profile)showOptIn();else work(load);
     }
     function open(preferGoogle=false){
+        if(preferGoogle&&adult())familyActive=false;
         googleEntry=preferGoogle===true;
         if(!dialog)makeDialog();
         if(dialog.open)return;
