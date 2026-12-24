@@ -10,7 +10,7 @@ let difficulty='normal',occupied,fleet,issue,culprit,finished,practice=false,tip
 let rotated=new Map(),paused=false,focused=0,last=0,stamps=[],effect=0,audio,sound=true;
 const fieldPoints=10, stationPoints=150, bridgePoints=100;
 let records=[],stationVisited=false,bridgeOpen=false,newRecord=false;
-let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null,newRewards=[],revealedRewards=new Set();
+let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null,newRewards=[],revealedRewards=new Set(),newRegions=[];
 let campaignProgress=loadCampaignProgress();
 let driverProfile=loadDriver();
 let onlineAccumulator=0;
@@ -463,7 +463,7 @@ function reset(n=level,training=practice,boardData=null){
     level=n;
     l=boardData??(onlineActive()?window.SwitchyardOnline.board(challengeConfig):campaignId?campaignBoard(campaignId,campaignStage,campaignProgress).board:generateLevel(n));
     onlineAccumulator=0;
-    newRewards=[];revealedRewards.clear();
+    newRewards=[];revealedRewards.clear();newRegions=[];
     if(onlineActive())window.SwitchyardOnline?.begin(challengeConfig);
     $('#difficulty').disabled=onlineActive();
     $('#shuffle').disabled=onlineActive()||!!campaignId;
@@ -1126,12 +1126,14 @@ function endGame(win){
             // Initialize seen state before granting new rewards, including on the first run.
             collectionUnread();
             const beforeRewards=new Set(earnedRewardKeys());
+            const beforeRegions=new Set(campaignList.filter(c=>campaignAvailable(campaignProgress,c.id)).map(c=>c.id));
             const result=awardCampaign(campaignProgress,campaignId,campaignStage,rating(),points().total);
             runWorkshop.goldGain=workshopEarned(campaignProgress)-beforeGold;
             newRecord=result?.newRecord||false;
             saveCampaignProgress(campaignProgress);
             // Rewards are already owned; revealing a card never grants or consumes anything.
             newRewards=earnedRewardKeys().filter(key=>!beforeRewards.has(key));
+            newRegions=campaignList.filter(c=>campaignAvailable(campaignProgress,c.id)&&!beforeRegions.has(c.id)).map(c=>c.id);
             updateCollectionNotice();
         }else if(!practice){
             stamps[level]=Math.max(stamps[level]||0,rating());
@@ -1490,6 +1492,40 @@ function picker(){
     $('#back').onclick=exitPicker;
     bindPractice();
 }
+// Local presentation state only: synced progress can unlock a region but never triggers a celebration.
+const regionPostcardKey='zwrotnica:postcards-seen:v1';
+function postcardLabel(pl,en){return gameLanguage==='pl'?pl:en}
+function regionPostcardsSeen(){
+    try{const saved=JSON.parse(localStorage.getItem(regionPostcardKey)||'[]');
+        return new Set(Array.isArray(saved)?saved.filter(key=>typeof key==='string'):[]);}
+    catch{return new Set()}
+}
+let seenPostcards=regionPostcardsSeen();
+function postcardSeen(id){return seenPostcards.has(gameCountry+':'+id)}
+function markPostcardSeen(id){
+    seenPostcards.add(gameCountry+':'+id);
+    try{localStorage.setItem(regionPostcardKey,JSON.stringify([...seenPostcards]));}catch{}
+}
+function postcardCanvas(scene){return '<canvas data-postcard-scene="'+scene+'" aria-hidden="true"></canvas>'}
+function paintPostcards(){modal.querySelectorAll('canvas[data-postcard-scene]').forEach(canvas=>postcardArt(canvas,canvas.dataset.postcardScene))}
+function postcardPreview(id,celebrate=false){
+    const data=postcardFor(gameCountry,id),lang=gameLanguage==='pl'?0:1;
+    if(!data)return '';
+    return '<button class="postcard-preview'+(celebrate?' postcard-new':'')+'" id="'+(celebrate?'discover-new-region':'region-postcard')+'">'+
+        postcardCanvas(data.places[0][0])+'<span><small>'+postcardLabel(celebrate?'NOWY REGION ODBLOKOWANY!':'POCZTÓWKA Z PODRÓŻY',celebrate?'NEW REGION UNLOCKED!':'TRAVEL POSTCARD')+'</small><strong>'+data.name[lang]+'</strong><span>'+postcardLabel('Poznaj region','Discover the region')+' ›</span></span></button>';
+}
+function showRegionPostcard(id,{celebrate=false,play=()=>campaignPicker(id),back=()=>campaignPicker(id)}={}){
+    const data=postcardFor(gameCountry,id);
+    if(!data||!campaignAvailable(campaignProgress,id))return;
+    const lang=gameLanguage==='pl'?0:1;
+    markPostcardSeen(id);
+    show(data.name[lang],'<div class="postcard-intro"><span class="postcard-stamp">'+countryById(gameCountry).flag+' '+postcardLabel(celebrate?'ODŁÓŻ BILET, CZAS ODKRYWAĆ!':'PRZYSTANEK W PODRÓŻY',celebrate?'TICKET IN HAND, TIME TO EXPLORE!':'A STOP ALONG THE JOURNEY')+'</span><p>'+data.intro[lang]+'</p></div>'+
+        '<div class="postcard-figures">'+data.places.map(place=>'<figure>'+postcardCanvas(place[0])+'<figcaption><strong>'+place[1+lang]+'</strong><p>'+place[3+lang]+'</p></figcaption></figure>').join('')+'</div>'+
+        '<p class="postcard-note">'+postcardLabel('Ilustracje pixel art inspirowane rzeczywistymi miejscami.','Pixel-art illustrations inspired by real places.')+'</p>'+
+        choice('postcard-play',postcardLabel(celebrate?'Rozpocznij kampanię':'Wybierz trasę',celebrate?'Start campaign':'Choose a route'))+
+        choice('postcard-back',postcardLabel('Wróć','Back'),false),false);
+    paintPostcards();$('#postcard-play').onclick=play;$('#postcard-back').onclick=back;
+}
 function campaignPicker(id){
     if(!campaignAvailable(campaignProgress,id))return;
     const c=campaignById(id);
@@ -1504,11 +1540,12 @@ function campaignPicker(id){
     }).join('');
     const detail=gameCountry==='pl'?polishRegionDetails[id]:null;
     show(tr(campaignCity(id))+' · '+tr(detail?.region||c.name),'<div class="campaign-hero campaign-'+id+'"><span aria-hidden="true">'+c.icon+'</span><p>'+tr(c.description)+'</p></div>'+(detail?'<div class="region-fact"><strong>'+tr(detail.route)+'</strong><p>'+tr(detail.fact)+'</p></div>':'')+
-        '<div id="pick" class="campaign-pick">'+buttons+'</div><p>'+tr('Ukończone trasy: ') +routes.length+'/'+c.tiers.length+'</p>'+
+        postcardPreview(id)+'<div id="pick" class="campaign-pick">'+buttons+'</div><p>'+tr('Ukończone trasy: ') +routes.length+'/'+c.tiers.length+'</p>'+
         '<p>'+tr(campaignPrerequisites(campaignProgress,id)?'Każda plansza odblokowuje następną. Powtórz ją, żeby zdobyć więcej gwiazdek lub punktów.':'Dostępne ukończone trasy. Wróć po ukończeniu poprzednich kampanii, aby odblokować kolejne.')+'</p>'+
         choice('resume-stage',routes.length===c.tiers.length||!campaignPrerequisites(campaignProgress,id)?tr('Powtórz ostatnią trasę'):tr('Graj dalej'))+
         choice('go-map',tr('Mapa kampanii'),false),mode!=='won'&&mode!=='lost');
     modal.querySelectorAll('[data-stage]').forEach(button=>button.onclick=()=>startCampaign(id,Number(button.dataset.stage)));
+    paintPostcards();if($('#region-postcard'))$('#region-postcard').onclick=()=>showRegionPostcard(id);
     $('#resume-stage').onclick=()=>startCampaign(id,unlocked);
     $('#go-map').onclick=picker;
 }
@@ -1715,6 +1752,8 @@ function result(){
     const stats=tally()+(newRecord?tr('<b class="doneText">Nowy rekord poziomu!</b>'):'')+tr('<p>Ruchy <strong>')+moves+tr('</strong> &nbsp; Podpowiedzi <strong>')+(3-hints)+'</strong></p>';
     let body=win?tr('<div class="starbox" aria-label="Gwiazdki: ')+ratingNow+tr(' z 3">')+stars+'</div>'+stats:'<canvas class="art" id="engine"></canvas><p>'+reasonText()+' '+(issue==='gap'?tr('Sprawdź połączenie przy wykrzykniku.'):tr('Przestaw rozjazd, gdy zwolni go poprzedni skład.'))+'</p>';
     if(win&&newRewards.length)body+=rewardCardsMarkup();
+    const newRegion=win&&newRegions.find(id=>!postcardSeen(id));
+    if(newRegion)body+=postcardPreview(newRegion,true);
     if(issue==='mountain-detour')body='<canvas class="art" id="engine"></canvas><p>'+reasonText()+'</p><p>'+tr('Ustaw oba żółte rozjazdy na objazd.')+'</p>';
     if(issue==='bridge')body='<p>'+reasonText()+tr('</p><p>Kliknij pasek punktów, aby sprawdzić, jak otworzyć most.</p>');
     if(win&&l.bonus!==null&&!stationVisited)body+=tr('<p>Przez stację z gwiazdą możesz zdobyć dodatkowe <strong>')+stationPoints+tr(' pkt</strong>.</p>');
@@ -1739,7 +1778,10 @@ function result(){
     if(!win&&issue!=='bridge'){
         const c=$('#engine');c.width=60;c.height=40;ctx(c).drawImage(engineArt(culprit,0),0,0);
     }
-    if($('#next-campaign'))$('#next-campaign').onclick=()=>startCampaign(nextRegion.id,campaignUnlocked(campaignProgress,nextRegion.id));
+    paintPostcards();
+    const openNewRegion=id=>showRegionPostcard(id,{celebrate:true,play:()=>startCampaign(id,campaignUnlocked(campaignProgress,id)),back:result});
+    if($('#discover-new-region'))$('#discover-new-region').onclick=()=>openNewRegion(newRegion);
+    if($('#next-campaign'))$('#next-campaign').onclick=()=>newRegions.includes(nextRegion.id)&&!postcardSeen(nextRegion.id)?openNewRegion(nextRegion.id):startCampaign(nextRegion.id,campaignUnlocked(campaignProgress,nextRegion.id));
     if($('#next'))$('#next').onclick=()=>campaignId?startCampaign(campaignId,campaignStage+1):startClassic(level+1);
     if($('#browse'))$('#browse').onclick=picker;
     if($('#again'))$('#again').onclick=retry;
