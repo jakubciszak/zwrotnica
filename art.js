@@ -214,6 +214,32 @@ function trainSprite(wheels=0,id=0,skin='classic'){
     B('#fff3c9',13+dx,31+dy,18,1);
     return c;
 }
+// Small, riveted equipment plates fitted to a locomotive's body. Each
+// upgrade has a unique glyph and rank pips; livery and silhouette stay intact.
+const workshopModuleArt=Object.freeze({
+    precision:{color:'#78d6e5',glyph:['##..','.#..','..#.','..##']},
+    switchman:{color:'#adc5ff',glyph:['#.#.','.##.','..#.','..#.']},
+    brake:{color:'#ff8276',glyph:['####','#..#','#..#','####']},
+    warning:{color:'#ffc750',glyph:['.##.','####','.##.','.##.']},
+    departure:{color:'#8cf0ad',glyph:['..#.','.##.','###.','..#.']},
+    undo:{color:'#f9a7e5',glyph:['.#..','####','#.#.','..#.']},
+    shield:{color:'#9de3d5',glyph:['####','####','.##.','.#..']},
+    freight:{color:'#e4ae77',glyph:['####','#.##','####','#.#.']},
+    perfect:{color:'#ffe388',glyph:['.#..','####','.##.','#..#']}
+});
+function drawFittedUpgrades(g,ranks){
+    const fittings=Object.entries(ranks).filter(([id,rank])=>workshopModuleArt[id]&&rank>0).slice(0,3);
+    for(let i=0;i<fittings.length;i++){
+        const [id,rank]=fittings[i],{color,glyph}=workshopModuleArt[id],x=12+i*13,y=19;
+        box(g,'#1c2330',x,y,11,10);
+        box(g,'#9b7954',x+1,y+1,9,8);
+        box(g,'#324153',x+2,y+2,7,6);
+        box(g,'#dfba7d',x+1,y+1,1,1);box(g,'#dfba7d',x+9,y+8,1,1);
+        for(let gy=0;gy<glyph.length;gy++)for(let gx=0;gx<glyph[gy].length;gx++)
+            if(glyph[gy][gx]==='#')box(g,color,x+3+gx,y+2+gy,1,1);
+        for(let pip=0;pip<rank;pip++)box(g,'#fff0b0',x+2+pip*2,y+7,1,1);
+    }
+}
 function station(id=0){
     const [main,deep,light]=fleetColors[id];
     const c=make(70,68),g=ctx(c);

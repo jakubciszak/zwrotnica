@@ -314,15 +314,15 @@ function saveCampaignProgress(data){
 // Gold is earned from existing canonical campaign achievements, not from
 // replayable score events. Purchases live in the same versioned country save.
 const workshopUpgrades=Object.freeze([
-    {id:'precision',name:'Precyzyjny rozjazd',description:'Premia za pierwszy poprawny przejazd każdego składu przez rozjazd: +10 / 20 / 30%.',costs:[20,35,55]},
-    {id:'switchman',name:'Automatyczny nastawniczy',description:'Ustaw najbliższy dostępny błędny rozjazd dla wybranego składu. 1 / 2 / 3 użycia na trasę.',costs:[35,55,80]},
-    {id:'brake',name:'Hamulec awaryjny',description:'Zatrzymaj wybrany skład na 3 sekundy jazdy. Pozostałe jadą dalej. 1 / 2 / 3 użycia na trasę.',costs:[30,45,65]},
-    {id:'warning',name:'Sygnał ostrzegawczy',description:'Podświetl błędy w najbliższych 2 / 4 / 6 polach trasy na 4 sekundy gry. Jedno użycie na trasę.',costs:[20,35,50]},
-    {id:'departure',name:'Lepszy rozruch',description:'Dodatkowe 3 / 6 / 10 sekund na ustawienie torów przed odjazdem.',costs:[15,30,45]},
-    {id:'undo',name:'Cofnięcie obrotu',description:'Cofnij ostatni ręczny obrót toru, jeśli żaden skład jeszcze na niego nie wjechał. 1 / 2 / 3 użycia; cofnięcie liczy się jako ruch.',costs:[20,35,55]},
-    {id:'shield',name:'Tarcza bezpieczeństwa',description:'Zatrzymaj automatycznie skład przed naprawialnym niepołączonym torem. Ruszy po poprawce. 1 / 2 / 3 użycia. Nie chroni przed kolizją ani zamkniętym mostem.',costs:[35,55,80]},
-    {id:'freight',name:'Premia towarowa',description:'W Porcie lub na Pomorzu Zachodnim dostarcz ładunki lokomotywą towarową. +10 / 20 / 30% punktów za pola każdego dostarczonego składu.',costs:[25,40,65]},
-    {id:'perfect',name:'Mistrz przejazdu',description:'Za ukończoną trasę z trzema gwiazdkami bez użycia zdolności aktywnych lub tarczy: +10 / 20 / 30% podstawowych punktów trasy.',costs:[25,45,65]}
+    {id:'precision',name:'Precyzyjny rozjazd',description:'Premia za pierwszy poprawny przejazd każdego składu przez rozjazd: +10 / 20 / 30%.',legacyCosts:Object.freeze([20,35,55]),costs:Object.freeze([45,90,150])},
+    {id:'switchman',name:'Automatyczny nastawniczy',description:'Ustaw najbliższy dostępny błędny rozjazd dla wybranego składu. 1 / 2 / 3 użycia na trasę.',legacyCosts:Object.freeze([35,55,80]),costs:Object.freeze([65,125,200])},
+    {id:'brake',name:'Hamulec awaryjny',description:'Zatrzymaj wybrany skład na 3 sekundy jazdy. Pozostałe jadą dalej. 1 / 2 / 3 użycia na trasę.',legacyCosts:Object.freeze([30,45,65]),costs:Object.freeze([55,105,175])},
+    {id:'warning',name:'Sygnał ostrzegawczy',description:'Podświetl błędy w najbliższych 2 / 4 / 6 polach trasy na 4 sekundy gry. Jedno użycie na trasę.',legacyCosts:Object.freeze([20,35,50]),costs:Object.freeze([40,80,140])},
+    {id:'departure',name:'Lepszy rozruch',description:'Dodatkowe 3 / 6 / 10 sekund na ustawienie torów przed odjazdem.',legacyCosts:Object.freeze([15,30,45]),costs:Object.freeze([40,75,125])},
+    {id:'undo',name:'Cofnięcie obrotu',description:'Cofnij ostatni ręczny obrót toru, jeśli żaden skład jeszcze na niego nie wjechał. 1 / 2 / 3 użycia; cofnięcie liczy się jako ruch.',legacyCosts:Object.freeze([20,35,55]),costs:Object.freeze([45,90,150])},
+    {id:'shield',name:'Tarcza bezpieczeństwa',description:'Zatrzymaj automatycznie skład przed naprawialnym niepołączonym torem. Ruszy po poprawce. 1 / 2 / 3 użycia. Nie chroni przed kolizją ani zamkniętym mostem.',legacyCosts:Object.freeze([35,55,80]),costs:Object.freeze([65,125,200])},
+    {id:'freight',name:'Premia towarowa',description:'W Porcie lub na Pomorzu Zachodnim dostarcz ładunki lokomotywą towarową. +10 / 20 / 30% punktów za pola każdego dostarczonego składu.',legacyCosts:Object.freeze([25,40,65]),costs:Object.freeze([55,105,175])},
+    {id:'perfect',name:'Mistrz przejazdu',description:'Za ukończoną trasę z trzema gwiazdkami bez użycia zdolności aktywnych lub tarczy: +10 / 20 / 30% podstawowych punktów trasy.',legacyCosts:Object.freeze([25,45,65]),costs:Object.freeze([50,100,170])}
 ].map(Object.freeze));
 // Use explicit historically freight-capable models, including the separately
 // developed catalogue expansion. A skin's traction alone does not imply cargo.
@@ -339,9 +339,13 @@ function normalizeWorkshopPurchases(raw,data){
         const skin=campaignSkins.find(s=>s.id===entry?.skin);
         const upgrade=workshopUpgrades.find(u=>u.id===entry?.id);
         const key=skin?.id+':'+upgrade?.id,rank=(ranks.get(key)||0)+1;
-        if(!skin?.unlocked(data)||!upgrade||!workshopSupports(skin.id,upgrade.id)||rank>3||entry.rank!==rank||entry.cost!==upgrade.costs[rank-1]||remaining<entry.cost)continue;
+        // Pre-0.7.1 records had no priceVersion. Their original paid prices
+        // remain authoritative; new purchases must match the new price book.
+        const priceVersion=entry?.priceVersion===undefined?1:entry.priceVersion;
+        const expected=priceVersion===1?upgrade?.legacyCosts[rank-1]:priceVersion===2?upgrade?.costs[rank-1]:undefined;
+        if(!skin?.unlocked(data)||!upgrade||!workshopSupports(skin.id,upgrade.id)||rank>3||entry.rank!==rank||!Number.isInteger(expected)||entry.cost!==expected||remaining<entry.cost)continue;
         ranks.set(key,rank);remaining-=entry.cost;
-        valid.push({skin:skin.id,id:upgrade.id,rank,cost:entry.cost});
+        valid.push({skin:skin.id,id:upgrade.id,rank,cost:entry.cost,priceVersion});
     }
     return valid;
 }
@@ -357,12 +361,17 @@ function workshopOwned(data,skin){return Object.keys(workshopRanks(data,skin))}
 function normalizeWorkshopEquipment(raw,data){
     const equipped={};
     for(const model of campaignSkins.filter(s=>s.unlocked(data))){
-        const allowed=workshopOwned(data,model.id),entries=raw?.[model.id];
-        if(Array.isArray(entries))equipped[model.id]=[...new Set(entries.filter(id=>allowed.includes(id)))].slice(0,3);
+        const entries=raw?.[model.id];
+        if(Array.isArray(entries))equipped[model.id]=validWorkshopEquipment(entries,workshopRanks(data,model.id));
     }
     return equipped;
 }
-function workshopEquipment(data,skin){return normalizeWorkshopEquipment(data.equipment,data)[skin]||[]}
+function validWorkshopEquipment(entries,ranks){
+    return Array.isArray(entries)?[...new Set(entries.filter(id=>Object.hasOwn(ranks,id)))].slice(0,3):[];
+}
+function workshopEquipment(data,skin){
+    return validWorkshopEquipment(data.equipment?.[skin],workshopRanks(data,skin));
+}
 function workshopEquip(data,skin,id){
     if(!workshopOwned(data,skin).includes(id))return null;
     const equipment=normalizeWorkshopEquipment(data.equipment,data),list=equipment[skin]||[];
@@ -374,7 +383,7 @@ function workshopPurchase(data,skin,id){
     const model=campaignSkins.find(s=>s.id===skin),upgrade=workshopUpgrades.find(u=>u.id===id);
     const rank=(workshopRanks(data,skin)[id]||0)+1,cost=upgrade?.costs[rank-1];
     if(!model?.unlocked(data)||!upgrade||!workshopSupports(skin,id)||rank>3||workshopBalance(data)<cost)return null;
-    const next={...data,upgrades:[...normalizeWorkshopPurchases(data.upgrades,data),{skin,id,rank,cost}]};
+    const next={...data,upgrades:[...normalizeWorkshopPurchases(data.upgrades,data),{skin,id,rank,cost,priceVersion:2}]};
     if(rank===1&&workshopEquipment(data,skin).length<3)return workshopEquip(next,skin,id);
     return next;
 }

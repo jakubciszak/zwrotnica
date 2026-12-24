@@ -6,7 +6,7 @@ test('collection: earn a real locomotive, preview its facts, equip and preserve 
     await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
     const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
     const errors=[];try{for(const locale of ['pl-PL','en']){
-        const context=await b.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2.75});const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));const external=[];
+        const context=await b.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2.75,reducedMotion:locale==='en'?'reduce':'no-preference'});const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));const external=[];
         await page.route('**/*',route=>{if(!route.request().url().startsWith(url)){external.push(route.request().url());return route.abort()}return route.continue()});
         await page.goto(url);await page.locator('#home:not([hidden])').waitFor();assert.equal(await page.locator('#homeCollection').textContent(),'0/12');assert.equal(await page.locator('#collectionUnread').isHidden(),true);
         const portraits=await page.evaluate(()=>locomotiveCollection.map(m=>collectionTrainSprite(m.id).toDataURL()));assert.equal(new Set(portraits).size,12);
@@ -19,11 +19,30 @@ test('collection: earn a real locomotive, preview its facts, equip and preserve 
             const i=await page.evaluate(()=>corrections()[0][0]);await page.locator('[data-i="'+i+'"]').tap();
         }
         assert.equal(await page.evaluate(()=>corrections().length),0);await page.locator('#go').tap();await page.evaluate(()=>{for(let i=0;i<2000&&mode==='run';i++)advance(.025);advance(1.05)});
-        await page.locator('#reward-collection').waitFor();assert.ok((await page.locator('.reward').filter({hasText:'Pt47'}).innerText()).includes('Pt47'));await page.locator('#reward-collection').tap();
-        assert.equal(await page.locator('.collection-card.unlocked').count(),1);assert.equal(await page.locator('[data-model="pt47"].unseen').count(),1);await page.locator('[data-model="pt47"]').tap();assert.ok((await page.locator('.collection-facts').innerText()).includes('1948–1951'));assert.ok((await page.locator('.collection-story').innerText()).includes('180'));assert.ok((await page.locator('.technical-specs').innerText()).includes('110 km/h'));assert.ok((await page.locator('.technical-specs').innerText()).includes('127 kN'));
+        await page.locator('#reward-collection').waitFor();
+        const cards=page.locator('.reward-card'),firstModel=page.locator('[data-reward-key="model:pt47"]');
+        assert.equal(await cards.count(),4);assert.equal(await page.locator('.reward-card.revealed').count(),0);
+        assert.equal(await page.locator('.reward-cards').innerText().then(s=>s.includes('Pt47')),false);
+        assert.equal(await page.locator('[data-reward-key="outfit:pl-steam"]').count(),1);
+        assert.equal(await page.locator('[data-reward-key="badge:first"]').count(),1);
+        const beforeReveal=await page.evaluate(()=>JSON.stringify(loadCampaignProgress()));
+        assert.equal(await page.evaluate(()=>locomotiveProgress(locomotiveById('pt47'),loadCampaignProgress()).unlocked),true);
+        await firstModel.tap();assert.match(await firstModel.innerText(),/Pt47/);
+        assert.equal(await firstModel.locator('canvas[data-train="pt47"]').count(),1);
+        assert.equal(await page.locator('.reward-card.revealed').count(),1);
+        assert.equal(await firstModel.getAttribute('aria-disabled'),'true');
+        if(locale==='en')assert.equal(await firstModel.locator('.reward-art').evaluate(el=>getComputedStyle(el).animationName),'none');
+        assert.equal(await page.evaluate(()=>JSON.stringify(loadCampaignProgress())),beforeReveal);
+        // Reopening the victory modal via the workshop preserves revealed cards.
+        await page.locator('#reward-workshop').tap();await page.locator('#workshop-back').tap();
+        await firstModel.waitFor();assert.equal(await firstModel.getAttribute('aria-disabled'),'true');
+        assert.equal(await page.locator('.reward-card.revealed').count(),1);
+        await page.locator('#reward-collection').tap();
+        assert.equal(await page.locator('.collection-card.unlocked').count(),1);assert.equal(await page.locator('[data-model="pt47"].unseen').count(),0);await page.locator('[data-model="pt47"]').tap();assert.ok((await page.locator('.collection-facts').innerText()).includes('1948–1951'));assert.ok((await page.locator('.collection-story').innerText()).includes('180'));assert.ok((await page.locator('.technical-specs').innerText()).includes('110 km/h'));assert.ok((await page.locator('.technical-specs').innerText()).includes('127 kN'));
         await page.locator('#equip-model').tap();assert.equal(await page.evaluate(()=>campaignProgress.skin),'pt47');assert.equal(await page.locator('[data-model="pt47"].selected').count(),1);assert.equal(await page.locator('[data-model="pt47"].unseen').count(),0);
         await page.reload();await page.locator('#home:not([hidden])').waitFor();assert.equal(await page.locator('#homeCollection').textContent(),'1/12');assert.equal(await page.evaluate(()=>campaignProgress.skin),'pt47');
         assert.equal(await page.locator('#homeProfile.has-unread').count(),1);await page.locator('#homeProfile').tap();assert.equal(await page.locator('[data-model="pt47"].selected').count(),1);assert.equal(await page.locator('[data-model="pt47"].unseen').count(),0);await page.locator('[data-extra=badge] summary').tap();await page.waitForFunction(()=>collectionUnread().length===0);assert.equal(await page.locator('#homeProfile.has-unread').count(),0);
+        await page.locator('#close').tap();await page.locator('#homeDriver').tap();assert.equal(await page.locator('[data-uniform=pl-steam]').isEnabled(),true);await page.locator('#driverBack').tap();
         // Fixture progress grants an electric locomotive; both home and in-game steam depend on traction.
         const steamChecks=await page.evaluate(()=>{
             for(let stage=1;stage<8;stage++)awardCampaign(campaignProgress,'city',stage,3,200);

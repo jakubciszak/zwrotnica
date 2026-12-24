@@ -24,10 +24,20 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
             const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
             await page.goto('http://127.0.0.1:'+server.address().port+'/?lang='+language+'&country=pl');
             await page.locator('#home:not([hidden])').waitFor();
-            await page.evaluate(()=>{for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,'city',stage,3,200);saveCampaignProgress(campaignProgress);showHome()});
+            await page.evaluate(()=>{for(const id of ['city','mountain'])for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,id,stage,3,200);saveCampaignProgress(campaignProgress);showHome()});
             await page.locator('#homeWorkshop').tap();
             assert.match(await page.locator('#modalName').innerText(),language==='pl'?/Warsztat/:/Workshop/);
-            for(const id of ['precision','precision','departure','switchman','brake'])await page.locator('[data-buy-upgrade="'+id+'"]').tap();
+            const plain=await page.locator('.workshop-model canvas').evaluate(c=>c.toDataURL());
+            await page.locator('[data-buy-upgrade="precision"]').tap();
+            assert.match(await page.locator('.workshop-purchase-success').innerText(),language==='pl'?/Ulepszenie kupione!/:/Upgrade purchased!/);
+            assert.match(await page.locator('.workshop-transaction').innerText(),/−45/);
+            assert.match(await page.locator('.workshop-transaction').innerText(),/560 → 515/);
+            assert.notEqual(await page.locator('.workshop-model canvas').evaluate(c=>c.toDataURL()),plain);
+            assert.match(await page.locator('.workshop-fitted').innerText(),/1\/3/);
+            await page.locator('[data-equip-upgrade="precision"]').tap();
+            assert.equal(await page.locator('.workshop-model canvas').evaluate(c=>c.toDataURL()),plain);
+            await page.locator('[data-equip-upgrade="precision"]').tap();
+            for(const id of ['precision','departure','switchman','brake'])await page.locator('[data-buy-upgrade="'+id+'"]').tap();
             assert.equal(await page.evaluate(()=>workshopEquipment(campaignProgress,'classic').length),3);
             assert.equal(await page.locator('[data-equip-upgrade="brake"]').isDisabled(),true);
             await page.locator('[data-equip-upgrade="departure"]').tap();await page.locator('[data-equip-upgrade="brake"]').tap();
@@ -80,7 +90,7 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
             assert.equal(isolation.gold,isolation.after);assert.equal(isolation.practiceRank,0);
             if(language==='pl'){
                 // Extend the verified progression fixture, then choose a new loadout through the mobile shop.
-                await page.evaluate(()=>{for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,'mountain',stage,3,200);saveCampaignProgress(campaignProgress);showHome()});
+                await page.evaluate(()=>{for(const id of ['port','mazury'])for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,id,stage,3,200);saveCampaignProgress(campaignProgress);showHome()});
                 await page.locator('#homeWorkshop').tap();
                 for(const id of ['precision','switchman','brake'])await page.locator('[data-equip-upgrade="'+id+'"]').tap();
                 for(const id of ['undo','undo','shield','shield','perfect'])await page.locator('[data-buy-upgrade="'+id+'"]').tap();
