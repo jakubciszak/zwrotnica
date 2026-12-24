@@ -1,0 +1,32 @@
+plugins { id 'com.android.application' version '8.12.0' }
+// This is a separate, local experimental build. Neither the published APK
+// builder nor the CI release pipeline references it. No valid project ID is
+// assumed, and the placeholder build refuses to initialize the SDK.
+def projectId = providers.gradleProperty('pgsProjectId').orElse('0').get()
+if (!(projectId ==~ /[0-9]{1,20}/)) throw new GradleException('Invalid Play Games project ID')
+android {
+    namespace 'pl.zwrotnica.game'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'pl.zwrotnica.game.pgspilot'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '0.7.4-pgs-pilot'
+        resValue 'string', 'game_services_project_id', projectId
+    }
+    sourceSets {
+        main {
+            java.srcDirs += '../src/main/java'
+            res.srcDirs += '../src/main/res'
+            assets.srcDir layout.buildDirectory.dir('pilot-assets')
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}
+dependencies { implementation 'com.google.android.gms:play-services-games-v2:22.1.0' }
+tasks.register('copyPilotAssets', Sync) {
+    from('../..') { include '*.js', '*.css', 'index.html' }
+    into layout.buildDirectory.dir('pilot-assets')
+}
+tasks.named('preBuild').configure { dependsOn 'copyPilotAssets' }

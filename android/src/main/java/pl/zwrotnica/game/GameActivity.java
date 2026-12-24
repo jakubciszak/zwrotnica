@@ -28,7 +28,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** Bundled offline game; explicit online mode can contact only the Switchyard API. */
-public final class GameActivity extends Activity {
+public class GameActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String API_HOST = "switchyard.srv1201847.hstgr.cloud";
     private static final String URL = "https://" + HOST + "/assets/index.html";
@@ -74,7 +74,7 @@ public final class GameActivity extends Activity {
                 return !isLocal(uri) || !"/assets/index.html".equals(uri.getPath());
             }
             @Override public void onPageFinished(WebView view, String url) {
-                if (URL.equals(url)) connectGoogleChannel();
+                if (URL.equals(url)) { connectGoogleChannel(); onGamePageReady(view); }
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -88,7 +88,7 @@ public final class GameActivity extends Activity {
                     || "/assets/land.js".equals(path) || "/assets/art.js".equals(path)
                     || "/assets/icons.js".equals(path) || "/assets/game.js".equals(path)
                     || "/assets/campaigns.js".equals(path) || "/assets/locomotives.js".equals(path)
-                    || "/assets/locomotive-art.js".equals(path) || "/assets/countries.js".equals(path) || "/assets/international-locomotives.js".equals(path) || "/assets/international-locomotive-art.js".equals(path) || "/assets/country-map.js".equals(path) || "/assets/driver.js".equals(path) || "/assets/driver-art.js".equals(path) || "/assets/online.js".equals(path)) mime = "application/javascript";
+                    || "/assets/locomotive-art.js".equals(path) || "/assets/countries.js".equals(path) || "/assets/international-locomotives.js".equals(path) || "/assets/international-locomotive-art.js".equals(path) || "/assets/country-map.js".equals(path) || "/assets/driver.js".equals(path) || "/assets/driver-art.js".equals(path) || "/assets/online.js".equals(path) || "/assets/play-games-backup.js".equals(path)) mime = "application/javascript";
                 else return missing();
                 try {
                     InputStream data = getAssets().open(path.substring("/assets/".length()));
@@ -114,6 +114,9 @@ public final class GameActivity extends Activity {
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         game.loadUrl(URL);
     }
+
+    // The production Activity deliberately supplies no Play Games bridge.
+    protected void onGamePageReady(WebView view) {}
 
     // A message port is delivered only to the bundled game's origin. Unlike a global
     // JavaScript interface, no public Java methods are exposed to WebView frames.
