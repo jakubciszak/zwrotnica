@@ -4,6 +4,7 @@ const {DatabaseSync}=require('node:sqlite');
 const {createHash,randomBytes,randomInt}=require('node:crypto');
 const {replay}=require('./replay.cjs');
 const {createGoogleAuth}=require('./google-auth.cjs');
+const {canonical,countryOK}=require('./cloud-campaign.cjs');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const day=(date=new Date())=>date.toISOString().slice(0,10);
 const DAY=86400000;
@@ -20,7 +21,9 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
             guest INTEGER REFERENCES players(id) ON DELETE SET NULL, level INTEGER NOT NULL, seed INTEGER NOT NULL, difficulty TEXT NOT NULL, created TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS results(challenge TEXT NOT NULL, player INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE, points INTEGER NOT NULL, moves INTEGER NOT NULL, stars INTEGER NOT NULL, submitted TEXT NOT NULL,
             PRIMARY KEY(challenge,player));
-        CREATE INDEX IF NOT EXISTS result_challenge ON results(challenge,points DESC,moves ASC);`);
+        CREATE INDEX IF NOT EXISTS result_challenge ON results(challenge,points DESC,moves ASC);
+        CREATE TABLE IF NOT EXISTS campaign_backups(player INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+            country TEXT NOT NULL, revision INTEGER NOT NULL, save TEXT NOT NULL, PRIMARY KEY(player,country));`);
     const st=sql=>db.prepare(sql);
     const showResult=r=>({alias:r.alias,points:r.points,moves:r.moves,stars:r.stars});
     const getDuel=code=>st('SELECT * FROM duels WHERE code=?').get(code);
@@ -112,6 +115,24 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
                     st('DELETE FROM players WHERE id=?').run(p.id);db.exec('COMMIT');
                 }catch(e){db.exec('ROLLBACK');throw e;}
                 return send(200,{deleted:true});
+            }
+            if(path==='/v1/campaigns'&&req.method==='GET'){
+                if(!p.googleLinked||!p.googleSession)throw error(403,'google_session_required');
+                const campaigns=Object.fromEntries(st('SELECT country,revision,save FROM campaign_backups WHERE player=?').all(p.id).map(r=>[r.country,{revision:r.revision,save:JSON.parse(r.save)}]));
+                return send(200,{campaigns});
+            }
+            const campaignMatch=path.match(/^\/v1\/campaigns\/([a-z]{2})$/);
+            if(campaignMatch&&req.method==='POST'){
+                if(!p.googleLinked||!p.googleSession)throw error(403,'google_session_required');
+                const country=campaignMatch[1],b=await body(req);
+                if(!countryOK(country)||!Number.isSafeInteger(b.revision)||b.revision<0||b.revision>=Number.MAX_SAFE_INTEGER||Object.keys(b).some(k=>k!=='revision'&&k!=='save'))throw error(400,'invalid_campaign');
+                const save=canonical(country,b.save);if(!save)throw error(400,'invalid_campaign');
+                // Recheck authentication after reading a potentially slow body.
+                const current=auth(req,now);if(current.id!==p.id||!current.googleSession||!current.googleLinked)throw error(403,'google_session_required');
+                const changed=b.revision===0?st('INSERT OR IGNORE INTO campaign_backups (player,country,revision,save) VALUES (?,?,1,?)').run(p.id,country,JSON.stringify(save)).changes:
+                    st('UPDATE campaign_backups SET revision=revision+1,save=? WHERE player=? AND country=? AND revision=?').run(JSON.stringify(save),p.id,country,b.revision).changes;
+                if(changed!==1)throw error(409,'campaign_conflict');
+                return send(200,{revision:b.revision+1});
             }
             if(path==='/v1/daily'&&req.method==='GET'){
                 const config=dailyConfig(day(now));

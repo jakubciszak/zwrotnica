@@ -173,3 +173,29 @@ test('Native path rejects wrong nonce, expires, and cannot bypass ordinary web c
     const old=await(await f.post('/native-start')).json();f.setNow(new Date('2026-12-23T12:11:00Z'));
     assert.equal((await f.post('/finish',{pollSecret:old.pollSecret,proof:'x'.repeat(43)})).status,410);
 });
+
+test('private campaign backups are Google-session-only, revision-safe, restored across sessions and cascade on deletion',async t=>{
+    const f=await fixture(t);
+    const path='/api/v1/campaigns',guest=await(await f.req('/api/v1/players',{method:'POST',data:{}})).json();
+    const save={version:1,locomotiveUnlockVersion:2,retainedLocomotives:[],routes:{city:[{stars:3,points:100}]},last:{id:'city',stage:1},skin:'classic',upgrades:[],equipment:{},layoutSeed:729,legacyRouteCounts:{}};
+    const put=(token,revision,save)=>f.req(path+'/pl',{method:'POST',token,data:{revision,save}});
+    assert.equal((await f.req(path)).status,401);assert.equal((await f.req(path,{token:guest.token})).status,403);assert.equal((await put(guest.token,0,save)).status,403);
+    async function signIn(sub){const flow=await f.begin();await f.verifyFlow(flow,sub);return await(await f.post('/finish',{pollSecret:flow.pollSecret})).json();}
+    const a=await signIn('backup-a');assert.equal(a.googleLinked,true);
+    assert.deepEqual(await(await f.req(path,{token:a.token})).json(),{campaigns:{}});
+    assert.equal((await put(a.token,0,{...save,name:'Private Name'})).status,400);
+    assert.equal((await put(a.token,0,{...save,layoutSeed:0})).status,400);
+    assert.deepEqual(await(await put(a.token,0,save)).json(),{revision:1});
+    assert.equal((await put(a.token,0,save)).status,409);
+    const a2=await signIn('backup-a'),b=await signIn('backup-b');assert.notEqual(a.token,a2.token);
+    const read=async token=>(await(await f.req(path,{token})).json()).campaigns;
+    assert.deepEqual(await read(a2.token),{pl:{revision:1,save}});assert.deepEqual(await read(b.token),{});
+    const updated={...save,routes:{city:[{stars:3,points:150}]}};
+    assert.deepEqual(await(await put(a2.token,1,updated)).json(),{revision:2});
+    assert.equal((await put(a.token,1,save)).status,409);
+    assert.deepEqual((await read(a.token)).pl.save,updated);
+    assert.equal((await f.post('/logout',{},a.token)).status,200);assert.equal((await f.req(path,{token:a.token})).status,401);
+    assert.deepEqual((await read(a2.token)).pl.save,updated);
+    assert.equal((await f.req('/api/v1/me',{method:'DELETE',token:a2.token})).status,200);
+    const a3=await signIn('backup-a');assert.deepEqual(await read(a3.token),{});
+});

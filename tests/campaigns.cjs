@@ -138,3 +138,23 @@ test('campaign save salt persists, while migration retains legacy completed and 
     assert.deepEqual(Object.keys(malformed.legacyRouteCounts),[]);
     assert.equal(campaignUnlocked(malformed,'port'),-1);
 });
+
+test('cloud campaign merge retains compatible best records and purchases without combining unrelated seeds',()=>{
+    const result=vm.runInNewContext(source+`\n(()=>{
+        const a=createCampaignProgress(null);a.layoutSeed=100;
+        for(let i=0;i<5;i++)awardCampaign(a,'city',i,3,200);
+        const local=workshopPurchase(a,'classic','precision');
+        const b=createCampaignProgress(JSON.parse(JSON.stringify(a)));
+        for(let i=5;i<8;i++)awardCampaign(b,'city',i,2,100);
+        awardCampaign(b,'city',0,1,300);
+        const remote=workshopPurchase(b,'classic','departure');
+        const merged=mergeCloudCampaign('pl',local,remote);
+        if(!merged)throw Error('missing merge');
+        const unrelated={...remote,layoutSeed:200};
+        const low=createCampaignProgress(null);low.layoutSeed=100;
+        awardCampaign(low,'city',0,3,100);awardCampaign(low,'city',1,3,100);
+        const p=workshopPurchase(low,'classic','precision'),q=workshopPurchase(low,'classic','departure');
+        return [campaignTotals(merged).completed,campaignRoutes(merged,'city')[0].points,workshopBalance(merged),workshopOwned(merged,'classic').sort().join(','),mergeCloudCampaign('pl',local,unrelated)===null,mergeCloudCampaign('pl',p,q)===null];
+    })()`);
+    assert.deepEqual(Array.from(result),[8,300,180,'departure,precision',true,true]);
+});

@@ -525,3 +525,5 @@ canvas{width:auto}
 #content .reward-cards .key{min-height:44px;font-size:14px;margin-top:8px;padding:8px 5px 12px}.reward-cards .reward-progress{margin:10px 0 0;min-height:18px;color:#ffdc89}
 @media (max-width:310px){.reward-grid{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.reward-card.just-revealed .reward-art{animation:none}}
+
+.home-card.home-google{background:#f7fafc;color:#25354e;border-color:#c8d6e5;box-shadow:0 4px #394b60}.home-google .home-symbol{background:white;border-color:#d6e2ec;box-shadow:none}.home-google small,.home-google .home-arrow{color:#4b6176}.home-google[hidden]{display:none}
