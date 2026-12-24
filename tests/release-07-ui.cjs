@@ -40,7 +40,12 @@ test('0.7 integration: legacy progress, real regional routes, new freight and sh
         assert.equal(await page.evaluate(()=>{try{window.SwitchyardOnline.board({kind:'daily',id:'d:integration',level:0,seed:1,difficulty:'normal'});return false}catch{return true}}),true);
         assert.deepEqual(external,[]);await page.getByRole('button',{name:'Return to game'}).tap();
         // Expanded catalogue + migrated gold and equipment are used on an actual new Polish route.
-        await page.locator('#homeWorkshop').tap();await page.locator('#workshopModel').selectOption('ty51');
+        await page.locator('#homeWorkshop').tap();
+        await page.locator('#workshop-track').press('Home');
+        for(let i=0;i<40&&await page.locator('#workshop-current').getAttribute('data-model')!=='ty51';i++){
+            assert.ok(await page.locator('#workshop-next').isEnabled());await page.locator('#workshop-next').tap();
+        }
+        assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'ty51');
         for(const id of ['shield','departure','freight','freight'])await page.locator('[data-buy-upgrade="'+id+'"]').tap();
         await page.locator('#workshop-equip').tap();await page.locator('#workshop-back').tap();
         assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'ty51')),['shield','departure','freight']);
