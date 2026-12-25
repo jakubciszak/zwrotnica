@@ -38,8 +38,8 @@ const polishRegionDetails=Object.freeze({
   },
   "wielkopolska": {
     "region": "Wielkopolska",
-    "route": "Poznań → Pobiedziska → Gniezno",
-    "fact": "Gniezno było jednym z najważniejszych ośrodków pierwszych Piastów. Wielkopolska zachwyca polami i tradycją kolejową."
+    "route": "Poznań → Wolsztyn → Leszno · Poznań → Gniezno",
+    "fact": "Gniezno przypomina o pierwszych Piastach, a Wolsztyn zachowuje dziedzictwo kolei parowej w zabytkowej parowozowni."
   },
   "dolny-slask": {
     "region": "Dolny Śląsk",
@@ -219,8 +219,9 @@ function campaignsForCountry(id){
 }
 let campaignList=campaignsForCountry(gameCountry);
 const campaignById=id=>campaignList.find(c=>c.id===id);
-// A save's random salt never leaves the device. XOR preserves the distinct
-// legacy route seeds, and the original generator remains unchanged.
+// A save's random salt is local unless the player opts into cloud backup.
+// XOR preserves the distinct legacy route seeds. Geometry v1 is frozen for
+// old attempted stages and v2 applies only to new campaign detours.
 function validLayoutSeed(value){return Number.isInteger(value)&&value>0&&value<=0xffffffff}
 function randomLayoutSeed(){
     const entropy=new Uint32Array(1);
@@ -228,7 +229,7 @@ function randomLayoutSeed(){
     else entropy[0]=Math.floor(Math.random()*0x100000000);
     return entropy[0]||1;
 }
-const campaignBoard=(id,stage,data)=>{
+const legacyCampaignBoard=(id,stage,data)=>{
     const campaign=campaignById(id);
     if(!campaign||!Number.isInteger(stage)||stage<0||stage>=campaign.tiers.length)throw Error('Unknown campaign route');
     const level=campaign.tiers[stage],legacySeed=(campaign.seed+Math.imul(stage+1,0x9e3779b9))>>>0;
@@ -245,6 +246,30 @@ const campaignBoard=(id,stage,data)=>{
     }
     return {level,seed,board:legacyBoard};
 };
+// Only unattempted campaign routes receive geometry v2. Stable choices
+// are derived solely from the existing per-country salt and route identity.
+const campaignBoard=(id,stage,data)=>{
+    const old=legacyCampaignBoard(id,stage,data);
+    if(data?.geometryVersion!==2||stage<(data.legacyGeometryCounts?.[id]||0)||old.level<4)return old;
+    const random=seededRandom(old.seed^0xa13f9b07),choice=seededRandom(old.seed^0x81d0bfa1);
+    const variant={shape:choice()<.6?'stepped':'rectangular',loop:choice()<.34};
+    const {board:reference,level,seed}=old;
+    const expectedOperation=campaignOperationKind(id,stage);
+    // Preserve the established click target and availability of mandatory
+    // regional tasks; bound retries. Rare mismatches fall back to old geometry
+    // but still offer the selected forward-only detour where safe.
+    for(let i=0;i<64;i++){
+        const board=generateLevel(level,random,variant);
+        if(board.m!==reference.m||!board.detour)continue;
+        const expanded=campaignLoopBoard(board),task=campaignOperation(expanded,id,stage);
+        if(expectedOperation&&!task)continue;
+        if(!campaignScoreReference(expanded,timetable(level,'normal').limit,{mountain:['mountain','dolny-slask','bieszczady'].includes(id),operation:task}))continue;
+        return {level,seed,board};
+    }
+    const board={...reference,detour:{...reference.detour,variant:variant.loop?'loop':'branch',shape:'rectangular'}};
+    const task=campaignOperation(campaignLoopBoard(board),id,stage);
+    return expectedOperation&&!task?old:{level,seed,board};
+};
 function makeCampaignSkins(){return Object.freeze([
     {id:'classic',name:'Klasyczny',description:'Lokomotywa startowa',unlocked:()=>true},
     {id:'brass',name:'Mosiężny ekspres',description:'Zdobądź 12 gwiazdek w kampaniach',unlocked:p=>campaignTotals(p).stars>=12},
@@ -259,9 +284,10 @@ function selectCampaignCountry(id){
     campaignSkins=makeCampaignSkins();
     return true;
 }
-function createCampaignProgress(saved,workshopVersion=3){
+function createCampaignProgress(saved,workshopVersion=3,geometryVersion=2){
     const data={version:1,locomotiveUnlockVersion:2,retainedLocomotives:[],routes:{},last:null,skin:'classic',upgrades:[],equipment:{},layoutSeed:validLayoutSeed(saved?.layoutSeed)&&saved.version===1?saved.layoutSeed:randomLayoutSeed(),legacyRouteCounts:{}};
     if(workshopVersion>=2)data.workshopVersion=workshopVersion;
+    if(workshopVersion===3&&geometryVersion===2){data.geometryVersion=2;data.legacyGeometryCounts={};}
     if(!saved||saved.version!==1)return data;
     for(const c of campaignList){
         const src=saved.routes?.[c.id];
@@ -302,6 +328,12 @@ function createCampaignProgress(saved,workshopVersion=3){
             const count=campaignUnlocked(data,c.id)+1;
             if(count>0)data.legacyRouteCounts[c.id]=count;
         }
+    }
+    if(data.geometryVersion===2)for(const c of campaignList){
+        // Prior versions did not track attempted routes. Freeze every
+        // completed level plus its available frontier, even if never played.
+        const count=saved.geometryVersion===2?saved.legacyGeometryCounts?.[c.id]:campaignUnlocked(data,c.id)+1;
+        if(Number.isInteger(count)&&count>0&&count<=c.tiers.length)data.legacyGeometryCounts[c.id]=count;
     }
     if(campaignSkins.some(k=>k.id===saved.skin&&k.unlocked(data)))data.skin=saved.skin;
     data.upgrades=normalizeWorkshopPurchases(saved.upgrades,data);
@@ -506,7 +538,7 @@ function mergeCloudCampaign(country,local,remote){return withCampaignCountry(cou
     if(cloudCampaignEmpty(a))return b;
     if(cloudCampaignEmpty(b))return a;
     // Never attach achievements to a different seed or legacy board.
-    if(a.layoutSeed!==b.layoutSeed||JSON.stringify(a.legacyRouteCounts)!==JSON.stringify(b.legacyRouteCounts))return null;
+    if(a.layoutSeed!==b.layoutSeed||JSON.stringify(a.legacyRouteCounts)!==JSON.stringify(b.legacyRouteCounts)||JSON.stringify(a.legacyGeometryCounts)!==JSON.stringify(b.legacyGeometryCounts))return null;
     const routes={};
     for(const c of campaignList){
         const x=campaignRoutes(a,c.id),y=campaignRoutes(b,c.id);
@@ -536,6 +568,18 @@ function mergeCloudCampaign(country,local,remote){return withCampaignCountry(cou
 // route IDs, stages, puzzle generator and saves above remain unchanged.
 // Railway stops use their official names; these are not timetables or claims
 // of current direct passenger service. Sources describe the physical routes.
+const wolsztynRailway=Object.freeze({
+    line:['Korytarz linii 357 · Poznań–Wolsztyn','Line 357 corridor · Poznań–Wolsztyn'],
+    fact:['W Wolsztynie w 1907 r. ukończono parowozownię z czterostanowiskową halą, wieżą wodną i obrotnicą o średnicy 16,2 m. Po 1909 r. halę powiększono do ośmiu stanowisk. Parowozownia chroni dziedzictwo techniki parowej, a szlak do Poznania prowadzi przez Grodzisk Wielkopolski.','Wolsztyn’s steam depot was completed in 1907 with a four-bay engine shed, water tower and a 16.2-metre turntable. The shed was expanded to eight bays after 1909. The depot preserves steam railway heritage; the railway towards Poznań passes through Grodzisk Wielkopolski.'],
+    sources:[['Koleje Wielkopolskie — PKM 3 Poznań–Wolsztyn','https://koleje-wielkopolskie.com.pl/dla-pasazera/nasze-trasy/'],['PKP PLK — linia 357 Poznań–Wolsztyn','https://www.plk-sa.pl/o-nas/dla-mediow/informacja-prasowa/od-niedzieli-pociagi-znow-pojada-z-poznania-do-wolsztyna/'],['Parowozownia Wolsztyn — historia','https://parowozowniawolsztyn.pl/?page_id=2201']]
+});
+const wolsztynLesznoRailway=Object.freeze({
+    line:['Linia 359 · Wolsztyn–Leszno','Line 359 · Wolsztyn–Leszno'],
+    fact:['Dawny dworzec w Lesznie uruchomiono w 1856 r. Przypominał zamek w stylu angielskiego neogotyku, z wieżyczkami i krenelażem. Jego projekt przypisuje się Wilhelmowi Grapowowi, twórcy dworca we Wrocławiu. Rozbudowa z lat 1904–1906 zachowała ten charakter, lecz w trakcie przebudowy w latach 1969–1971 dworzec utracił historyczną fasadę i zamkową bryłę. Nowy, modernistyczny dworzec otwarto 30 października 1971 r. Koleje Wielkopolskie podają, że zachowany dawny herb Leszna umieszczono na budynku z okazji 150-lecia kolei.','The old Leszno railway station opened in 1856. Its turrets and crenellations gave it the look of an English Gothic Revival castle. Its design is attributed to Wilhelm Grapow, architect of Wrocław’s main station. The 1904–1906 expansion retained this character, but reconstruction in 1969–1971 erased the historic facade and castle-like silhouette. The modernist station was inaugurated on 30 October 1971. According to Koleje Wielkopolskie, the surviving city coat of arms from the old station was mounted on the building for the railway’s 150th anniversary.'],
+    sources:[['Koleje Wielkopolskie — Leszno–Zbąszynek','https://koleje-wielkopolskie.com.pl/dla-pasazera/nasze-trasy/'],['PKP PLK — wykaz linii kolejowych (linia 359)','https://www.plk-sa.pl/fileadmin/Menu/Nasze_otoczenie/Akty_prawne/Instrukcje/Id/Id-12/Id-12__D-29__Wykaz_Linii_09.2026.pdf#page=97'],['Miasto Leszno — Palcem po Lesznie (s. 3)','https://ngo.leszno.pl/files/53816/Palcem_po_Lesznie_broszura.pdf#page=3'],['Archiwum Państwowe w Lesznie — Rocznik Leszczyński, t. 17 (s. 31)','https://www.archiwum.leszno.pl/new/container/RoczLeszcz-17-v5%201.06.pdf#page=31'],['Koleje Wielkopolskie — historia dworca i herb (s. 15)','https://koleje-wielkopolskie.com.pl/wp-content/uploads/2025/05/593061.pdf#page=15']],
+    card:true,
+    illustration:Object.freeze({id:'pl-leszno-historic',caption:['Leszno · dawny dworzec przed przebudową 1969–1971 · ilustracja historyczna','Leszno · former station before the 1969–1971 reconstruction · historical illustration']})
+});
 const realRailwayCorridors=Object.freeze({
     pl:{
         city:{
@@ -575,10 +619,13 @@ const realRailwayCorridors=Object.freeze({
         },
         wielkopolska:{
             line:['Korytarz linii 353 · Poznań–Gniezno','Line 353 corridor · Poznań–Gniezno'],
-            stations:['Poznań Główny','Poznań Garbary','Poznań Wschód','Ligowiec','Kobylnica','Biskupice Wielkopolskie','Promno','Pobiedziska Letnisko','Pobiedziska','Gniezno'],
-            routes:[[0,1],[2,4],[4,8],[0,8,4],[0,9,6],[9,0,8],[8,0,4,6],[0,7,3,5]],
+            heading:['Korytarze linii 353, 357 i 359 · Wielkopolska','Lines 353, 357 and 359 corridors · Greater Poland'],
+            summary:'Poznań → Wolsztyn → Leszno · Poznań → Gniezno',
+            stations:['Poznań Główny','Poznań Garbary','Poznań Wschód','Ligowiec','Kobylnica','Biskupice Wielkopolskie','Promno','Pobiedziska Letnisko','Pobiedziska','Gniezno','Wolsztyn','Leszno','Włoszakowice'],
+            routes:[[0,10],[2,4],[4,8],[0,8,4],[0,9,6],[10,11,12],[8,0,4,6],[0,7,3,5]],
+            routeDetails:{0:wolsztynRailway,5:wolsztynLesznoRailway},
             sources:[['Koleje Wielkopolskie — trasy i stacje','https://koleje-wielkopolskie.com.pl/dla-pasazera/nasze-trasy/'],['Koleje Wielkopolskie — Poznań–Mogilno (2026)','https://koleje-wielkopolskie.com.pl/wp-content/uploads/2026/09/Poznan-Mogilno-od-25-X-1.pdf#page=2']],
-            fact:['Poznań i Gniezno są połączone szlakiem prowadzącym przez Pobiedziska. Linia 353 wyrusza z Poznania Wschodu w kierunku północno-wschodnim.','Poznań and Gniezno are connected by a railway through Pobiedziska. Line 353 heads northeast from Poznań Wschód.'],card:5
+            fact:['Poznań i Gniezno są połączone szlakiem prowadzącym przez Pobiedziska. Linia 353 wyrusza z Poznania Wschodu w kierunku północno-wschodnim.','Poznań and Gniezno are connected by a railway through Pobiedziska. Line 353 heads northeast from Poznań Wschód.'],card:0
         },
         'dolny-slask':{
             line:['Linia 274 · Kolej Sudecka','Line 274 · Sudeten railway corridor'],
@@ -678,11 +725,17 @@ function campaignRouteInfo(country,id,stage){
     const row=corridor.routes[stage];if(!row)return null;
     const [origin,...destinations]=row.map(i=>railwayStation(country,corridor.stations[i]));
     if(destinations.length!==levels[c.tiers[stage]].trains)throw Error('Railway route must name every destination');
-    const info=Object.freeze({origin:Object.freeze(origin),destinations:Object.freeze(destinations.map(Object.freeze)),name:origin.name+' → '+destinations[0].name,line:corridor.line,fact:corridor.fact,sources:corridor.sources,card:stage===corridor.card});
+    const details=corridor.routeDetails?.[stage]||corridor;
+    const info=Object.freeze({origin:Object.freeze(origin),destinations:Object.freeze(destinations.map(Object.freeze)),name:origin.name+' → '+destinations[0].name,line:details.line,fact:details.fact,sources:details.sources,card:stage===corridor.card||details.card===true,illustration:details.illustration||null});
     realRailwayRouteCache.set(key,info);return info;
 }
 function campaignRailwaySummary(country,id){
     if(!Object.hasOwn(realRailwayCorridors,country)||!Object.hasOwn(realRailwayCorridors[country],id))return '';
     const corridor=realRailwayCorridors[country][id];
-    return railwayStation(country,corridor.stations[0]).name+' → '+railwayStation(country,corridor.stations.at(-1)).name;
+    return corridor.summary||railwayStation(country,corridor.stations[0]).name+' → '+railwayStation(country,corridor.stations.at(-1)).name;
+}
+
+function campaignRailwayHeading(country,id){
+    if(!Object.hasOwn(realRailwayCorridors,country)||!Object.hasOwn(realRailwayCorridors[country],id))return null;
+    const corridor=realRailwayCorridors[country][id];return corridor.heading||corridor.line;
 }

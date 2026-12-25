@@ -6,7 +6,7 @@ const {join}=require('node:path');
 const {chromium}=require('playwright');
 const origin='https://appassets.androidplatform.net';
 const feedUrl='https://switchyard.srv1201847.hstgr.cloud/api/v1/play-release';
-const assetTypes={html:'text/html',js:'application/javascript',css:'text/css'};
+const assetTypes={html:'text/html',js:'application/javascript',webp:'image/webp',css:'text/css'};
 const manifest=require('node:fs').readFileSync(join(__dirname,'../android/src/main/AndroidManifest.xml'),'utf8');
 const code=Number(/android:versionCode="(\d+)"/.exec(manifest)[1]),version=/android:versionName="([^"]+)"/.exec(manifest)[1];
 const nextVersion='99.0.0',newer={schema:1,internal:{code:code+1,version:nextVersion},production:null};
@@ -19,7 +19,7 @@ test('Release notes on actual mobile UI: local one-time upgrade, fresh/side-load
         await context.route('**/*',async route=>{
             const req=route.request(),u=new URL(req.url());
             if(u.origin===origin){
-                const name=u.pathname.split('/').pop();if(!/^[a-z0-9-]+\.(js|css|html)$/.test(name))return route.abort();
+                const name=u.pathname.split('/').pop();if(!/^[a-z0-9-]+\.(js|css|html|webp)$/.test(name))return route.abort();
                 return route.fulfill({status:200,contentType:assetTypes[name.split('.').pop()],body:await fs.readFile(join(__dirname,'..',name))});
             }
             calls.push({url:req.url(),method:req.method(),headers:req.headers(),body:req.postData()});

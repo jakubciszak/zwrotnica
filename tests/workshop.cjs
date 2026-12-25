@@ -163,7 +163,7 @@ test('same board reward recognizes efficient base score, not workshop-enhanced p
     assert.equal(api.workshopEarned(a),api.workshopEarned(b));
 });
 
-test('all nine purchases activate without changing canonical v3 wire metadata, balance or merged ranks',()=>{
+test('all nine purchases activate without changing workshop v3 metadata, balance or merged ranks',()=>{
     const api=context();let p=api.createCampaignProgress(null);
     for(let i=0;i<41;i++){const {id,stage}=api.campaignResume(p);api.awardCampaign(p,id,stage,3,200);}
     const all=['precision','switchman','brake','warning','departure','undo','shield','freight','perfect'];
@@ -182,5 +182,6 @@ test('all nine purchases activate without changing canonical v3 wire metadata, b
     assert.deepEqual(Array.from(api.workshopEquipment(merged,'ty2')),all);
     assert.equal(merged.workshopVersion,3);
     assert.equal(merged.upgrades.length,10);
-    assert.equal(require('../online-server/cloud-campaign.cjs').canonical('pl',JSON.parse(JSON.stringify(merged))).workshopVersion,3);
+    const {canonical,backupFormat}=require('../online-server/cloud-campaign.cjs');assert.equal(backupFormat(merged),4);assert.equal(canonical('pl',JSON.parse(JSON.stringify(merged))).workshopVersion,3);
+    const legacy={...JSON.parse(JSON.stringify(merged))};delete legacy.geometryVersion;delete legacy.legacyGeometryCounts;assert.equal(backupFormat(legacy),3);assert.equal(canonical('pl',legacy,3).workshopVersion,3);
 });

@@ -218,6 +218,24 @@ test('private campaign backups are Google-session-only, revision-safe, restored 
     assert.equal((await f.req(path+'?format=2',{token:a2.token})).status,426);
     assert.equal((await modernPut(4,shared)).status,426);
     assert.deepEqual((await(await f.req(path+'?format=3',{token:a2.token})).json()).campaigns.pl,{revision:4,save:changed});
+    const v4=async token=>await (await f.req(path+'?format=4',{token})).json(),geometry=(await v4(a2.token)).campaigns.pl;
+    assert.equal(geometry.revision,4);assert.equal(geometry.save.geometryVersion,2);assert.deepEqual(geometry.save.legacyGeometryCounts,{city:3});assert.deepEqual(geometry.save.routes,changed.routes);
+    // Merely reading new-format backup is a non-destructive migration.
+    assert.deepEqual((await(await f.req(path+'?format=3',{token:a2.token})).json()).campaigns.pl,{revision:4,save:changed});
+    const v4Put=(revision,save)=>f.req(path+'/pl?format=4',{method:'POST',token:a2.token,data:{revision,save}});
+    assert.equal((await v4Put(4,{...geometry.save,legacyGeometryCounts:{city:99}})).status,400);
+    assert.equal((await v4Put(4,{...geometry.save,geometryVersion:99})).status,400);
+    assert.deepEqual(await(await v4Put(4,geometry.save)).json(),{revision:5});
+    assert.equal((await v4Put(4,geometry.save)).status,409);
+    assert.equal((await v3Put(4,changed)).status,426);assert.equal((await v3Put(5,changed)).status,426);
+    assert.equal((await f.req(path+'?format=3',{token:a2.token})).status,426);
+    assert.deepEqual((await v4(a2.token)).campaigns.pl,{revision:5,save:geometry.save});assert.deepEqual((await v4(b.token)).campaigns,{});
+    const concurrentSaves=[1000,2000].map(points=>({...geometry.save,routes:{city:[{...geometry.save.routes.city[0],points},geometry.save.routes.city[1]]}}));
+    const concurrent=await Promise.all(concurrentSaves.map(save=>v4Put(5,save)));
+    assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+    const winningSave=concurrentSaves[concurrent.findIndex(r=>r.status===200)];
+    assert.deepEqual((await v4(a2.token)).campaigns.pl,{revision:6,save:winningSave});
+    assert.equal((await v3Put(6,changed)).status,426);assert.deepEqual((await v4(b.token)).campaigns,{});
     assert.equal((await f.req('/api/v1/me',{method:'DELETE',token:a2.token})).status,200);
     const a3=await signIn('backup-a');assert.deepEqual(await read(a3.token),{});
 });

@@ -97,7 +97,7 @@ function campaignScoreGrade(score,reference){
     return score*100>=reference*90?3:score*100>=reference*75?2:1;
 }
 
-function generateLevel(n, random = Math.random) {
+function generateLevel(n, random = Math.random, campaignVariant = null) {
     const {w, h, trains, m} = levels[n];
     const int = max => Math.floor(random() * max);
     function shuffle(items) {
@@ -124,6 +124,8 @@ function generateLevel(n, random = Math.random) {
         const sign = row - top < bottom - row ? 1 : -1;
         const room = sign > 0 ? bottom - row : row - top;
         const depth = type === 'loop' ? 2 : 1 + int(Math.min(2, room));
+        const varied=type==='optional'&&campaignVariant;
+        const stepped=varied&&room>=2&&campaignVariant.shape==='stepped';
         const first = x + 1;
         const last = type === 'loop' ? w - 3 : type === 'key' ? first + 2 + int(2) :
             first + 2 + int(w - first - 2);
@@ -136,9 +138,22 @@ function generateLevel(n, random = Math.random) {
         const left = row * w + first, right = row * w + last;
         const line = Array.from({length: last - first + 1}, (_, j) => left + j);
         const side = [];
-        for (let d = 1; d < depth; d++) side.push(left + sign * d * w);
-        for (const i of line) side.push(i + sign * depth * w);
-        for (let d = depth - 1; d > 0; d--) side.push(right + sign * d * w);
+        // A stepped private route bends inside its reserved row band. It is
+        // monotonic along the main axis; no self-intersections or neighbouring
+        // train's tracks. The old rectangle path remains byte-identical.
+        const farDepth=stepped?Math.min(room,3):depth;
+        let branchDepth=stepped?(int(2)?farDepth:1):depth,peak=branchDepth;
+        for(let d=1;d<branchDepth;d++)side.push(left+sign*d*w);
+        const changeAt=stepped?1+int(line.length-2):-1;
+        for(const [j,i] of line.entries()){
+            side.push(i+sign*branchDepth*w);
+            if(j===changeAt){
+                const nextDepth=branchDepth===1?farDepth:1;
+                while(branchDepth!==nextDepth){branchDepth+=Math.sign(nextDepth-branchDepth);side.push(i+sign*branchDepth*w);}
+                peak=Math.max(peak,branchDepth);
+            }
+        }
+        for(let d=branchDepth-1;d>0;d--)side.push(right+sign*d*w);
         const tail = Array.from({length: w - last - 1}, (_, j) => right + 1 + j);
         const via = [...path, left, ...side, right, ...tail];
         const direct = [...path, ...line, ...tail];
@@ -146,7 +161,7 @@ function generateLevel(n, random = Math.random) {
         const service = {end: row, path: direct};
         if (type === 'optional') {
             service.alternative = {end: row, path: via};
-            detour = {left, right, marker};
+            detour = {left, right, marker,...(varied?{variant:campaignVariant.loop?'loop':'branch',shape:stepped?'stepped':'rectangular'}:{})};
             if (n >= 6) bonus = marker;
         } else {
             gate = {key: marker, loop, left, right};
@@ -158,7 +173,7 @@ function generateLevel(n, random = Math.random) {
             }
         }
         for (let col = first - 1; col <= last + 1 && col < w; col++) {
-            for (let d = 0; d <= Math.min(room, depth + 1); d++) clear.add((row + d * sign) * w + col);
+            for (let d = 0; d <= Math.min(room, peak + 1); d++) clear.add((row + d * sign) * w + col);
         }
         services.push(service);
     }
@@ -346,7 +361,7 @@ function generateLevel(n, random = Math.random) {
 // generator output. The return is an actual connected sequence, not a teleport.
 function campaignLoopBoard(board) {
     const d=board.detour;
-    if(!d||board.optionalLoop)return board;
+    if(!d||board.optionalLoop||d.variant==='branch')return board;
     const service=board.services[d.train],via=service.alternative;
     if(!via)return board;
     const first=service.path.indexOf(d.left),last=service.path.indexOf(d.right);
@@ -408,10 +423,13 @@ function crossingRoad(board,tile,rail){
 // generated geometry or saved identity. Use a private, first-visit straight
 // on every solution for the chosen train; never place an operation on a key,
 // bridge, switch, another train's route, or close to the destination.
-function campaignOperation(board,region,stage) {
-    const kind=['port','zachodnie-pomorze','gorny-slask'].includes(region)&&stage>=2?'cargo':
+function campaignOperationKind(region,stage){
+    return ['port','zachodnie-pomorze','gorny-slask'].includes(region)&&stage>=2?'cargo':
         ['podlasie','wielkopolska','mazury'].includes(region)&&stage>=2?'crossing':
         ['mountain','dolny-slask','bieszczady','malopolska'].includes(region)&&stage>=3?'station':null;
+}
+function campaignOperation(board,region,stage) {
+    const kind=campaignOperationKind(region,stage);
     if(!kind)return null;
     const paths=s=>[s.path,s.alternative?.path,s.loopAlternative?.path].filter(Boolean);
     const forbidden=new Set([board.bonus,board.detour?.marker,board.gate?.key,board.gate?.bridge]);

@@ -105,6 +105,7 @@ public final class GameActivity extends Activity {
                     || "/assets/icons.js".equals(path) || "/assets/game.js".equals(path)
                     || "/assets/campaigns.js".equals(path) || "/assets/locomotives.js".equals(path)
                     || "/assets/locomotive-art.js".equals(path) || "/assets/countries.js".equals(path) || "/assets/international-locomotives.js".equals(path) || "/assets/international-locomotive-art.js".equals(path) || "/assets/country-map.js".equals(path) || "/assets/driver.js".equals(path) || "/assets/driver-art.js".equals(path) || "/assets/online.js".equals(path)) mime = "application/javascript";
+                else if (path != null && path.matches("/assets/postcard-[a-z-]+\\.webp")) mime = "image/webp";
                 else return missing();
                 try {
                     InputStream data = getAssets().open(path.substring("/assets/".length()));
@@ -112,7 +113,7 @@ public final class GameActivity extends Activity {
                     headers.put("Cache-Control", "no-store");
                     headers.put("X-Content-Type-Options", "nosniff");
                     headers.put("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://switchyard.srv1201847.hstgr.cloud; base-uri 'none'; form-action 'none'");
-                    return new WebResourceResponse(mime, "UTF-8", 200, "OK", headers, data);
+                    return new WebResourceResponse(mime, mime.startsWith("image/") ? null : "UTF-8", 200, "OK", headers, data);
                 } catch (IOException ignored) { return missing(); }
             }
         });

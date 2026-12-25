@@ -177,6 +177,7 @@ const english = Object.freeze({
     "Hajnówka to brama do Puszczy Białowieskiej, ostoi żubra.": "Hajnówka is a gateway to the Białowieża Forest, home to the European bison.",
     "Przeprowadź składy przez leśne odcinki i kontroluj rozjazdy.": "Guide trains through forest stretches and control their switches.",
     "Wielkopolska": "Greater Poland",
+    "Gniezno przypomina o pierwszych Piastach, a Wolsztyn zachowuje dziedzictwo kolei parowej w zabytkowej parowozowni.": "Gniezno recalls the first Piast rulers, while Wolsztyn preserves steam railway heritage in its historic locomotive depot.",
     "Gniezno było jednym z najważniejszych ośrodków pierwszych Piastów. Wielkopolska zachwyca polami i tradycją kolejową.": "Gniezno was a major centre of the first Piast rulers. Greater Poland is known for its farmland and railway heritage.",
     "Zarządzaj rozjazdami na otwartej trasie i zwiększaj liczbę pociągów.": "Manage switches across open farmland and handle more trains.",
     "Dolny Śląsk": "Lower Silesia",
