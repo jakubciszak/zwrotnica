@@ -89,6 +89,26 @@ test('campaign score UI is localized and old stars survive weaker replay; bonuse
         assert.match(await box.innerText(),locale==='pl-PL'?/Wynik do oceny \(bez premii warsztatu\)/:/Grading score \(before workshop bonuses\)/);
         assert.match(await box.innerText(),new RegExp(results.poor.base+' / '+results.poor.reference));
         assert.match(await box.innerText(),/75%.*90%/);
+        const offline=await page.evaluate(()=>{
+            const before=JSON.stringify(campaignProgress),balance=workshopBalance(campaignProgress);
+            const board=generateLevel(0,seededRandom(23));
+            function play(training,waste){
+                if(training)startTraining(0);else startClassic(0);
+                reset(0,training,board);
+                for(let j=0;j<100&&corrections().length;j++){const [i,{need}]=corrections()[0],t=tiles[i];rotate(i,t<4&&(t-need+4)%4===1?-1:1)}
+                if(waste){const i=l.services[0].path[0];for(let j=0;j<160;j++){rotate(i,1);rotate(i,-1)}remaining=.1}
+                depart();for(let j=0;j<5000&&mode==='run';j++)advance(.025);
+                if(mode!=='won')throw Error('offline fixture failed');
+                return {grade:rating(),reference:scoreReference.total,base:basePoints().total};
+            }
+            const classic=play(false,false),classicSaved=stamps[0],poorClassic=play(false,true);
+            const beforeTraining=JSON.stringify(campaignProgress),oldStamps=JSON.stringify(stamps),oldRecords=JSON.stringify(records);
+            const training=play(true,false),poorTraining=play(true,true);
+            return {balance,after:workshopBalance(campaignProgress),classic,classicSaved,poorClassic,training,poorTraining,unchanged:JSON.stringify(campaignProgress)===beforeTraining&&JSON.stringify(stamps)===oldStamps&&JSON.stringify(records)===oldRecords,stored:stamps[0]};
+        });
+        assert.equal(offline.classic.grade,3);assert.equal(offline.classicSaved,3);assert.equal(offline.poorClassic.grade,1);assert.equal(offline.stored,3);
+        assert.equal(offline.training.grade,3);assert.equal(offline.poorTraining.grade,1);assert.equal(offline.training.reference,offline.classic.reference);
+        assert.equal(offline.balance,offline.after);assert.equal(offline.unchanged,true);
         await page.close();
       }
     }finally{await browser.close();await new Promise(r=>server.close(r))}
