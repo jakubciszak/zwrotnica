@@ -42,6 +42,7 @@
                     <button class="home-card workshop-home" id="homeWorkshop"><span class="home-symbol" aria-hidden="true">⚒</span><span><strong>Warsztat</strong><small id="homeGold">0</small></span><span class="home-arrow" aria-hidden="true">›</span></button>
                     <div class="home-tools">
                         <button class="home-tool" id="homeTutorial"><span aria-hidden="true">?</span> <b>Samouczek</b></button>
+                        <button class="home-tool" id="tutorialMechanics"><span aria-hidden="true">▤</span> <b>Instruktaże mechanik</b></button>
                         <button class="home-tool" id="homeProfile"><span aria-hidden="true">★</span> <b>Kolekcja</b><span id="collectionUnread" aria-hidden="true" hidden></span></button>
                         <button class="home-tool" id="homeSettings"><span aria-hidden="true">⚙</span> <b>Ustawienia</b></button>
                     </div>
@@ -56,6 +57,7 @@
         <header>
             <h1 aria-label="Zwrotnica"><canvas id="logo" aria-hidden="true"></canvas></h1>
             <button type="button" class="key small" id="gameHome" title="Menu główne" aria-label="Menu główne"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 2 10h3v11h5v-6h4v6h5V10h3z"/></svg><span>Menu</span></button>
+            <button type="button" class="key small" id="tutorialSkip" hidden>Pomiń samouczek</button>
             <nav aria-label="Ustawienia gry">
                 <button class="key small" id="language" title="Zmień język" aria-label="Zmień język">PL</button>
                 <button class="key small" id="zoom" hidden title="Powiększ planszę" aria-label="Powiększ planszę" aria-pressed="false"><canvas data-icon="zoom"></canvas></button>
@@ -107,6 +109,7 @@
             </button>
         </div>
         <div id="raceStatus" role="status" hidden></div>
+        <section id="tutorialGuide" class="panel" hidden aria-labelledby="tutorialHint"><div class="tutorial-heading"><strong>Samouczek</strong><span id="tutorialStep"></span></div><p id="tutorialHint" role="status" aria-live="polite"></p><small id="tutorialKeyboard" hidden></small></section>
         <div id="view">
             <div id="stage">
                 <canvas id="game" aria-label="Plansza z torami"></canvas>
@@ -116,6 +119,7 @@
         <section id="controls" aria-label="Sterowanie">
             <button class="key" id="retry" title="Zacznij poziom od nowa (R)" aria-label="Zacznij poziom od nowa"><canvas data-icon="restart"></canvas></button>
             <button class="key gold" id="go" title="Wyślij pociąg (spacja)" aria-label="Odjazd"><canvas data-icon="play"></canvas><canvas id="goText"></canvas></button>
+            <button class="key gold" id="tutorialStart" type="button" hidden>Ruszajmy!</button>
             <button class="key" id="portDispatch" type="button" hidden disabled aria-label="Wyślij pociąg B"><strong id="portDispatchLetter" aria-hidden="true">B ▶</strong><small id="portDispatchLabel" aria-hidden="true">Czekaj</small></button>
             <button class="key" id="fastForward" hidden disabled title="Tempo jazdy: 1×. Zmień na 2×" aria-label="Tempo jazdy: 1×. Zmień na 2×"><span aria-hidden="true">»</span><strong id="playbackRate" aria-hidden="true">1×</strong></button>
             <button class="key workshop-toggle" id="workshopToggle" hidden disabled aria-label="Ulepszenia lokomotywy" aria-expanded="false" aria-controls="workshopPanel">⚒</button>

@@ -40,10 +40,18 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             assert.equal(await page.locator('#homeOnline').isVisible(),true);
             assert.equal(await page.locator('.home-engine').evaluate(el=>getComputedStyle(el).animationName),'station-arrival');
             await page.locator('#homePlay').tap();
-            assert.equal(await page.locator('#tutorialDepart').isDisabled(),true);
-            await page.locator('#tutorialRotate').tap();
-            assert.equal(await page.locator('#tutorialDepart').isEnabled(),true);
-            await page.locator('#tutorialDepart').tap();
+            assert.equal(await page.locator('#go').isDisabled(),true);
+            await page.locator('#grid .tutorial-target').tap();
+            await page.locator('#grid .tutorial-target').tap();
+            const tile=page.locator('#grid .tutorial-target'),b=await tile.boundingBox(),tutorialCDP=await context.newCDPSession(page);
+            await tutorialCDP.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]});
+            await page.waitForTimeout(510);
+            await tutorialCDP.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+            await tutorialCDP.detach();
+            await page.locator('#grid .tutorial-target').tap();
+            assert.equal(await page.locator('#go').isEnabled(),true);
+            await page.locator('#go').tap();
+            await page.evaluate(()=>{for(let n=0;n<1000&&mode==='run';n++)advance(.025)});
             await page.locator('#tutorialStart').tap();
             // Continue this existing gameplay regression as an experienced player; fresh mechanic cards have their own UI test.
             await page.evaluate(()=>rememberMechanics(mechanicLessons.map(x=>x.id)));
@@ -246,7 +254,7 @@ test('offline game UI, native-size layouts, controls, translations and persisted
         const page=await desktop.newPage();page.on('pageerror',err=>errors.push(String(err)));
         await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
         assert.equal(await page.locator('.home-engine').evaluate(el=>getComputedStyle(el).animationName),'none');
-        await page.locator('#homeTutorial').click();await page.locator('#tutorialSkip').click();
+        await page.locator('#homeTutorial').click();await page.locator('#tutorialSkip').click();await page.locator('#homePlay').click();
         const i=await page.evaluate(()=>tiles.findIndex((v,i)=>v>=0&&v<4&&!document.querySelector('[data-i="'+i+'"]')?.disabled));
         const desktopBefore=await page.evaluate(i=>tiles[i],i),tile=page.locator('[data-i="'+i+'"]');
         await tile.click();assert.equal(await page.evaluate(i=>tiles[i],i),(desktopBefore+1)%4);
