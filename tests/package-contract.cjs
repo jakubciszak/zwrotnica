@@ -21,12 +21,12 @@ test('Android bundle includes every local script and stylesheet, and only the ex
     assert.match(android,/uri\.getPath\(\)\.startsWith\("\/api\/"\)/);
     assert.match(android,/return !isLocal\(uri\)/);
 });
-test('All 34 local postcard illustrations are bundled and within mobile asset budget',()=>{
+test('All 35 local postcard illustrations are bundled and within mobile asset budget',()=>{
     const names=fs.readdirSync(path.join(__dirname,'..')).filter(name=>/^postcard-[a-z-]+\.webp$/.test(name));
     const regionStart=read('country-map.js').indexOf('const regionPostcards='),regionEnd=read('country-map.js').indexOf('function postcardFor');
     const regionText=read('country-map.js').slice(regionStart,regionEnd);
     const expected=[...regionText.matchAll(/\['([a-z-]+)','[^']+','[^']+'/g)].map(m=>'postcard-'+m[1]+'.webp');
-    assert.equal(names.length,34);assert.deepEqual(names.sort(),expected.sort());
+    assert.equal(names.length,35);assert.deepEqual(names.sort(),expected.sort());
     const sizes=names.map(name=>{const data=fs.readFileSync(path.join(__dirname,'..',name));assert.equal(data.subarray(0,4).toString(),'RIFF');assert.equal(data.subarray(8,12).toString(),'WEBP');return data.length});
     assert.ok(sizes.reduce((a,b)=>a+b,0)<5*1024*1024,'postcard asset budget exceeded');
     assert.ok(read('android/build.sh').includes('../postcard-*.webp'));

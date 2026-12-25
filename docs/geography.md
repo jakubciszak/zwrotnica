@@ -54,8 +54,10 @@ Natural Earth source SHA-256: `239eec57ac17f100a11e2536cffc56752c318b50ae765b091
 
 ## Regional postcards
 
-Each postcard includes two original, stylized pixel-art interpretations of real
-landmarks; the detailed 16:9 pixel-art illustrations are original generated artwork,\npackaged as local WebP assets and rendered on canvas. A procedural fallback is\navailable if an asset cannot be decoded.
+Each postcard includes two or three original, stylized pixel-art interpretations of real
+landmarks; the detailed 16:9 pixel-art illustrations are original generated artwork,
+packaged as local WebP assets and rendered on canvas. A procedural fallback is
+available if an asset cannot be decoded.
 They are not photographs, not navigational maps and not copied from the sources.
 Reference facts were checked against the following institutional tourism, park,
 museum and heritage websites:
@@ -65,7 +67,7 @@ museum and heritage websites:
 - Pomerania and Hel: [National Maritime Museum](https://nmm.pl/dar-pomorza/), [Pomorskie Travel](https://pomorskie.travel/obiekt/latarnia-morska-hel/).
 - Masuria: [Polish tourism board: Warmia and Mazury](https://www.polska.travel/warminsko-mazurskie/), [Boyen Fortress](https://www.polska.travel/swieto-twierdzy-boyen-operacja-boyen-2025/).
 - Podlasie: [UNESCO Białowieża](https://whc.unesco.org/en/list/33/), [Podlaskie Travel](https://podlaskie.travel/odkryj/dziedzictwo-kulturowe/swiat-jak-z-bajki-kraina-otwartych-okiennic).
-- Greater Poland: [City of Poznań](https://kultura.poznan.pl/mim/kultura/news/historia%2Cc%2C8/kiedy-koziolki-wrocily-do-domu%2C283055.html), [Gniezno](https://www.gniezno.eu/atrakcje/atrakcja/846/).
+- Greater Poland: [City of Poznań](https://kultura.poznan.pl/mim/kultura/news/historia%2Cc%2C8/kiedy-koziolki-wrocily-do-domu%2C283055.html), [Gniezno](https://www.gniezno.eu/atrakcje/atrakcja/846/), [Wolsztyn depot history](https://parowozowniawolsztyn.pl/?page_id=2201), [Wielkopolska regional government: historic roundhouse and turntable](https://www.umww.pl/artykul/instytucja-kultury-parowozownia-wolsztyn-pod-para), [Wolsztyn depot: Pt47-65 technical history](https://parowozowniawolsztyn.pl/wp-content/uploads/2024/10/ebook.pdf#page=14).
 - Lower Silesia: [Wrocław tourism](https://visitwroclaw.eu/atrakcje/rynek-i-ratusz/), [Railway Museum](https://muzeumkolejnictwa.pl/).
 - Upper Silesia: [City of Katowice](https://katowice.eu/Strony/Nikiszowiec.aspx), [Silesian Museum](https://muzeumslaskie.pl/zaplanuj-wizyte/).
 - Bieszczady: [National Park](https://bdpn.gov.pl/), [Podkarpackie tourism](https://podkarpackie.travel/produkt/bieszczadzka-kolejka-lesna).
