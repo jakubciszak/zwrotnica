@@ -358,3 +358,74 @@ function lettering(c,str,color,logo=false){
     }
 }
 
+
+// Road scenery uses the same logical coordinates as the board. Cache the
+// static road once per layout; portrait rendering rotates it with the rails.
+const streetMargin=32;
+function streetSurface(board,traffic){
+    const c=make(board.w*S+2*streetMargin,board.h*S+2*streetMargin),g=ctx(c);
+    g.translate(streetMargin,streetMargin);
+    function band(width,color){
+        for(let i=1;i<traffic.raw.length;i++){
+            const [x,y]=traffic.raw[i-1],[a,b]=traffic.raw[i];
+            // Layer entire bands (not individual tiles) to join every curb
+            // and asphalt bend without small gaps at cell boundaries.
+            box(g,color,Math.min(x,a)-width/2,Math.min(y,b)-width/2,Math.abs(a-x)+width,Math.abs(b-y)+width);
+        }
+    }
+    band(28,'#665b4c');band(26,'#d7c8a9');band(22,'#7c807b');band(20,'#525a65');
+    // Centre-line paint follows the street, including right-angled bends.
+    for(let i=1;i<traffic.raw.length;i++){
+        const [x,y]=traffic.raw[i-1],[a,b]=traffic.raw[i],dx=Math.sign(a-x),dy=Math.sign(b-y),distance=Math.abs(a-x)+Math.abs(b-y);
+        for(let t=5;t<distance-3;t+=13){const end=Math.min(t+6,distance-2);line(g,'#e3d8a4',x+dx*t,y+dy*t,x+dx*end,y+dy*end,1);}
+    }
+    return c;
+}
+const streetDeckCache=new Map();
+function streetRailDeck(t){
+    // The railway spans the road on a separate level. Match the rotating
+    // straight/curve geometry of track(t) so none of the legal connections
+    // are obscured or represented as a second at-grade crossing.
+    if(streetDeckCache.has(t))return streetDeckCache.get(t);
+    const c=make(S,S),g=ctx(c),straight=t>=4,cx=t===1||t===0?S:0,cy=t===0||t===3?0:S;
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+        const u=x+.5,v=y+.5,d=straight?(t===4?u:v)-half:Math.hypot(Math.abs(cx-u),Math.abs(cy-v))-half,r=Math.abs(d);
+        if(r>=15.8)continue;
+        let col=r>=14?'#343e47':r>=12.5?(d<0?'#c3c6b8':'#77828b'):'#69747c';
+        if(r>=12.5&&((straight?(t===4?y:x):Math.floor(Math.atan2(Math.abs(cy-v),Math.abs(cx-u))*half))%8===0))col='#4b555d';
+        box(g,col,x,y);
+    }
+    streetDeckCache.set(t,c);return c;
+}
+function streetTunnelPortal(g,x,y,road,i,w){
+    // Dark portals at the ends of separated sections make it clear that
+    // street traffic runs underneath the railway, never through an extra gate.
+    // Draw them before rails and switch indicators so controls stay legible.
+    const k=road.cells.indexOf(i),prev=road.cells[k-1],next=road.cells[k+1];
+    const dir=(other,first)=>other===undefined?(road.vertical?(first?0:2):(first?3:1)):other===i-w?0:other===i+1?1:other===i+w?2:3;
+    for(const [other,first] of [[prev,true],[next,false]]){
+        if(road.underpasses.includes(other))continue;
+        g.save();g.translate(x+half,y+half);g.rotate(dir(other,first)*PI/2);
+        box(g,'#626c73',-13,-24,26,10);box(g,'#c7c9bc',-13,-24,26,2);
+        box(g,'#303943',-10,-22,20,7);box(g,'#777e81',-13,-22,3,8);box(g,'#777e81',10,-22,3,8);
+        g.restore();
+    }
+}
+const streetCarColors=['#edb444','#3ca0c9','#b64f45','#6cab62','#c6c6d1','#8974ca'];
+function streetCars(g,board,road,traffic,below){
+    if(!traffic)return;
+    for(const car of traffic.cars){
+        const p=streetCarPosition(traffic,car);if(!p)continue;
+        const col=Math.floor(p.x/S),row=Math.floor(p.y/S),tile=row*board.w+col;
+        const under=col>=0&&col<board.w&&row>=0&&row<board.h&&road.underpasses.includes(tile);
+        if(under!==below)continue;
+        const paint=streetCarColors[car.lane*3+car.id];
+        g.save();g.translate(round(p.x),round(p.y));g.rotate(p.angle);
+        // Small overhead car: wheels, colour, two windows and headlights.
+        box(g,'#303039',-6,-3,13,7);box(g,ink,-4,-4,3,2);box(g,ink,2,-4,3,2);box(g,ink,-4,3,3,2);box(g,ink,2,3,3,2);
+        box(g,paint,-5,-3,11,6);box(g,'#def1ef',2,-2,2,4);box(g,'#374f63',-4,-2,2,4);
+        box(g,'#f9efc6',5,-3,1,1);box(g,'#f9efc6',5,2,1,1);
+        box(g,car.waiting?'#ff3e37':'#a64840',-5,-3,1,1);box(g,car.waiting?'#ff3e37':'#a64840',-5,2,1,1);
+        g.restore();
+    }
+}

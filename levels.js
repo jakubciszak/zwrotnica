@@ -309,6 +309,45 @@ function campaignLoopBoard(board) {
     return {...board,services,sw,optionalLoop:{train:d.train,left:d.left,right:d.right,returnTurn,exit,first,last,sideLength:side.length}};
 }
 
+// Decorative road routing is separate from the railway generator. Connect the
+// two opposite board edges through the original operation, with a straight
+// crossing perpendicular to the intended railway. Route around landmarks and
+// favour grass; unavoidable rail cells are explicitly grade-separated.
+function crossingRoad(board,tile,rail){
+    const {w,h,grid}=board,vertical=rail===5,axis=i=>vertical?Math.floor(i/w):i%w,origin=axis(tile),limit=(vertical?h:w)-1;
+    if(rail!==4&&rail!==5)return null;
+    const protectedCells=new Set([board.start*w,...board.services.map(s=>s.end*w+w-1),board.bonus,board.detour?.marker,board.gate?.key,board.gate?.bridge]);
+    const vector=[[0,-1],[1,0],[0,1],[-1,0]];
+    function halfPath(sign){
+        const goal=sign<0?0:limit,first=vertical?(sign<0?0:2):(sign<0?3:1);
+        if(origin===goal)return [tile];
+        const initial={i:tile,dir:first,cost:0,path:[tile]},queue=[initial],best=new Map();
+        while(queue.length){
+            // Stable ties keep the visual road identical on replay/reload.
+            queue.sort((a,b)=>a.cost-b.cost||a.i-b.i||a.dir-b.dir);
+            const current=queue.shift(),key=current.i*4+current.dir;
+            if(best.has(key)&&best.get(key)<current.cost)continue;
+            if(axis(current.i)===goal)return current.path;
+            const x=current.i%w,y=Math.floor(current.i/w);
+            for(const dir of current.path.length===1?[first]:[0,1,2,3]){
+                if(dir===(current.dir+2)%4)continue;
+                const nx=x+vector[dir][0],ny=y+vector[dir][1],i=ny*w+nx;
+                if(nx<0||nx>=w||ny<0||ny>=h||(axis(i)-origin)*sign<=0||protectedCells.has(i)||current.path.includes(i))continue;
+                // Prefer a quiet country road and only bridge another railway
+                // if a detour would be significantly less coherent.
+                const railCost=grid[i]==='.'?0:board.sw?.[i]?90:36;
+                const cost=current.cost+3+railCost+(dir!==current.dir?4:0),nextKey=i*4+dir;
+                if(best.has(nextKey)&&best.get(nextKey)<=cost)continue;
+                best.set(nextKey,cost);queue.push({i,dir,cost,path:[...current.path,i]});
+            }
+        }
+        return null;
+    }
+    const a=halfPath(-1),b=halfPath(1);if(!a||!b)return null;
+    const cells=[...a.slice().reverse(),...b.slice(1)];
+    return {cells,crossingIndex:a.length-1,vertical,underpasses:cells.filter(i=>i!==tile&&grid[i]!=='.')};
+}
+
 // Later regions teach a different operational skill without changing a route's
 // generated geometry or saved identity. Use a private, first-visit straight
 // on every solution for the chosen train; never place an operation on a key,
@@ -350,6 +389,63 @@ function campaignOperation(board,region,stage) {
     // Prefer a private section sufficiently far from the shared approach.
     candidates.sort((a,b)=>b.offset-a.offset||a.train-b.train||a.tile-b.tile);
     if(!candidates.length)return null;
-    const selected=candidates[0];
-    return {kind,train:selected.train,tile:selected.tile,track:selected.track,window:kind==='crossing'?{near:1.5,far:5.5}:null,dwell:kind==='cargo'?4:kind==='station'?3:0};
+    // Preserve the established operation location if it can connect safely.
+    // Rarely, use the next equally legal straight to avoid a protected landmark.
+    let selected=candidates[0],road=null;
+    if(kind==='crossing'){for(const candidate of candidates){road=crossingRoad(board,candidate.tile,candidate.track);if(road){selected=candidate;break;}}if(!road)return null;}
+    return {kind,train:selected.train,tile:selected.tile,track:selected.track,window:kind==='crossing'?{near:1.5,far:5.5}:null,dwell:kind==='cargo'?4:kind==='station'?3:0,...(road?{road}:{})};
+}
+
+// Street traffic is an independent, decorative simulation. Distances are in
+// board pixels and advance on game time only; there are no train callbacks.
+function createStreetTraffic(board,road,size=48){
+    const center=i=>[(i%board.w+.5)*size,(Math.floor(i/board.w)+.5)*size];
+    const raw=road.cells.map(center),crossCenter=raw[road.crossingIndex];
+    const first=raw[0],last=raw.at(-1),extend=18;
+    raw.unshift(road.vertical?[first[0],-extend]:[-extend,first[1]]);
+    raw.push(road.vertical?[last[0],board.h*size+extend]:[board.w*size+extend,last[1]]);
+    // Round the vehicle path through square pixel-art road corners, keeping
+    // the crossing centre exact and the lane inside the paved shoulder.
+    const points=[raw[0]],unit=(a,b)=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1]);return [(b[0]-a[0])/d,(b[1]-a[1])/d]};
+    for(let i=1;i<raw.length-1;i++){
+        const a=raw[i-1],b=raw[i],c=raw[i+1],u=unit(a,b),v=unit(b,c);
+        if(u[0]===v[0]&&u[1]===v[1]){points.push(b);continue;}
+        const enter=[b[0]-10*u[0],b[1]-10*u[1]],exit=[b[0]+10*v[0],b[1]+10*v[1]];
+        points.push(enter);
+        for(let j=1;j<=4;j++){const t=j/4;points.push([0,1].map(k=>(1-t)**2*enter[k]+2*t*(1-t)*b[k]+t*t*exit[k]));}
+    }
+    points.push(raw.at(-1));
+    const distances=[0];let crossing=0;
+    for(let i=1;i<points.length;i++){
+        distances.push(distances.at(-1)+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));
+        if(points[i][0]===crossCenter[0]&&points[i][1]===crossCenter[1])crossing=distances.at(-1);
+    }
+    const length=distances.at(-1),stop=[crossing-20,length-crossing-20],cars=[];
+    for(let lane=0;lane<2;lane++)for(let id=0;id<3;id++)cars.push({lane,id,at:stop[lane]-22-id*28,waiting:false});
+    return {raw,points,distances,length,crossing,stop,cars};
+}
+function advanceStreetTraffic(traffic,dt,closed){
+    if(!traffic||!Number.isFinite(dt)||dt<=0)return;
+    const gap=18;
+    for(let lane=0;lane<2;lane++){
+        const cars=traffic.cars.filter(c=>c.lane===lane).sort((a,b)=>b.at-a.at||a.id-b.id);
+        let ahead=Infinity;
+        for(const car of cars){
+            // A car already beyond the barrier continues safely out of the
+            // crossing. Approaching cars wait at the line and queue behind it.
+            const gate=closed&&car.at<=traffic.stop[lane]+.0001?traffic.stop[lane]:Infinity;
+            const speed=32+car.id*3,limit=Math.min(gate,ahead-gap),next=Math.max(car.at,Math.min(car.at+speed*dt,limit));
+            car.waiting=closed&&next<car.at+speed*dt-.0001;car.at=next;ahead=next;
+        }
+        for(const car of cars)if(car.at>traffic.length+12){car.at=Math.min(-12,...cars.filter(c=>c!==car).map(c=>c.at-gap-8));car.waiting=false;}
+    }
+}
+function streetCarPosition(traffic,car){
+    if(car.at<0||car.at>traffic.length)return null;
+    const distance=car.lane===0?car.at:traffic.length-car.at;
+    let i=traffic.distances.findIndex(d=>d>=distance);i=Math.max(1,i);
+    const a=traffic.points[i-1],b=traffic.points[i],len=traffic.distances[i]-traffic.distances[i-1],t=(distance-traffic.distances[i-1])/len;
+    const sign=car.lane===0?1:-1,dx=(b[0]-a[0])/len*sign,dy=(b[1]-a[1])/len*sign;
+    // Right-hand traffic, following the rounded tangent through each corner.
+    return {x:a[0]+(b[0]-a[0])*t-dy*5,y:a[1]+(b[1]-a[1])*t+dx*5,angle:Math.atan2(dy,dx)};
 }

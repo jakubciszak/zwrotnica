@@ -15,7 +15,7 @@ let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null
 let campaignProgress=loadCampaignProgress();
 let driverProfile=loadDriver();
 let onlineAccumulator=0;
-let playbackRate=1,operation=null;
+let playbackRate=1,operation=null,streetTraffic=null,streetArt=null;
 const playbackRates=[1,2,4];
 let runWorkshop={owned:{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,routeGain:0,starGain:0,skin:'classic'};
 const workshopManual=['switchman','brake','warning','undo'];
@@ -605,6 +605,8 @@ function reset(n=level,training=practice,boardData=null){
     fleet=makeFleet(settings.spacing);occupied=new Map();finished=false;
     const task=campaignId&&!practice&&!onlineActive()?campaignOperation(l,campaignId,campaignStage):null;
     operation=task?{...task,phase:task.kind==='crossing'?'open':'approach',penalty:false,deadline:0,stopAt:0}:null;
+    streetTraffic=operation?.road?createStreetTraffic(l,operation.road,S):null;
+    streetArt=streetTraffic?streetSurface(l,streetTraffic):null;
     culprit=0;issue='';
     bridgeOpen=false;stationVisited=false;newRecord=false;
     updateMission();syncOperation();
@@ -1262,12 +1264,14 @@ function syncOperation(){
     panel.dataset.state=operation.phase==='done'?'done':operationUrgent()?'urgent':'waiting';
     panel.setAttribute('aria-label',tr('Zadanie kolejowe'));
 }
+function crossingGatesClosed(){return operation?.kind==='crossing'&&['closed','passing','clear'].includes(operation.phase);}
 function operationTerrain(g,x,y){
     g.save();g.translate(x+24,y+24);if(operation.track===4)g.rotate(PI/2);g.translate(-24,-24);
     if(operation.kind==='crossing'){
-        box(g,'#ded1aa',12,0,24,48);box(g,'#505866',15,0,18,48);
-        for(const y of [0,8,32,40])box(g,'#e5e5bb',23,y,2,5);
-        box(g,'#9b7958',12,18,24,12);
+        // Continuous road already sits beneath this railway. Only add the
+        // level-crossing deck, so there is no isolated road fragment.
+        box(g,'#aa8d68',11,11,26,26);box(g,'#bea580',13,13,22,22);
+        for(const x of [13,20,27,34])box(g,'#886e53',x,13,1,22);
     }else{
         box(g,'#775f4c',1,1,46,12);box(g,'#c7b5a0',2,2,44,10);box(g,'#fff0aa',2,11,44,2);
     }
@@ -1278,7 +1282,7 @@ function drawOperation(g,x,y){
     g.strokeStyle=done?'#65f4c7':'#6ce1ff';g.lineWidth=2;g.strokeRect(2,2,44,44);
     g.translate(24,24);if(operation.track===4)g.rotate(PI/2);g.translate(-24,-24);
     if(operation.kind==='crossing'){
-        const closed=['closed','passing','clear'].includes(operation.phase);
+        const closed=crossingGatesClosed();
         // Both approaches have a barrier and a signal; the road is drawn
         // perpendicular to the intended straight, beneath the rails.
         for(const [a,b,dir] of [[13,11,1],[35,37,-1]]){
@@ -1287,7 +1291,7 @@ function drawOperation(g,x,y){
             for(let j=3;j<arm;j+=6)box(g,'#ed4b3b',dir*j-(dir<0?2:0),-1,2,2);g.restore();
             oval(g,ink,a+dir*2,b-dir*5,3);oval(g,closed?'#ff4334':'#78f58b',a+dir*2,b-dir*5,2);
         }
-        if(closed){for(const [a,b,col] of [[18,2,'#d7ad36'],[25,39,'#4280b6']]){box(g,ink,a,b,6,8);box(g,col,a+1,b+1,4,6);box(g,'#a8ddf1',a+1,b+2,4,2);}}
+
     }else if(operation.kind==='cargo'){
         for(const [a,c] of [[5,'#c36f40'],[17,'#e2af45'],[29,'#548dbb']]){bevel(g,a,3,11,8,c,'#eee0a1','#61412d',ink,1);line(g,'#5e3a34',a+4,4,a+4,9,1);}
         if(['working','ready','done'].includes(operation.phase)){line(g,ink,40,1,40,13,3);line(g,'#f3c55f',40,1,40,10,2);line(g,'#f3c55f',32,2,40,2,2);}
@@ -1428,6 +1432,7 @@ function updateQueue(){
 function advance(dt){
     if(paused)return;
     stageT+=dt;
+    if(mode!=='run'&&streetTraffic)advanceStreetTraffic(streetTraffic,dt,crossingGatesClosed());
     if(mode==='count'){
         let prev=Math.ceil(remaining);
         remaining=Math.max(0,remaining-dt);
@@ -1439,6 +1444,7 @@ function advance(dt){
         while(dt>0&&mode==='run'){
             const slice=Math.min(.025,dt);
             progress(slice);
+            if(streetTraffic)advanceStreetTraffic(streetTraffic,slice,crossingGatesClosed());
             dt-=slice;
         }
     }else if((mode==='won'||mode==='lost')&&stageT-effect>.96)result();
@@ -1528,6 +1534,7 @@ function drawPoint(g,x,y,i,t,attention){
     box(g,keyRoute?'#073954':'#834020',x,y,S,S);
     box(g,col,x+1,y+1,S-2,S-2);
     box(g,locked?'#d1b582':keyRoute?'#94f4e4':'#ffe099',x+3,y+3,S-6,S-6);
+    if(operation?.road?.underpasses.includes(i))streetTunnelPortal(g,x,y,operation.road,i,l.w);
     g.globalAlpha=.32;
     for(const option of others)g.drawImage(track(option),x,y);
     g.globalAlpha=1;
@@ -1653,11 +1660,14 @@ function paint(){
     if(portrait){g.translate(h+83,87);g.rotate(PI/2)}
     else g.translate(87,83);
     g.drawImage(terrain,-10,-10);
+    if(streetArt){g.drawImage(streetArt,-streetMargin,-streetMargin);streetCars(g,l,operation.road,streetTraffic,true);}
     const expected=plan();
     for(let i=0;i<tiles.length;i++){
         const t=tiles[i];if(t<0)continue;
         const x=i%l.w*S,y=floor(i/l.w)*S;
         if(i===operation?.tile)operationTerrain(g,x,y);
+        const underpass=operation?.road?.underpasses.includes(i);
+        if(underpass&&!l.sw?.[i])streetTunnelPortal(g,x,y,operation.road,i,l.w);
         let motion=rotated.get(i),time=motion?stageT-motion.time:10;
         if(l.sw?.[i]){
             const alert=mode==='run'&&fleet.some(f=>f.passed.has(i))&&expected.has(i)&&expected.get(i).need!==t;
@@ -1665,8 +1675,12 @@ function paint(){
         }else if(motion&&time<.12&&!quiet){
             g.save();g.translate(x+half,y+half);
             g.rotate(-motion.sign*(1-time/.12)**2*PI/2);
+            if(underpass)g.drawImage(streetRailDeck(t),-half,-half);
             g.drawImage(track(t),-half,-half);g.restore();
-        }else g.drawImage(track(t,occupied.has(i)),x,y);
+        }else{
+            if(underpass)g.drawImage(streetRailDeck(t),x,y);
+            g.drawImage(track(t,occupied.has(i)),x,y);
+        }
         if(mountainMission()&&i===l.detour.marker)landmark(g,x,y,false,mountainDetourDone());
         else if(i===l.bonus)landmark(g,x,y,false,stationVisited);
         if(i===l.gate?.key)landmark(g,x,y,true,bridgeOpen);
@@ -1681,6 +1695,7 @@ function paint(){
             g.strokeRect(x+1,y+1,S-2,S-2);
         }
     }
+    if(streetTraffic)streetCars(g,l,operation.road,streetTraffic,false);
     trestle(g,-73,ay,73);
     for(const f of fleet){
         const by=(f.route.end+.5)*S;
