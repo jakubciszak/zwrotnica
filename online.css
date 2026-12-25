@@ -33,3 +33,48 @@
 .sw-online-dialog .sw-online-close{position:relative;inset:auto;width:44px;height:44px;min-width:44px;margin:0}
 
 #raceStatus:not([hidden]){display:block;color:#ffdf91;background:#252b3c;border:1px solid #53677d;border-radius:4px;padding:4px 8px;text-align:center;font-size:12px;line-height:1.35}
+
+/* Private dispatch uses the real pixel art and a portrait-rotated board.
+   CSS grid placement and authoritative tile index remain independent. */
+.sw-online-dialog.sw-coop-dialog{width:min(96vw,920px);max-width:96vw;padding:8px 12px 12px;max-height:96dvh}
+.sw-coop-dialog .sw-online-heading{padding:5px 0;margin-bottom:4px}
+#coopGame{border-top:0;padding:4px 0}
+#coopGame h3{margin:0 0 2px;font-size:18px}
+#coopGame p{margin:4px 0;line-height:1.28}
+#coopRoles,#coopPlayers{font-size:13px;font-weight:650}
+#coopPlayers{color:#4b3b37}
+.coop-controls{display:flex;flex-wrap:wrap;gap:6px;margin-block:5px}
+.coop-controls button{flex:1;margin:2px 0;min-height:44px}
+.coop-board-wrap{max-width:100%;margin:auto;min-width:0;overscroll-behavior:contain;border:4px ridge #e0ad63;background:#6c8637;border-radius:4px;padding:2px;box-shadow:0 3px #6c442e}
+.coop-board{display:grid;position:relative;gap:0;max-width:100%;min-width:0;margin-inline:auto;overflow:hidden;background:#7fa837;width:min(100%,calc((100dvh - 265px) * var(--coop-cols) / var(--coop-rows)))}
+.coop-cell{padding:0!important;margin:0!important;width:100%;height:100%;min-width:0!important;min-height:0!important;position:relative;display:grid;place-items:center;border:0!important;border-radius:0!important;background:#a7c348!important;color:#fff4d0;touch-action:manipulation;box-shadow:none!important;overflow:hidden}
+.coop-cell::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px #32658c;background:#1895de18}
+.coop-cell.zone-2::after{box-shadow:inset 0 0 0 1px #b58b22;background:#ffca341c}
+.coop-cell.owned::after{box-shadow:inset 0 0 0 2px #57d2ff}
+.coop-cell.owned.zone-2::after{box-shadow:inset 0 0 0 2px #ffcf52}
+.coop-cell:disabled{opacity:1!important;cursor:default}
+.coop-cell.occupied::after{box-shadow:inset 0 0 0 3px #e54b44!important}
+.coop-cell.switch{background:#ffdf75!important}
+.coop-cell.touch-hold::after{box-shadow:inset 0 0 0 3px #fff5b9!important}
+.coop-hint{display:block;color:#4b3b37;font:600 11px/1.1 system-ui,sans-serif;margin:0 0 4px}
+.coop-cell:focus-visible{outline:2px dashed #fff9d8;outline-offset:-3px;z-index:3}
+.coop-pixel{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none;max-width:100%;max-height:100%}
+.coop-cell .coop-pixel{position:absolute;inset:0}
+.coop-marker{position:relative;z-index:1;font-size:clamp(9px,2.1vw,14px);line-height:1;color:#fff6ce;text-shadow:0 1px 3px #000;pointer-events:none;align-self:start;justify-self:end;padding:2px}
+.coop-marker.locked{color:#fff3d3;background:#8e292b;font-size:10px}
+.coop-station{display:grid;position:relative;place-items:center;min-width:0;min-height:0;background:#83ad49;box-shadow:inset 0 0 0 1px #4e632b}
+.coop-station .coop-pixel{width:90%;height:auto;max-height:100%;object-fit:contain}
+.coop-station-label{position:absolute;bottom:2px;left:2px;right:2px;text-align:center;padding:1px;color:#fff4d0;background:#30243cba;font:700 clamp(9px,2vw,13px)/1.1 system-ui,sans-serif}
+.coop-locomotive{position:absolute;z-index:4;height:auto;max-width:none;max-height:none;pointer-events:none;transform-origin:center;filter:drop-shadow(1px 2px 0 #30243c88)}
+.coop-locomotive[hidden]{display:none}
+#coopGame #coopState{font-weight:bold;color:#684319}
+#coopGame #coopNotice{color:#8e2222}
+#coopGame #coopResult{font-weight:750;color:#115a39}
+@media (orientation:portrait){
+  .sw-online-dialog.sw-coop-dialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;border-width:2px}
+  .coop-board{width:min(100%,calc((100dvh - 275px) * var(--coop-cols) / var(--coop-rows)))}
+}
+@media (orientation:landscape) and (max-height:540px){
+  .sw-online-dialog.sw-coop-dialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;border-width:2px}
+  .coop-board{width:min(100%,calc(max(160px,100dvh - 175px) * var(--coop-cols) / var(--coop-rows)))}
+}
