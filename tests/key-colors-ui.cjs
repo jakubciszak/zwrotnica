@@ -4,7 +4,7 @@ const http=require('node:http'),fs=require('node:fs/promises'),path=require('nod
 const {chromium}=require('playwright');
 
 test('mobile bridge keys match the gated destination station, not the collecting train, in both languages',{timeout:90000},async()=>{
-    const server=http.createServer(async(req,res)=>{const file=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!/^[a-z0-9-]+\.(js|css|html)$/.test(file)){res.writeHead(404);res.end();return;}try{res.setHeader('content-type',({html:'text/html',css:'text/css',js:'application/javascript'})[file.split('.').pop()]+'; charset=utf-8');res.end(await fs.readFile(path.join(__dirname,'..',file)))}catch{res.end()}});
+    const server=http.createServer(async(req,res)=>{const file=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!/^[a-z0-9-]+\.(js|css|html|webp)$/.test(file)){res.writeHead(404);res.end();return;}try{res.setHeader('content-type',({html:'text/html',css:'text/css',js:'application/javascript',webp:'image/webp'})[file.split('.').pop()]+'; charset=utf-8');res.end(await fs.readFile(path.join(__dirname,'..',file)))}catch{res.end()}});
     await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
     const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
     const errors=[];

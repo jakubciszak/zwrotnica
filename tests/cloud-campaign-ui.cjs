@@ -5,7 +5,7 @@ const {canonical}=require('../online-server/cloud-campaign.cjs');
 const api='https://switchyard.srv1201847.hstgr.cloud/api';
 const token='a'.repeat(64),profile={token,alias:'Rail-AAAAAAAAAAAA',googleLinked:true,googleSession:true};
 test('mobile cloud backup is explicitly enabled, restores campaign across devices, preserves conflicts and blocks child/unknown traffic',{timeout:90000},async()=>{
-    const frontend=http.createServer(async(req,res)=>{const f=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!/^[a-z0-9-]+\.(js|css|html)$/.test(f)){res.writeHead(404);res.end();return;}try{res.setHeader('content-type',({html:'text/html',css:'text/css',js:'application/javascript'})[f.split('.').pop()]+'; charset=utf-8');res.end(await fs.readFile(path.join(__dirname,'..',f)))}catch{res.end()}});
+    const frontend=http.createServer(async(req,res)=>{const f=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!/^[a-z0-9-]+\.(js|css|html|webp)$/.test(f)){res.writeHead(404);res.end();return;}try{res.setHeader('content-type',({html:'text/html',css:'text/css',js:'application/javascript',webp:'image/webp'})[f.split('.').pop()]+'; charset=utf-8');res.end(await fs.readFile(path.join(__dirname,'..',f)))}catch{res.end()}});
     await new Promise(r=>frontend.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+frontend.address().port;
     const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
     const server={},errors=[];

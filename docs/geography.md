@@ -55,7 +55,7 @@ Natural Earth source SHA-256: `239eec57ac17f100a11e2536cffc56752c318b50ae765b091
 ## Regional postcards
 
 Each postcard includes two original, stylized pixel-art interpretations of real
-landmarks; the illustrations are embedded in the game and rendered on canvas.
+landmarks; the detailed 16:9 pixel-art illustrations are original generated artwork,\npackaged as local WebP assets and rendered on canvas. A procedural fallback is\navailable if an asset cannot be decoded.
 They are not photographs, not navigational maps and not copied from the sources.
 Reference facts were checked against the following institutional tourism, park,
 museum and heritage websites:

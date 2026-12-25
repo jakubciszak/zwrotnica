@@ -17,6 +17,7 @@ rm -f "$OUT"/{unsigned.apk,aligned.apk,Switchyard-${VERSION}.apk,compiled.zip,cl
 for file in index.html style.css campaign-map.css i18n.js levels.js land.js art.js icons.js game.js campaigns.js locomotives.js locomotive-art.js countries.js international-locomotives.js international-locomotive-art.js country-map.js international-map.css driver.js driver-art.js online.js online.css; do
     cp "../$file" "$OUT/assets/"
 done
+for file in ../postcard-*.webp; do cp "$file" "$OUT/assets/"; done
 "$TOOLS/aapt2" compile --dir src/main/res -o "$OUT/compiled.zip"
 "$TOOLS/aapt2" link -I "$PLATFORM" --manifest src/main/AndroidManifest.xml \
     -A "$OUT/assets" --min-sdk-version 26 --target-sdk-version 36 \
