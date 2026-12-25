@@ -14,7 +14,7 @@ grant no campaign currency. Countries are separate and have no real-money
 purchases. The historical prices and existing locomotive/outfit milestone
 unlocks stay unchanged. Shorter UK/US campaigns emphasize a preferred loadout
 rather than buying every improvement; the longer Polish campaign allows more
-collection and workshop progression. Three slots per locomotive remain.
+collection and workshop progression. All upgrades automatically apply to every locomotive in the country at their strongest purchased rank; no mounting slots.
 
 Calibration: deterministic simulations of all 136 legacy-seed route layouts
 (illustrative score scenarios, not measured player telemetry). A relaxed

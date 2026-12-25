@@ -25,7 +25,7 @@ const hasWorkshop=id=>workshopRank(id)>0;
 const workshopCharges=id=>id==='warning'?1:workshopRank(id);
 const workshopRemaining=id=>Math.max(0,workshopCharges(id)-(runWorkshop.used[id]||0));
 const workshopBonus=()=>hasWorkshop('precision')?runWorkshop.bonus:0;
-const workshopCargoActive=()=>hasWorkshop('freight')&&['port','zachodnie-pomorze'].includes(campaignId)&&workshopSupports(runWorkshop.skin,'freight');
+const workshopCargoActive=()=>hasWorkshop('freight')&&['port','zachodnie-pomorze'].includes(campaignId);
 const workshopCargoBonus=()=>workshopCargoActive()?fleet.reduce((sum,f)=>sum+(f.cargo&&f.arrived?f.passed.size*workshopRank('freight'):0),0):0;
 function workshopPerfectBonus(base){
     return hasWorkshop('perfect')&&mode==='won'&&fleet.every(f=>f.arrived)&&rating()===3&&!Object.values(runWorkshop.used).some(n=>n>0)?Math.floor(base*workshopRank('perfect')/10):0;
@@ -602,7 +602,7 @@ function reset(n=level,training=practice,boardData=null){
     $('#difficultyName').textContent=name;
     $('#difficulty').setAttribute('aria-label',tr('Poziom trudności: ')+name+tr('. Zmień trudność'));
     tiles=Array.from(l.grid,v=>v==='.'?-1:Number(v));
-    runWorkshop={owned:workshopActive()?Object.fromEntries(workshopEquipment(campaignProgress,campaignProgress.skin).map(id=>[id,workshopRanks(campaignProgress,campaignProgress.skin)[id]])):{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,routeGain:0,starGain:0,skin:campaignProgress.skin};
+    runWorkshop={owned:workshopActive()?workshopLoadout(campaignProgress,campaignProgress.skin):{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,routeGain:0,starGain:0,skin:campaignProgress.skin};
     $('#workshopPanel').hidden=true;
     mode='ready';moves=0;hints=3;originalPlanningLimit=settings.limit;departureRemaining=0;remaining=limit=originalPlanningLimit+([0,3,6,10][workshopRank('departure')]);
     speed=settings.speed;
@@ -1025,15 +1025,15 @@ function updateWorkshopHome(){
 }
 function workshopLoadout(data,skin){
     const ranks=workshopRanks(data,skin);
-    return Object.fromEntries(validWorkshopEquipment(data.equipment?.[skin],ranks,skin).map(id=>[id,ranks[id]]));
+    return Object.fromEntries(workshopEquipment(data,skin).map(id=>[id,ranks[id]]));
 }
 function workshopEquipmentLabels(data,skin){
     const loadout=workshopLoadout(data,skin);
     const entries=Object.entries(loadout);
-    return entries.length?'<div class="workshop-fitted"><strong>'+tr('Zamontowane ulepszenia')+'</strong><ul>'+entries.map(([id,rank])=>{
+    return entries.length?'<div class="workshop-fitted"><strong>'+tr('Aktywne ulepszenia')+'</strong><ul>'+entries.map(([id,rank])=>{
         const u=workshopUpgrades.find(v=>v.id===id);
         return '<li><span class="workshop-module" style="--module-color:'+workshopModuleArt[id].color+'" aria-hidden="true">◆</span>'+tr(u.name)+' · '+rank+'/3</li>';
-    }).join('')+'</ul></div>':'<p class="workshop-empty">'+tr('Brak zamontowanych ulepszeń')+'</p>';
+    }).join('')+'</ul></div>':'<p class="workshop-empty">'+tr('Brak aktywnych ulepszeń')+'</p>';
 }
 function workshopPurchaseFeedback(notice){
     if(!notice)return '';
@@ -1042,7 +1042,7 @@ function workshopPurchaseFeedback(notice){
     return '<div class="workshop-purchase-success" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">'+
         '<strong>✓ '+tr('Ulepszenie kupione!')+'</strong><span>'+tr(u.name)+' · '+tr('Poziom')+' '+notice.rank+'/3</span>'+
         '<div class="workshop-transaction"><b>−'+formatGameCurrency(notice.cost)+'</b><span>'+tr('Saldo: ')+formatGameCurrency(notice.before)+' → '+formatGameCurrency(notice.after)+'</span></div>'+
-        '<small>'+tr(notice.equipped?'Zamontowano na lokomotywie':'Kupiono dla wszystkich lokomotyw w kraju.')+'</small></div>';
+        '<small>'+tr('Aktywne na wszystkich lokomotywach w kraju.')+'</small></div>';
 }
 // The workshop browses unlocked locomotives only. Browsing is intentionally
 // separate from selecting a locomotive for play or buying its equipment.
@@ -1052,8 +1052,8 @@ function workshopCarousel(models,skin){
         (model?'<canvas data-train="'+model.id+'"></canvas>':'')+'</div>';
     const arrow=(direction,label,disabled,glyph)=>'<button type="button" class="key workshop-arrow" id="workshop-'+direction+
         '" aria-describedby="workshop-current" aria-label="'+tr(label)+'" '+(disabled?'disabled':'')+'>'+glyph+'</button>';
-    return '<section class="workshop-carousel" aria-label="'+tr('Lokomotywa do ulepszenia')+'">'+
-        '<h3>'+tr('Lokomotywa do ulepszenia')+'</h3>'+
+    return '<section class="workshop-carousel" aria-label="'+tr('Przegląd lokomotyw')+'">'+
+        '<h3>'+tr('Przegląd lokomotyw')+'</h3>'+
         '<div class="workshop-carousel-frame">'+arrow('prev','Poprzednia lokomotywa',i===0,'‹')+
         '<div id="workshop-track" tabindex="0" role="group" aria-describedby="workshop-current workshop-swipe-hint" aria-label="'+tr('Przeglądaj lokomotywy')+'">'+
         '<div class="workshop-carousel-strip">'+adjacent(models[i-1],'previous')+
@@ -1126,11 +1126,11 @@ function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=''){
     const balance=workshopBalance(campaignProgress),ranks=workshopRanks(campaignProgress,skin),equipped=workshopEquipment(campaignProgress,skin);
     show(tr('Warsztat'),'<div class="workshop-balance"><strong>'+formatGameCurrency(balance)+'</strong></div>'+workshopPurchaseFeedback(notice)+'<p>'+currencyHelpText()+'</p>'+
         workshopCarousel(models,skin)+
-        workshopEquipmentLabels(campaignProgress,skin)+'<p class="workshop-shared-note">'+tr('Ulepszenia kupujesz raz dla całego kraju. Zamontuj je bezpłatnie na dowolnej zgodnej lokomotywie (do 3).')+'</p>'+
-        '<p>'+tr('Wyposażenie: ')+equipped.length+'/3</p><div class="workshop-list">'+workshopUpgrades.map(u=>{
-            const rank=ranks[u.id]||0,active=equipped.includes(u.id),cost=u.costs[rank],compatible=workshopSupports(skin,u.id);
-            return '<article class="'+(active?'fitted':'')+'"><strong>'+tr(u.name)+' · '+rank+'/3</strong>'+(active?'<span class="workshop-fitted-tag">✓ '+tr('Zamontowane')+'</span>':'')+ '<p>'+tr(u.description)+'</p>'+(compatible?'':'<p class="workshop-incompatible">'+tr('Tylko do lokomotyw towarowych.')+'</p>')+'<button class="key '+(rank<3&&balance>=cost?'gold':'')+'" data-buy-upgrade="'+u.id+'" '+(rank===3||balance<cost?'disabled':'')+'>'+ (rank===3?'✓ '+tr('Maksymalny poziom'):formatGameCurrency(cost)+' · '+tr('Ulepsz'))+'</button>'+
-            (rank<3&&balance<cost?'<small class="workshop-price-gap">'+tr('Brakuje: ')+formatGameCurrency(cost-balance)+'</small>':'')+(rank?'<button class="key" data-equip-upgrade="'+u.id+'" aria-pressed="'+active+'" '+(!compatible||!active&&equipped.length===3?'disabled':'')+'>'+tr(active?'Zdejmij wyposażenie':'Wyposaż')+'</button>':'')+'</article>';
+        workshopEquipmentLabels(campaignProgress,skin)+'<p class="workshop-shared-note">'+tr('Ulepszenia kupujesz raz dla całego kraju. Wszystkie działają automatycznie na każdej lokomotywie.')+'</p>'+
+        '<p>'+tr('Wyposażenie: ')+equipped.length+'/'+workshopUpgrades.length+'</p><div class="workshop-list">'+workshopUpgrades.map(u=>{
+            const rank=ranks[u.id]||0,active=equipped.includes(u.id),cost=u.costs[rank];
+            return '<article class="'+(active?'fitted':'')+'"><strong>'+tr(u.name)+' · '+rank+'/3</strong>'+(active?'<span class="workshop-fitted-tag">✓ '+tr('Aktywne')+'</span>':'')+ '<p>'+tr(u.description)+'</p>'+'<button class="key '+(rank<3&&balance>=cost?'gold':'')+'" data-buy-upgrade="'+u.id+'" '+(rank===3||balance<cost?'disabled':'')+'>'+ (rank===3?'✓ '+tr('Maksymalny poziom'):formatGameCurrency(cost)+' · '+tr('Ulepsz'))+'</button>'+
+            (rank<3&&balance<cost?'<small class="workshop-price-gap">'+tr('Brakuje: ')+formatGameCurrency(cost-balance)+'</small>':'')+'</article>';
         }).join('')+'</div><p>'+tr('Ulepszenia działają od następnej próby w kampanii i swobodnej grze. Ranking online i trening pozostają bez bonusów. Walut gry nie można kupić za prawdziwe pieniądze ani wymieniać między krajami.')+'</p>'+
         (skin!==campaignProgress.skin?choice('workshop-equip',tr('Wybierz do gry')):'')+choice('workshop-back',tr('Wróć'),false),back);
     drawCollectionArt();
@@ -1138,11 +1138,6 @@ function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=''){
     bindWorkshopCarousel(models,skin,back);
     $('#workshop-back').onclick=back;
     if($('#workshop-equip'))$('#workshop-equip').onclick=()=>{selectLocomotive(skin);workshopPicker(back,skin)};
-    modal.querySelectorAll('[data-equip-upgrade]').forEach(button=>button.onclick=()=>{
-        const next=workshopEquip(loadCampaignProgress(),skin,button.dataset.equipUpgrade);
-        if(!next||!saveCampaignProgress(next)){workshopPicker(back,skin,'Nie udało się zapisać zakupu. Spróbuj ponownie.');return}
-        campaignProgress=next;paintHomeTrain();workshopPicker(back,skin);
-    });
     modal.querySelectorAll('[data-buy-upgrade]').forEach(button=>button.onclick=()=>{
         // Recalculate from durable balance immediately before purchase.
         // Never display success until the single-country save commits.
@@ -1154,7 +1149,7 @@ function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=''){
         }
         campaignProgress=purchased;
         const rank=workshopRanks(purchased,skin)[id],after=workshopBalance(purchased);
-        updateWorkshopHome();paintHomeTrain();workshopPicker(back,skin,{id,rank,before,after,cost:before-after,equipped:workshopEquipment(purchased,skin).includes(id)});
+        updateWorkshopHome();paintHomeTrain();workshopPicker(back,skin,{id,rank,before,after,cost:before-after});
     });
 }
 function hint(){
@@ -2054,7 +2049,7 @@ function profilePicker(back=exitPicker){
     const badges=badgeList(),unread=collectionUnread();
     const cards=locomotiveCollection.map(model=>{
         const p=locomotiveProgress(model,campaignProgress),selected=campaignProgress.skin===model.id,fresh=unread.includes('model:'+model.id),fitted=p.unlocked?workshopEquipment(campaignProgress,model.id).length:0;
-        return '<button class="collection-card '+(p.unlocked?'unlocked':'locked')+(selected?' selected':'')+(fresh?' unseen':'')+'" data-model="'+model.id+'" aria-label="'+model.name+', '+tr(p.unlocked?'Odblokowana':'Zablokowana')+(fitted?', '+tr('Wyposażenie: ')+fitted+'/3':'')+'"><div class="collection-art"><canvas data-train="'+model.id+'" aria-hidden="true"></canvas><span class="collection-state" aria-hidden="true">'+(selected?'✓':p.unlocked?'★':'🔒')+'</span>'+(fresh?'<span class="collection-new">'+tr('Nowe')+'</span>':'')+'</div><strong>'+model.name+'</strong><small>'+collectionType(model)+' · '+model.year+'</small>'+(fitted?'<span class="collection-fitted">◆ '+tr('Wyposażenie: ')+fitted+'/3</span>':'')+'<span class="collection-goal-mini">'+(selected?tr('Wybrana'):p.unlocked?tr('Zobacz model'):collectionGoal(model))+'</span></button>';
+        return '<button class="collection-card '+(p.unlocked?'unlocked':'locked')+(selected?' selected':'')+(fresh?' unseen':'')+'" data-model="'+model.id+'" aria-label="'+model.name+', '+tr(p.unlocked?'Odblokowana':'Zablokowana')+(fitted?', '+tr('Wyposażenie: ')+fitted+'/'+workshopUpgrades.length:'')+'"><div class="collection-art"><canvas data-train="'+model.id+'" aria-hidden="true"></canvas><span class="collection-state" aria-hidden="true">'+(selected?'✓':p.unlocked?'★':'🔒')+'</span>'+(fresh?'<span class="collection-new">'+tr('Nowe')+'</span>':'')+'</div><strong>'+model.name+'</strong><small>'+collectionType(model)+' · '+model.year+'</small>'+(fitted?'<span class="collection-fitted">◆ '+tr('Wyposażenie: ')+fitted+'/'+workshopUpgrades.length+'</span>':'')+'<span class="collection-goal-mini">'+(selected?tr('Wybrana'):p.unlocked?tr('Zobacz model'):collectionGoal(model))+'</span></button>';
     }).join('');
     show(tr('Kolekcja lokomotyw'),'<div class="collection-banner"><span>'+tr('Zebrane modele')+'</span><strong>'+collectionCount(campaignProgress)+' / '+locomotiveCollection.length+'</strong><span>'+tr('Prawdziwe lokomotywy za postępy w grze')+'</span><span class="currency-balance">'+currencyBalanceLabel()+'</span></div><div class="collection-grid">'+cards+'</div><p class="collection-note">'+tr('Każdy odblokowany model możesz wybrać do jazdy i ulepszyć w warsztacie.')+'</p><details class="collection-extras" data-extra="badge"><summary>'+tr('Odznaki')+(unread.some(id=>id.startsWith('badge:'))?' <span class="extra-new">'+tr('Nowe')+'</span>':'')+'</summary><div class="badge-list">'+badges.map(([key,name,desc,earned])=>
         '<div class="achievement '+(earned?'earned':'')+'"><span class="achievement-icon">'+(earned?'★':'☆')+'</span><span><strong>'+tr(name)+'</strong><small>'+tr(desc)+'</small></span></div>').join('')+'</div></details>'+
@@ -2383,7 +2378,7 @@ const mechanicLessons=Object.freeze([
     {id:'station',icon:'▣',title:lessonText('Postój pasażerski','Passenger stop'),intro:lessonText('Wyznaczony skład sam zatrzyma się przy oznaczonym przystanku. Otwórz drzwi, poczekaj na pasażerów i wypuść skład dalej.','The designated train stops at the marked platform. Open the doors, wait for boarding and dispatch it.'),steps:[lessonText('Doprowadź skład do oznaczonego przystanku.','Guide the train to the marked platform.'),lessonText('Naciśnij Otwórz drzwi i poczekaj 3 s jazdy.','Press Open doors and wait 3 seconds of game time.'),lessonText('Naciśnij Wypuść skład, aby kontynuować trasę.','Press Dispatch train to continue the route.')]},
     {id:'cargo',icon:'▤',title:lessonText('Załadunek kontenerów','Container loading'),intro:lessonText('Pociąg zatrzymuje się przy terminalu. Załaduj kontenery, zaczekaj na zakończenie pracy i ręcznie wypuść go do stacji.','The train stops at the terminal. Load containers, wait until the work finishes, then dispatch it to the station.'),steps:[lessonText('Doprowadź wyznaczony pociąg do terminalu.','Route the designated train to the terminal.'),lessonText('Naciśnij Załaduj kontenery; operacja trwa 4 s gry.','Press Load containers; the work takes 4 seconds of game time.'),lessonText('Po załadunku naciśnij Wypuść skład.','After loading, press Dispatch train.')]},
     {id:'cargo-branch',icon:'▤↻',title:lessonText('Terminal na bocznym torze','Side-track terminal'),intro:lessonText('Na tej trasie terminal znajduje się na objazdzie lub pętli. Skrót omija załadunek, więc nie kończy zadania.','On this route the terminal is on the detour or loop. The shortcut misses loading and cannot complete the operation.'),steps:[lessonText('Zaplanuj objazd albo pełną pętlę powrotną.','Plan a detour or a full return loop.'),lessonText('Zatrzymaj skład w terminalu, załaduj kontenery.','Stop at the terminal and load containers.'),lessonText('Po zakończeniu załadunku wyprowadź go do stacji.','Once loading finishes, route the train to its station.')]},
-    {id:'workshop',icon:'⚒',title:lessonText('Ulepszenia na trasie','Upgrades on a route'),intro:lessonText('Wyposażenie działa w rozgrywce offline. Otwórz warsztat podczas jazdy, wybierz skład i użyj dostępnej zdolności, zgodnie z jej limitem.','Equipment works in offline play. Open the workshop during the run, select a train and use an available ability within its limit.'),steps:[lessonText('Kliknij przycisk ⚒, aby pokazać aktywne ulepszenia.','Press ⚒ to show active upgrades.'),lessonText('Wybierz pociąg i zdolność, np. hamulec jeśli jest zamontowany.','Choose the train and ability, e.g. brake if fitted.'),lessonText('Sprawdź pozostałe użycia i kontynuuj trasę.','Check remaining uses and continue the route.')]},
+    {id:'workshop',icon:'⚒',title:lessonText('Ulepszenia na trasie','Upgrades on a route'),intro:lessonText('Wyposażenie działa w rozgrywce offline. Otwórz warsztat podczas jazdy, wybierz skład i użyj dostępnej zdolności, zgodnie z jej limitem.','Equipment works in offline play. Open the workshop during the run, select a train and use an available ability within its limit.'),steps:[lessonText('Kliknij przycisk ⚒, aby pokazać aktywne ulepszenia.','Press ⚒ to show active upgrades.'),lessonText('Wybierz pociąg i zdolność, np. hamulec, jeśli jest kupiony.','Choose the train and ability, e.g. brake if purchased.'),lessonText('Sprawdź pozostałe użycia i kontynuuj trasę.','Check remaining uses and continue the route.')]},
     {id:'speed',icon:'4×',title:lessonText('Przyspieszenie jazdy','Faster travel'),intro:lessonText('Po odjeździe poza wyzwaniami online możesz przełączyć tempo na 1×, 2× lub 4×. Przy zadaniu wymagającym reakcji gra wróci do 1×.','After departure outside online challenges, choose 1×, 2× or 4× travel speed. The game returns to 1× near time-sensitive operations.'),steps:[lessonText('1× — normalna prędkość wybranej trudności.','1× — normal speed for the selected difficulty.'),lessonText('2× — szybsza jazda, jeśli tory są gotowe.','2× — faster travel when the tracks are ready.'),lessonText('4× — bardzo szybko; uważaj na rozjazdy i operacje.','4× — much faster; watch the switches and operations.')]}
 ]);
 const mechanicLessonMap=new Map(mechanicLessons.map(x=>[x.id,x]));

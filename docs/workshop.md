@@ -8,11 +8,13 @@ matches earn no gold. Old campaign results count immediately. Completing all
 88 Polish routes with three stars earns at most 3,080 gold in Poland; each 24-route UK/US campaign earns at most 840 gold. No purchase with
 real money, no cross-country exchange, no leaderboard impact.
 
-Each unlocked locomotive or legacy skin has its own permanent upgrades and
-equipment. Up to three upgrades are equipped at a time; the first rank is
-equipped automatically if a slot is free. The next attempt snapshots the
-loadout so buying or selecting another model during a running attempt cannot
-change its physics. Equip/unequip is free and does not refund gold.
+All purchased upgrades are automatically available on every locomotive in the
+current country, including newly unlocked models. Each upgrade contributes
+only its highest purchased rank. No mounting or slot limits apply. The next
+attempt snapshots the active ranks, so buying or selecting another model
+during a running attempt cannot change its physics. Old equipment metadata
+remains in the canonical v3 save for backward compatibility but is ignored by
+the current client.
 
 | Upgrade | Rank 1 / 2 / 3 costs (incremental) | Rank effects |
 |---|---:|---|
@@ -23,7 +25,7 @@ change its physics. Equip/unequip is free and does not refund gold.
 | Extra preparation time | 15 / 30 / 45 | +3 / 6 / 10 seconds countdown |
 | Undo track turn | 20 / 35 / 55 | 1 / 2 / 3 uses; only the last manual turn; refused if another train entered the tile since, the tile is occupied or another action replaced the turn. Counts as a movement, never rewinds physics. |
 | Safety shield | 35 / 55 / 80 | 1 / 2 / 3 automatic stops before an actual, fixable, disconnected upcoming tile. Other trains move, previous blocks remain occupied, and the stopped train resumes only when it can enter that tile. Does not avert collisions, wrong-station/board-edge exits or closed bridges. |
-| Freight bonus | 25 / 40 / 65 | +10 / 20 / 30% of base tile points for each cargo train that reaches its assigned station in either dispatcher port campaign (Port or West Pomerania). Only documented freight-capable engines can purchase it; manifest appears in game HUD, no cargo created in other modes. |
+| Freight bonus | 25 / 40 / 65 | +10 / 20 / 30% of base tile points for each cargo train that reaches its assigned station in either dispatcher port campaign (Port or West Pomerania). Every locomotive can carry cargo on these routes; manifest appears in game HUD, no cargo created in other modes. |
 | Perfect run | 25 / 45 / 65 | +10 / 20 / 30% of base route score after winning with three stars and no manual ability or shield use. Does not multiply other workshop bonuses. |
 
 The dispatcher controls are non-modal: time continues while choosing train A,
