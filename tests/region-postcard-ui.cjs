@@ -13,15 +13,17 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
         await page.route('**/*',route=>{if(!route.request().url().startsWith(url)){external.push(route.request().url());return route.abort()}return route.continue()});
         await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
         assert.equal(await page.evaluate(()=>Object.values(regionPostcards).reduce((sum,country)=>sum+Object.keys(country).length,0)),17);
+        await page.route('**/postcard-bison.webp',route=>route.abort());
+        assert.deepEqual(await page.evaluate(async()=>{const c=document.createElement('canvas');return [await postcardArt(c,'bison'),c.dataset.postcardArt,c.width,c.height]}),[false,'fallback',160,92]);
+        await page.unroute('**/postcard-bison.webp');
+        // Fresh document avoids either decoded-image cache reuse or caching the aborted load.
+        await page.reload();await page.locator('#home:not([hidden])').waitFor();
         const art=await page.evaluate(async()=>Promise.all([...postcardScenes].map(async scene=>{
             const c=document.createElement('canvas'),success=await postcardArt(c,scene);
             return {scene,success,size:[c.width,c.height],data:c.toDataURL()};
         })));
         assert.equal(art.length,35);assert.equal(new Set(art.map(a=>a.data)).size,35);
         assert.ok(art.every(a=>a.success&&a.size[0]>=320&&a.size[0]/a.size[1]===16/9),JSON.stringify(art.map(({scene,success,size})=>({scene,success,size}))));
-        await page.route('**/postcard-bison.webp',route=>route.abort());
-        assert.deepEqual(await page.evaluate(async()=>{const c=document.createElement('canvas');return [await postcardArt(c,'bison'),c.dataset.postcardArt,c.width,c.height]}),[false,'fallback',160,92]);
-        await page.unroute('**/postcard-bison.webp');
         await page.locator('#homeCampaigns').tap();await page.locator('[data-campaign=city]').tap();
         const initialProgress=await page.evaluate(()=>JSON.stringify(loadCampaignProgress()));
         assert.equal(await page.locator('#region-postcard strong').innerText(),city);
