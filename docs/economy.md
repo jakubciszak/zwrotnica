@@ -27,3 +27,16 @@ first ranks cost 40–65, subsequent 75–125 and 125–200; a good introductory
 route yields about 34. This retains meaningful early purchases after two
 routes and makes higher ranks progressively harder instead of paying all
 record points out directly.
+
+Campaign star grades are independent of the currency calculation: after a
+successful finish, one star is guaranteed, two require 75%, and three require
+90% of the ideal authored-route score on that exact board and difficulty.
+The reference evaluates every mission-valid designed path combination, counts
+minimum bidirectional rotations (including timed switch changes), unique
+tiles per train, station/bridge and correct operation bonuses, and assumes
+the full original countdown remains at departure. Decoy tracks can permit
+unintended paths, so the reference is not asserted to be an exhaustive
+mathematical maximum. Scores above it still earn three stars. Workshop point
+bonuses are excluded from both the reference and grading score; classic,
+practice and online star rules and score replay stay unchanged. Historic
+stars, unlocks and rewards are never reduced.

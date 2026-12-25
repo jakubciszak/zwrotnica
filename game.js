@@ -6,7 +6,7 @@ const touchControls=location.hostname==='appassets.androidplatform.net'||matchMe
 const holdDelay=460;
 const pad=n=>String(n).padStart(2,'0');
 let level=0,l,tiles,terrain,mode,moves,hints,remaining,limit,speed,elapsed,stageT=0;
-let originalPlanningLimit=0,departureRemaining=0;
+let originalPlanningLimit=0,departureRemaining=0,scoreReference=null;
 let difficulty='normal',occupied,fleet,issue,culprit,finished,practice=false,tipTimeout,timerIcon='',portrait=false;
 let rotated=new Map(),paused=false,focused=0,last=0,stamps=[],effect=0,audio,sound=true;
 const fieldPoints=10, stationPoints=150, bridgePoints=100;
@@ -407,14 +407,26 @@ window.SwitchyardGame={
     getRun:()=>onlineActive()?{...challengeConfig}:campaignId?{campaign:campaignId,stage:campaignStage}:null
 };
 
-function points(){
+function basePoints(){
     const fields=fleet.reduce((total,f)=>total+f.passed.size,0);
-    const station=stationVisited?stationPoints:0;
-    const bridge=bridgeOpen?bridgePoints:0;
     const score=routeScore({fields,station:stationVisited,bridge:bridgeOpen,moves,target:starLimit(),remaining:departureRemaining,won:mode==='won',rules:onlineActive()?(challengeConfig.rules??1):2});
-    const precision=workshopBonus(),cargo=workshopCargoBonus(),perfect=workshopPerfectBonus(score.trackPoints+score.stationBonus+score.bridgeBonus);
     const task=operation?.phase==='done'&&!operation.penalty?(operation.kind==='cargo'?150:operation.kind==='station'?100:120):0;
-    return {fields,station,bridge,efficiency:score.efficiency,seconds:score.seconds,timeBonus:score.timeBonus,operation:task,workshop:precision+cargo+perfect,precision,cargo,perfect,total:score.total+precision+cargo+perfect+task};
+    return {fields,station:score.stationBonus,bridge:score.bridgeBonus,efficiency:score.efficiency,seconds:score.seconds,timeBonus:score.timeBonus,operation:task,total:score.total+task};
+}
+function points(){
+    const score=basePoints();
+    const precision=workshopBonus(),cargo=workshopCargoBonus(),perfect=workshopPerfectBonus(score.fields*fieldPoints+score.station+score.bridge);
+    return {...score,workshop:precision+cargo+perfect,precision,cargo,perfect,total:score.total+precision+cargo+perfect};
+}
+function campaignScoreGrading(){return !!campaignId&&!onlineActive()&&!practice&&!!scoreReference}
+function scoreGradeSummary(showActual=false){
+    if(!campaignScoreGrading())return '';
+    const maximum=scoreReference.total,score=basePoints().total,percent=Math.min(100,Math.floor(score*100/maximum));
+    return '<div class="score-grade" aria-label="'+tr('Ocena punktowa kampanii')+'">'+
+        '<strong>'+tr('Idealny wynik tras wzorcowych')+': '+maximum+tr(' pkt')+'</strong>'+
+        (showActual?'<div>'+tr('Wynik do oceny (bez premii warsztatu)')+': '+score+' / '+maximum+' · '+(score>maximum?'≥100%':percent+'%')+'</div>':'')+
+        '<div>★ ★ '+tr('od')+' '+Math.ceil(maximum*.75)+tr(' pkt')+' (75%) · ★ ★ ★ '+tr('od')+' '+Math.ceil(maximum*.90)+tr(' pkt')+' (90%)</div>'+
+        '<small>'+tr('Punkt odniesienia zakłada najlepszą zaprojektowaną trasę, najmniej obrotów, pełny czas i poprawną obsługę zadania. Nie jest ścisłym maksimum wszystkich możliwych dróg.')+'</small></div>';
 }
 function starLimit(){
     const d=l.detour;
@@ -491,16 +503,16 @@ function missionDetails(){
     if(g)details.push(tr('Klucz ma kolor i literę stacji, do której prowadzi odblokowany most.'));
     if(g)details.push(tr('Otwórz most przed wjazdem na czerwone pole. Za otwarcie dostaniesz <strong>100 pkt</strong>.'));
     if(d){
-        if(l.optionalLoop)details.push(tr('Trzy drogi: skrót, objazd lub pełna pętla. Aby zrobić pętlę, pierwszy rozjazd ustaw na wprost, drugi na powrót bocznym torem. Gdy skład zwolni pierwszy rozjazd, ustaw go na powrót do głównego toru. Po wjechaniu składu na boczny tor i zwolnieniu drugiego rozjazdu ustaw drugi na wprost do stacji. Pętla daje punkty za wszystkie nowe tory i o trzy ruchy więcej na trzy gwiazdki; powtórne okrążenie nie daje premii. Krótkie i długie dotknięcie przełączają trzy pozycje w przeciwnych kierunkach.'));
+        if(l.optionalLoop)details.push(tr('Trzy drogi: skrót, objazd lub pełna pętla. Aby zrobić pętlę, pierwszy rozjazd ustaw na wprost, drugi na powrót bocznym torem. Gdy skład zwolni pierwszy rozjazd, ustaw go na powrót do głównego toru. Po wjechaniu składu na boczny tor i zwolnieniu drugiego rozjazdu ustaw drugi na wprost do stacji. Pętla daje punkty za wszystkie nowe tory, a premia za ruchy uwzględnia trzy dodatkowe przełączenia; powtórne okrążenie nie daje premii. Krótkie i długie dotknięcie przełączają trzy pozycje w przeciwnych kierunkach.'));
         if(mountainMission())details.push('<strong>'+tr('Misja górska')+'</strong>: '+tr('Pociąg ')+letters[d.train]+tr(' musi przejechać przez oznaczony objazd; skrót kończy próbę niepowodzeniem.')+(l.bonus!==null?' '+tr('Odwiedź stację ze złotą gwiazdą.'):''));
         const train=fleet.length>1?tr(' dla ')+letters[d.train]:'';
         details.push(tr('<strong>Objazd')+train+tr('.</strong> Ustaw oba żółte rozjazdy na boczny tor. Dłuższy przejazd daje dodatkowe ')+extraPoints()+tr(' pkt')+
-            (l.bonus!==null?tr(' i <strong>150 pkt</strong> za stację ze złotą gwiazdą.'):'.')+tr(' Na trzy gwiazdki masz wtedy o dwa ruchy więcej.'));
+            (l.bonus!==null?tr(' i <strong>150 pkt</strong> za stację ze złotą gwiazdą.'):'.')+tr(' Za objazd premia za ruchy uwzględnia dwa dodatkowe przełączenia.'));
     }
     details.push(tr('Każdy skład zdobywa 10 pkt za każde nowe pole. Kolejne okrążenia nie powiększają wyniku. Rekord zapisuje się po ukończeniu poziomu w kampanii.'));
     if(!onlineActive()||challengeConfig.rules>=2)details.push(tr('Po ukończeniu trasy otrzymasz do 600 pkt premii za małą liczbę ruchów oraz 4 pkt za każdą pełną sekundę z pierwotnego licznika pozostałą w chwili odjazdu. Dodatkowy czas z warsztatu nie zwiększa tej premii.'));
     else details.push(tr('Ten pojedynek korzysta ze starszej punktacji: przy remisie wygrywa gracz z mniejszą liczbą ruchów.'));
-    show(tr('Cele trasy'),tally()+'<div class="rules">'+details.map(t=>'<p>'+t+'</p>').join('')+'</div>'+
+    show(tr('Cele trasy'),tally()+scoreGradeSummary(mode==='won')+'<div class="rules">'+details.map(t=>'<p>'+t+'</p>').join('')+'</div>'+
         (onlineActive()?'<p>'+tr('Wynik wyzwania trafia do rankingu online.')+'</p>':practice?tr('<p>Trening bez zapisu</p>'):tr('<p>Rekord poziomu <strong>')+stageBest()+tr(' pkt</strong></p>'))+
         (!onlineActive()&&mechanicsForRun().length?choice('missionMechanics',guideLang(lessonText('Pokaż instruktaże','Show mechanic guides')),false):'')+choice('back',tr('Wróć do gry')));
     $('#back').onclick=dismiss;
@@ -612,6 +624,7 @@ function reset(n=level,training=practice,boardData=null){
     fleet=makeFleet(settings.spacing);occupied=new Map();finished=false;
     const task=campaignId&&!practice&&!onlineActive()?campaignOperation(l,campaignId,campaignStage):null;
     operation=task?{...task,phase:task.kind==='crossing'?'open':'approach',penalty:false,deadline:0,stopAt:0}:null;
+    scoreReference=campaignId&&!practice&&!onlineActive()?campaignScoreReference(l,originalPlanningLimit,{mountain:mountainMission(),operation:task}):null;
     streetTraffic=operation?.road?createStreetTraffic(l,operation.road,S):null;
     streetArt=streetTraffic?streetSurface(l,streetTraffic):null;
     culprit=0;issue='';
@@ -2167,14 +2180,14 @@ function bindRewardCards(){
     if($('#reward-driver'))$('#reward-driver').onclick=()=>driverPicker(result);
     revealArt(panel);
 }
-function rating(){return 1+Number(hints===3)+Number(hints===3&&moves<=starLimit())}
+function rating(){return campaignScoreGrading()?campaignScoreGrade(basePoints().total,scoreReference.total):1+Number(hints===3)+Number(hints===3&&moves<=starLimit())}
 function result(){
     const win=mode==='won',final=win&&!practice&&!onlineActive()&&stageIndex()===stageCount()-1,ratingNow=rating();
     const nextAllowed=!campaignId||campaignStage+1<=campaignUnlocked(campaignProgress,campaignId);
     const nextRegion=final&&campaignId?campaignList[campaignList.findIndex(c=>c.id===campaignId)+1]:null;
     const nextRegionAvailable=nextRegion&&campaignPrerequisites(campaignProgress,nextRegion.id);
     const stars=[1,2,3].map(n=>'<canvas data-icon="star" class="'+(n>ratingNow?'off':'')+'"></canvas>').join('');
-    const stats=tally()+(newRecord?tr('<b class="doneText">Nowy rekord poziomu!</b>'):'')+tr('<p>Ruchy <strong>')+moves+tr('</strong> &nbsp; Podpowiedzi <strong>')+(3-hints)+'</strong></p>';
+    const stats=tally()+scoreGradeSummary(true)+(newRecord?tr('<b class="doneText">Nowy rekord poziomu!</b>'):'')+tr('<p>Ruchy <strong>')+moves+tr('</strong> &nbsp; Podpowiedzi <strong>')+(3-hints)+'</strong></p>';
     let body=win?tr('<div class="starbox" aria-label="Gwiazdki: ')+ratingNow+tr(' z 3">')+stars+'</div>'+stats:'<canvas class="art" id="engine"></canvas><p>'+reasonText()+' '+(issue==='gap'?tr('Sprawdź połączenie przy wykrzykniku.'):tr('Przestaw rozjazd, gdy zwolni go poprzedni skład.'))+'</p>';
     if(win&&newRewards.length)body+=rewardCardsMarkup();
     const newRegion=win&&newRegions.find(id=>!postcardSeen(id));
@@ -2195,7 +2208,7 @@ function result(){
     }
     if(onlineActive()&&challengeConfig.rules===3&&!(challengeConfig.family&&challengeConfig.kind==='daily'))body+='<p id="rankedResult"></p>';
     if(onlineActive())body+='<p>'+tr(win?'Wynik wyzwania jest rozliczany online.':'Powtórz tę samą trasę, aby poprawić wynik.')+'</p>';
-    if(win&&ratingNow<3)body+=tr('<p>Zdobądź 3 gwiazdki w maksymalnie ')+starLimit()+tr(' ruchach bez podpowiedzi.</p>');
+    if(win&&ratingNow<3&&!campaignScoreGrading())body+=tr('<p>Zdobądź 3 gwiazdki w maksymalnie ')+starLimit()+tr(' ruchach bez podpowiedzi.</p>');
     if(practice)body+=tr('<p>Trening nie zmienia wyniku kampanii.</p>');
     const failure=issue==='operation-missed'?tr('Pominięto zadanie kolejowe!'):issue==='mountain-detour'?tr('Pominięto obowiązkowy objazd!'):issue==='bridge'?tr('Most zamknięty!'):issue==='collision'?tr('Tor zajęty!'):issue==='station'?tr('Nie ta stacja!'):tr('Koniec toru!');
     show(final?tr('Kampania ukończona!'):win?(fleet.length===1?tr('Pociąg na stacji!'):tr('Wszystkie na miejscu!')):failure,body+
@@ -2233,10 +2246,10 @@ function help(back=dismiss){
         row('flag',tr('W kampanii górskiej oznaczona stacja na objazdzie jest obowiązkowa dla wskazanego pociągu. W innych trybach objazd pozostaje opcjonalny.'))+
         row('flag',tr('<strong>Od poziomu 5</strong> przełączaj żółte rozjazdy. Dwie turkusowe kropki pokazują, którędy pojedzie pociąg.'))+
         row('clock',tr('<strong>Od poziomu 8</strong> jadą dwa składy, a od 14 trzy. Każdy ma własną stację z tą samą literą. Poczekaj, aż pociąg zjedzie z rozjazdu, i przestaw go dla następnego. Na zajęty tor nie wolno wjechać.'))+
-        row('star',tr('Każde nowe pole daje 10 pkt za skład. Od poziomu 5 są dwie trasy, od 7 objazd przez stację z gwiazdą daje 150 pkt premii. Za dodatkowe dwa przełączenia dostajesz dwa ruchy więcej na trzy gwiazdki.'))+
+        row('star',tr('Każde nowe pole daje 10 pkt za skład. Od poziomu 5 są dwie trasy, od 7 objazd przez stację z gwiazdą daje 150 pkt premii. Premia za ruchy uwzględnia dwa dodatkowe przełączenia na objeździe.'))+
         row('flag',tr('Od poziomu 14 klucz otwiera most. Ma kolor i literę stacji, do której otwiera dojazd. Na poziomach 17, 19 i 20 przejedź pętlę składem B i przestaw oba rozjazdy przed jego powrotem. Kliknij pasek punktów, aby zobaczyć cele trasy.'))+
         row('bulb',tr(onlineActive()?'W wyzwaniu rankingowym podpowiedzi są wyłączone.':'Żarówka ustawia pierwszy błędny tor. Masz 3 podpowiedzi na próbę.'))+
-        row('star',tr('Jedną gwiazdkę daje ukończenie trasy, dwie jazda bez podpowiedzi, a trzy dodatkowo zmieszczenie się w limicie ruchów. Teraz masz na to <strong>')+starLimit()+'</strong>.')+
+        row('star',tr('W kampanii ukończenie trasy daje jedną gwiazdkę, co najmniej 75% idealnego wyniku tras wzorcowych — dwie, a 90% — trzy. Premie warsztatu nie są liczone do progu gwiazdek. W grze klasycznej i treningu pozostaje ocena za ruchy i podpowiedzi.'))+
         row('star',currencyHelpText())+
         (touchControls?'':tr('<p>Spacja - odjazd lub pauza<br>P - pauza &nbsp; R - od nowa &nbsp; H - podpowiedź</p>'))+
         (!onlineActive()?choice('helpMechanics',guideLang(lessonText('Instruktaże mechanik','Mechanic guides')),false):'')+choice('understood',tr('Gram!')),back);
