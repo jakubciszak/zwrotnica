@@ -386,7 +386,7 @@ const workshopUpgrades=Object.freeze([
     {id:'departure',name:'Lepszy rozruch',description:'Dodatkowe 3 / 6 / 10 sekund na ustawienie torów przed odjazdem.',legacyCosts:Object.freeze([15,30,45]),costs:Object.freeze([40,75,125])},
     {id:'undo',name:'Cofnięcie obrotu',description:'Cofnij ostatni ręczny obrót toru, jeśli żaden skład jeszcze na niego nie wjechał. 1 / 2 / 3 użycia; cofnięcie liczy się jako ruch.',legacyCosts:Object.freeze([20,35,55]),costs:Object.freeze([45,90,150])},
     {id:'shield',name:'Tarcza bezpieczeństwa',description:'Zatrzymaj automatycznie skład przed naprawialnym niepołączonym torem. Ruszy po poprawce. 1 / 2 / 3 użycia. Nie chroni przed kolizją ani zamkniętym mostem.',legacyCosts:Object.freeze([35,55,80]),costs:Object.freeze([65,125,200])},
-    {id:'freight',name:'Premia towarowa',description:'W Porcie lub na Pomorzu Zachodnim dostarcz ładunki lokomotywą towarową. +10 / 20 / 30% punktów za pola każdego dostarczonego składu.',legacyCosts:Object.freeze([25,40,65]),costs:Object.freeze([55,105,175])},
+    {id:'freight',name:'Premia towarowa',description:'W Porcie lub na Pomorzu Zachodnim dostarcz ładunki dowolną lokomotywą. +10 / 20 / 30% punktów za pola każdego dostarczonego składu.',legacyCosts:Object.freeze([25,40,65]),costs:Object.freeze([55,105,175])},
     {id:'perfect',name:'Mistrz przejazdu',description:'Za ukończoną trasę z trzema gwiazdkami bez użycia zdolności aktywnych lub tarczy: +10 / 20 / 30% podstawowych punktów trasy.',legacyCosts:Object.freeze([25,45,65]),costs:Object.freeze([50,100,170])}
 ].map(Object.freeze));
 // Use explicit historically freight-capable models, including the separately
@@ -452,9 +452,13 @@ function validWorkshopEquipment(entries,ranks,skin){
     return Array.isArray(entries)?[...new Set(entries.filter(id=>Object.hasOwn(ranks,id)&&(skin===undefined||workshopSupports(skin,id))))].slice(0,3):[];
 }
 function workshopEquipment(data,skin){
-    return validWorkshopEquipment(data.equipment?.[skin],workshopRanks(data,skin),skin);
+    // Equipment metadata is retained only for old-client compatibility. The
+    // current game activates every country purchase at its strongest rank.
+    if(!campaignSkins.some(model=>model.id===skin&&model.unlocked(data)))return [];
+    const ranks=workshopRanks(data,skin);
+    return workshopUpgrades.filter(u=>Object.hasOwn(ranks,u.id)).map(u=>u.id);
 }
-function workshopEquip(data,skin,id){
+function legacyWorkshopEquip(data,skin,id){
     const model=campaignSkins.find(s=>s.id===skin);
     if(!model?.unlocked(data)||!workshopSupports(skin,id)||!workshopOwned(data,skin).includes(id))return null;
     const equipment=normalizeWorkshopEquipment(data.equipment,data),list=equipment[skin]||[];
@@ -468,7 +472,9 @@ function workshopPurchase(data,skin,id){
     const rank=(workshopRanks(data,skin)[id]||0)+1,cost=upgrade?.costs[rank-1];
     if(!model?.unlocked(data)||!upgrade||(!shared&&!workshopSupports(skin,id))||rank>3||workshopBalance(data)<cost)return null;
     const next={...data,upgrades:[...normalizeWorkshopPurchases(data.upgrades,data),{skin:shared?sharedWorkshopSkin:skin,id,rank,cost,priceVersion:2}]};
-    if(rank===1&&workshopSupports(skin,id)&&workshopEquipment(data,skin).length<3)return workshopEquip(next,skin,id);
+    // Keep the previous wire-format metadata compatible for an older app.
+    // Modern play does not read or enforce these legacy mounting slots.
+    if(rank===1&&workshopSupports(skin,id)&&validWorkshopEquipment(data.equipment?.[skin],workshopRanks(data,skin),skin).length<3)return legacyWorkshopEquip(next,skin,id);
     return next;
 }
 // Generic paint jobs are retired. Once a real model is available, choose

@@ -8,7 +8,7 @@ const source=['levels.js','countries.js','international-locomotives.js','locomot
 function context(){
     const saved=new Map();
     const localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
-    return vm.runInNewContext(source+'\n({createCampaignProgress,awardCampaign,workshopEarned,workshopBalance,workshopPurchase,workshopOwned,workshopRanks,workshopEquip,workshopEquipment,loadCampaignProgress,saveCampaignProgress,selectCampaignCountry,campaignResume,campaignScoreReward,mergeCloudCampaign})',{localStorage});
+    return vm.runInNewContext(source+'\n({createCampaignProgress,awardCampaign,workshopEarned,workshopBalance,workshopPurchase,workshopOwned,workshopRanks,workshopEquipment,loadCampaignProgress,saveCampaignProgress,selectCampaignCountry,campaignResume,campaignScoreReward,mergeCloudCampaign})',{localStorage});
 }
 test('gold migrates from real achievements, first clear and incremental best stars only',()=>{
     const api=context(),p=api.createCampaignProgress(null);
@@ -22,7 +22,7 @@ test('gold migrates from real achievements, first clear and incremental best sta
     assert.equal(api.workshopBalance(migrated),35);
     assert.equal(api.workshopEarned(migrated),35);
 });
-test('purchases persist atomically, unlock prerequisites, three ranks and equipment slots, malformed entries rejected',()=>{
+test('purchases persist atomically, unlock prerequisites, three ranks and automatic equipment, malformed entries rejected',()=>{
     const api=context();let p=api.createCampaignProgress(null);
     api.awardCampaign(p,'city',0,3,100);
     assert.equal(api.workshopPurchase(p,'classic','unknown'),null);
@@ -42,30 +42,27 @@ test('purchases persist atomically, unlock prerequisites, three ranks and equipm
     }
     assert.equal(api.workshopRanks(p,'pt47').precision,3);
     assert.equal(api.workshopPurchase(p,'pt47','precision'),null);
-    assert.deepEqual(Array.from(api.workshopEquipment(p,'pt47')),['precision','departure','warning']);
-    assert.equal(api.workshopEquip(p,'pt47','brake'),null);
-    p=api.workshopEquip(p,'pt47','warning');p=api.workshopEquip(p,'pt47','brake');
-    assert.deepEqual(Array.from(api.workshopEquipment(p,'pt47')),['precision','departure','brake']);
-    assert.deepEqual(Array.from(api.workshopEquipment(p,'classic')),[]);
+    assert.deepEqual(Array.from(api.workshopEquipment(p,'pt47')),['precision','brake','warning','departure']);
+    assert.deepEqual(Array.from(api.workshopEquipment(p,'ty2')),['precision','brake','warning','departure']);
     assert.equal(api.saveCampaignProgress(p),true);
     const restored=api.loadCampaignProgress();
     assert.equal(api.workshopBalance(restored),api.workshopBalance(p));
-    assert.deepEqual(Array.from(api.workshopEquipment(restored,'pt47')),['precision','departure','brake']);
+    assert.deepEqual(Array.from(api.workshopEquipment(restored,'pt47')),['precision','brake','warning','departure']);
     const malformed=api.createCampaignProgress({...p,upgrades:[{skin:'classic',id:'brake',rank:1,cost:0},...p.upgrades,...p.upgrades,{skin:'classic',id:'departure',rank:3,cost:45},{skin:'eu160',id:'precision',rank:1,cost:20}],equipment:{pt47:['precision','precision','departure','brake','warning']}});
-    assert.deepEqual(Array.from(api.workshopEquipment(malformed,'pt47')),['precision','departure','brake']);
+    assert.deepEqual(Array.from(api.workshopEquipment(malformed,'pt47')),['precision','brake','warning','departure']);
     assert.equal(api.workshopBalance(malformed),api.workshopBalance(p));
     api.selectCampaignCountry('gb');
     assert.equal(api.workshopBalance(api.loadCampaignProgress()),0);
     api.selectCampaignCountry('pl');
     assert.equal(api.workshopBalance(api.loadCampaignProgress()),api.workshopBalance(p));
-    assert.deepEqual(Array.from(api.workshopEquipment(api.loadCampaignProgress(),'pt47')),['precision','departure','brake']);
+    assert.deepEqual(Array.from(api.workshopEquipment(api.loadCampaignProgress(),'pt47')),['precision','brake','warning','departure']);
 });
-test('freight bonus is bought for the country and can only be equipped on freight locomotives, with sequential ranks',()=>{
+test('freight bonus is bought for the country and is available on every locomotive, with sequential ranks',()=>{
     const api=context();let p=api.createCampaignProgress(null);
     for(let i=0;i<41;i++){const {id,stage}=api.campaignResume(p);api.awardCampaign(p,id,stage,3,200);}
     p=api.workshopPurchase(p,'pt47','freight');assert.ok(p);
-    assert.equal(api.workshopEquip(p,'pt47','freight'),null);
-    p=api.workshopEquip(p,'et22','freight');assert.ok(p);
+    assert.deepEqual(Array.from(api.workshopEquipment(p,'pt47')),['freight']);
+    assert.deepEqual(Array.from(api.workshopEquipment(p,'et22')),['freight']);
     for(let i=2;i<=3;i++){
         p=api.workshopPurchase(p,'et22','freight');assert.ok(p);
         assert.equal(api.workshopRanks(p,'et22').freight,i);
@@ -113,9 +110,8 @@ test('legacy duplicate engine purchases preserve spend and become one reusable m
     assert.deepEqual(Array.from(p.upgrades,e=>e.cost),[20,20,35]);
     assert.deepEqual(Array.from(api.workshopEquipment(p,'pt47')),['precision']);
     assert.equal(api.workshopRanks(p,'ty2').precision,2);
-    let next=api.workshopEquip(p,'ty2','precision');assert.ok(next);
-    assert.equal(api.workshopBalance(next),api.workshopBalance(p));
-    next=api.workshopPurchase(next,'ty2','precision');assert.ok(next);
+    assert.deepEqual(Array.from(api.workshopEquipment(p,'ty2')),['precision']);
+    let next=api.workshopPurchase(p,'ty2','precision');assert.ok(next);
     assert.equal(next.upgrades[3].skin,'shared');
     assert.equal(api.workshopRanks(next,'pt47').precision,3);
     assert.equal(api.workshopPurchase(next,'pt47','precision'),null);
@@ -165,4 +161,26 @@ test('same board reward recognizes efficient base score, not workshop-enhanced p
     const a=api.createCampaignProgress(null),b=api.createCampaignProgress(null);
     api.awardCampaign(a,'city',0,2,750,500);api.awardCampaign(b,'city',0,2,500,500);
     assert.equal(api.workshopEarned(a),api.workshopEarned(b));
+});
+
+test('all nine purchases activate without changing canonical v3 wire metadata, balance or merged ranks',()=>{
+    const api=context();let p=api.createCampaignProgress(null);
+    for(let i=0;i<41;i++){const {id,stage}=api.campaignResume(p);api.awardCampaign(p,id,stage,3,200);}
+    const all=['precision','switchman','brake','warning','departure','undo','shield','freight','perfect'];
+    for(const id of all){p=api.workshopPurchase(p,'pt47',id);assert.ok(p);}
+    // The historical three-slot field is inert but remains wire-compatible.
+    assert.equal(p.equipment.pt47.length,3);
+    const prior=api.createCampaignProgress({...p,equipment:{pt47:[],ty2:['brake']}});
+    assert.equal(api.workshopBalance(prior),api.workshopBalance(p));
+    assert.deepEqual(Array.from(api.workshopEquipment(prior,'pt47')),all);
+    assert.deepEqual(Array.from(api.workshopEquipment(prior,'ty2')),all);
+    assert.deepEqual(Array.from(api.workshopEquipment(prior,'eu160')),[]);
+    const later=api.workshopPurchase(prior,'ty2','precision');
+    const merged=api.mergeCloudCampaign('pl',p,later);
+    assert.equal(api.workshopBalance(merged),api.workshopBalance(later));
+    assert.equal(api.workshopRanks(merged,'pt47').precision,2);
+    assert.deepEqual(Array.from(api.workshopEquipment(merged,'ty2')),all);
+    assert.equal(merged.workshopVersion,3);
+    assert.equal(merged.upgrades.length,10);
+    assert.equal(require('../online-server/cloud-campaign.cjs').canonical('pl',JSON.parse(JSON.stringify(merged))).workshopVersion,3);
 });
