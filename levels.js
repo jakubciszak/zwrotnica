@@ -33,10 +33,10 @@ function routeScore({fields,station,bridge,moves,target,remaining,won,rules=2}) 
     const trackPoints=fields*10,stationBonus=station?150:0,bridgeBonus=bridge?100:0;
     // A declining, bounded efficiency bonus stays useful even on large boards.
     // Equal rounded totals retain the existing fewer-moves tie breaker.
-    const efficiency=won&&rules===2?Math.round(600*(target+10)/(target+10+moves)):0;
+    const efficiency=won&&rules>=2?Math.round(600*(target+10)/(target+10+moves)):0;
     // The timer is the original planning countdown at the moment of departure,
     // not the duration of the animation or time gifted by workshop upgrades.
-    const seconds=won&&rules===2?Math.max(0,Math.floor(remaining+1e-7)):0;
+    const seconds=won&&rules>=2?Math.max(0,Math.floor(remaining+1e-7)):0;
     const timeBonus=seconds*4;
     return {trackPoints,stationBonus,bridgeBonus,efficiency,seconds,timeBonus,total:trackPoints+stationBonus+bridgeBonus+efficiency+timeBonus};
 }

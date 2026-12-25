@@ -225,3 +225,55 @@ test('Versioned online scoring isolates daily standings and preserves legacy due
         assert.equal((await req(base,'/v1/family/result',{method:'POST',token:guest.token,data:{proof:solution}})).status,426);
     }finally{await listener.close();}
 });
+test('Rules 3 reserve attempts, charge abandoned attempts and protect scores across server restart',async()=>{
+    const dir=mkdtempSync(join(tmpdir(),'switchyard-attempts-')),dbPath=join(dir,'test.db');
+    let date=new Date('2026-12-01T10:00:00Z');while(dailyConfig(date.toISOString().slice(0,10)).level!==6)date=new Date(date.getTime()+86400000);
+    let listener=await open({dbPath,clock:()=>date});
+    try{
+        let base=listener.base;
+        const {token}= (await req(base,'/v1/players',{method:'POST',data:{}})).body;
+        const get=path=>req(base,path+'?rules=3',{token});
+        const post=(path,data)=>req(base,path+'?rules=3',{token,data,method:'POST'});
+        const cfg=(await get('/v1/daily')).body.config,id=cfg.id,proof=solve(cfg);
+        assert.equal(cfg.rules,3);
+        const a='a'.repeat(32),b='b'.repeat(32),c='c'.repeat(32);
+        assert.equal((await post('/v1/results',{id,attempt:a,proof})).status,409);
+        assert.equal((await post('/v1/attempts',{id,attempt:a})).body.failures,1);
+        assert.equal((await post('/v1/attempts',{id,attempt:a})).body.failures,1);
+        assert.equal((await post('/v1/attempts',{id,attempt:b})).body.failures,2);
+        assert.equal((await post('/v1/results',{id,attempt:a,proof})).status,409);
+        assert.equal((await post('/v1/results',{id,attempt:b,proof:{ticks:1,actions:[]}})).status,422);
+        const won=(await post('/v1/results',{id,attempt:b,proof})).body.result;
+        assert.equal(won.failures,1);assert.equal(won.points,won.rawPoints-100);
+        assert.deepEqual((await post('/v1/results',{id,attempt:b,proof})).body.result,won);
+        assert.equal((await post('/v1/attempts',{id,attempt:c})).body.failures,2);
+        await listener.close();listener=await open({dbPath,clock:()=>date});base=listener.base;
+        assert.equal((await get('/v1/daily')).body.own.points,Math.max(0,won.rawPoints-200));
+        assert.equal((await post('/v1/attempts/live',{id,attempt:c,phase:'failed',progress:0})).body.failures,2);
+        assert.equal((await post('/v1/results',{id,attempt:c,proof})).status,409);
+        assert.equal((await req(base,'/v1/results?rules=2',{token,method:'POST',data:{id,proof}})).status,426);
+        assert.equal((await req(base,'/v1/daily?rules=2',{token})).body.rows.length,0);
+    }finally{await listener.close();rmSync(dir,{recursive:true,force:true});}
+});
+test('Version 3 family live status is seat-bound, bounded and only completed replays finish',async()=>{
+    let date=new Date('2026-12-01T10:00:00Z');const listener=await open({clock:()=>date});try{
+        const base=listener.base,post=(path,data,token)=>req(base,'/v1/family/'+path+'?rules=3',{method:'POST',token,data});
+        const a=(await post('create',{level:6,difficulty:'normal'})).body;
+        const b=(await post('join',{code:a.config.code})).body;
+        const att='d'.repeat(32),attB='e'.repeat(32);
+        await post('attempt',{attempt:att},a.token);await post('attempt',{attempt:attB},b.token);
+        assert.equal((await post('live',{attempt:att,phase:'running',progress:35},a.token)).status,200);
+        const other=(await post('live',{attempt:attB,phase:'planning',progress:0},b.token)).body;
+        assert.deepEqual(other.live[0],{phase:'running',progress:35});
+        assert.equal((await post('live',{attempt:attB,phase:'finished',progress:100},b.token)).status,400);
+        assert.equal((await post('live',{attempt:att,phase:'running',progress:70},b.token)).status,409);
+        date=new Date(date.getTime()+16000);
+        const stale=(await post('live',{attempt:attB,phase:'planning',progress:0},b.token)).body;
+        assert.equal(stale.live[0].phase,'away');
+        const result=(await post('result',{attempt:att,proof:solve(a.config)},a.token)).body;
+        assert.equal(result.live[0].phase,'finished');assert.equal(result.result.failures,0);
+        const logged=(await post('live',{attempt:attB,phase:'running',progress:22},b.token)).body;
+        assert.equal(logged.live[0].phase,'finished');assert.ok(logged.results[0].points>0);
+        assert.equal((await post('live',{attempt:att,phase:'running',progress:20},'f'.repeat(64))).status,404);
+    }finally{await listener.close();}
+});

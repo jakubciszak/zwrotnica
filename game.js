@@ -398,6 +398,8 @@ window.SwitchyardGame={
     },
     pause:()=>{paused=true;syncPlayback()},
     resume:()=>{if(homeVisible())dismiss();else if(mode==='won'||mode==='lost')result();else dismiss()},
+    raceSnapshot:()=>({visible:!homeVisible()&&!document.hidden&&!paused&&['count','ready','run'].includes(mode),phase:mode==='run'?'running':'planning',progress:Math.min(99,Math.floor(fleet.reduce((sum,f)=>sum+(f.arrived?1:Math.min(.95,f.passed.size/Math.max(1,l.w+l.h))),0)/Math.max(1,fleet.length)*100))}),
+    onlineError:message=>{show(tr('Nie udało się rozpocząć próby'),'<p id="onlineAttemptError"></p>'+choice('again',tr('Spróbuj ponownie')),showHome);$('#onlineAttemptError').textContent=message;$('#again').onclick=retry;},
     getRun:()=>onlineActive()?{...challengeConfig}:campaignId?{campaign:campaignId,stage:campaignStage}:null
 };
 
@@ -466,7 +468,7 @@ function tally(){
     const p=points();
     const row=(name,value)=>'<div><span>'+name+'</span><b>'+value+tr(' pkt</b></div>');
     return '<div class="tally">'+row(tr('Pola (')+p.fields+' × '+fieldPoints+')',p.fields*fieldPoints)+
-        ((!onlineActive()||challengeConfig.rules===2)&&mode==='won'?row(tr('Oszczędność ruchów (')+moves+')',p.efficiency)+row(tr('Czas na liczniku (')+p.seconds+' s × 4)',p.timeBonus):'')+
+        ((!onlineActive()||challengeConfig.rules>=2)&&mode==='won'?row(tr('Oszczędność ruchów (')+moves+')',p.efficiency)+row(tr('Czas na liczniku (')+p.seconds+' s × 4)',p.timeBonus):'')+
         (l.bonus!==null?row(tr('Stacja premiowa'),p.station):'')+
         (operation?row(tr('Zadanie kolejowe'),p.operation):'')+(l.gate?row(tr('Otwarcie mostu'),p.bridge):'')+(p.precision?row(tr('Precyzyjny rozjazd'),p.precision):'')+(p.cargo?row(tr('Premia towarowa'),p.cargo):'')+(p.perfect?row(tr('Mistrz przejazdu'),p.perfect):'')+row(tr('Suma'),p.total)+'</div>';
 }
@@ -492,7 +494,7 @@ function missionDetails(){
             (l.bonus!==null?tr(' i <strong>150 pkt</strong> za stację ze złotą gwiazdą.'):'.')+tr(' Na trzy gwiazdki masz wtedy o dwa ruchy więcej.'));
     }
     details.push(tr('Każdy skład zdobywa 10 pkt za każde nowe pole. Kolejne okrążenia nie powiększają wyniku. Rekord zapisuje się po ukończeniu poziomu w kampanii.'));
-    if(!onlineActive()||challengeConfig.rules===2)details.push(tr('Po ukończeniu trasy otrzymasz do 600 pkt premii za małą liczbę ruchów oraz 4 pkt za każdą pełną sekundę z pierwotnego licznika pozostałą w chwili odjazdu. Dodatkowy czas z warsztatu nie zwiększa tej premii.'));
+    if(!onlineActive()||challengeConfig.rules>=2)details.push(tr('Po ukończeniu trasy otrzymasz do 600 pkt premii za małą liczbę ruchów oraz 4 pkt za każdą pełną sekundę z pierwotnego licznika pozostałą w chwili odjazdu. Dodatkowy czas z warsztatu nie zwiększa tej premii.'));
     else details.push(tr('Ten pojedynek korzysta ze starszej punktacji: przy remisie wygrywa gracz z mniejszą liczbą ruchów.'));
     show(tr('Cele trasy'),tally()+'<div class="rules">'+details.map(t=>'<p>'+t+'</p>').join('')+'</div>'+
         (onlineActive()?'<p>'+tr('Wynik wyzwania trafia do rankingu online.')+'</p>':practice?tr('<p>Trening bez zapisu</p>'):tr('<p>Rekord poziomu <strong>')+stageBest()+tr(' pkt</strong></p>'))+
@@ -624,6 +626,7 @@ function reset(n=level,training=practice,boardData=null){
     syncPlayback();layout();defaultTip();action();timer();paint();
 }
 function retry(){
+    if(onlineActive()&&challengeConfig.rules===3&&!(challengeConfig.family&&challengeConfig.kind==='daily')){window.SwitchyardOnline.restart();return;}
     reset(level,practice,l);
 }
 function updateNumbers(){
@@ -724,7 +727,8 @@ function layout(){
     const chrome=compact?4*parseFloat(style.rowGap)+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom):80*u+(portrait?7:18);
     const toolsSpace=!compact&&w<=h?settings.offsetHeight+17*u:0;
     const operationSpace=operation?$('#operationBar').offsetHeight+(compact?parseFloat(style.rowGap):6*u):0;
-    const spare=Math.max(1,h-toolsSpace-$('#controls').offsetHeight-hud.offsetHeight-header.offsetHeight-$('.tip').offsetHeight-chrome-operationSpace);
+    const raceSpace=$('#raceStatus').hidden?0:$('#raceStatus').offsetHeight+(compact?parseFloat(style.rowGap):6*u);
+    const spare=Math.max(1,h-raceSpace-toolsSpace-$('#controls').offsetHeight-hud.offsetHeight-header.offsetHeight-$('.tip').offsetHeight-chrome-operationSpace);
     const x=l.w*S,y=l.h*S;
     const fitScale=portrait?Math.min(w*.95/(y+26),spare/(x+148)):Math.min(w*.99/(x+159),spare/(y+26));
     const a=portrait?y:x,b=portrait?x:y;
@@ -1162,6 +1166,7 @@ function depart(){
     if(zoomed)setZoom(false);
     departureRemaining=Math.max(0,Math.min(originalPlanningLimit,remaining-(limit-originalPlanningLimit)));
     remaining=0;mode='run';whistle();action();defaultTip();timer();updateQueue();
+    if(onlineActive())window.SwitchyardOnline?.racePulse();
 }
 function drive(){
     if(paused)return;
@@ -1496,6 +1501,7 @@ function endGame(win){
             save();
         }
     }else{
+        if(onlineActive())window.SwitchyardOnline?.finish(false);
         tone(155,.48,.06,'sawtooth',0,49);
         tone(80,.4,.1,'triangle',.12,35);
     }
@@ -2143,6 +2149,7 @@ function result(){
         const message=runWorkshop.goldGain?'Nagroda za nowe postępy kampanii.':maxed?'Odebrano maksymalną nagrodę za tę trasę.':'Popraw swój wynik lub liczbę gwiazdek, aby zdobyć więcej waluty.';
         body+='<div class="workshop-reward"><strong>+'+formatGameCurrency(runWorkshop.goldGain)+'</strong><small>'+tr(message)+'</small><small>'+tr('Trasa i wynik: ')+'+'+formatGameCurrency(runWorkshop.routeGain)+' · '+tr('Nowe gwiazdki: ')+'+'+formatGameCurrency(runWorkshop.starGain)+'</small><small>'+tr('Najlepsza nagroda za trasę: ')+formatGameCurrency(campaignRouteReward(record))+' / '+formatGameCurrency(25)+'</small><small>'+currencyBalanceLabel()+'</small>'+choice('reward-workshop',tr('Otwórz warsztat'),false)+'</div>';
     }
+    if(onlineActive()&&challengeConfig.rules===3&&!(challengeConfig.family&&challengeConfig.kind==='daily'))body+='<p id="rankedResult"></p>';
     if(onlineActive())body+='<p>'+tr(win?'Wynik wyzwania jest rozliczany online.':'Powtórz tę samą trasę, aby poprawić wynik.')+'</p>';
     if(win&&ratingNow<3)body+=tr('<p>Zdobądź 3 gwiazdki w maksymalnie ')+starLimit()+tr(' ruchach bez podpowiedzi.</p>');
     if(practice)body+=tr('<p>Trening nie zmienia wyniku kampanii.</p>');
@@ -2151,6 +2158,7 @@ function result(){
         (onlineActive()?choice('online-done',tr('Ranking i pojedynki')):win&&practice?choice('browse',tr('Wróć do kampanii')):nextRegionAvailable?choice('next-campaign',tr('Następna kampania: ')+tr(nextRegion.name)):final||win&&!nextAllowed?choice('browse',tr('Kampanie i trening')):win?choice('next',tr('Następny poziom')):choice('again',tr('Spróbuj ponownie')))+
         (win||onlineActive()?choice('again',tr('Powtórz trasę'),false):choice('browse',tr('Kampanie i trening'),false))+
         (onlineActive()?choice('browse',tr('Kampanie i trening'),false):campaignId?(win&&(!final&&nextAllowed||nextRegionAvailable)?choice('hub-end',tr('Mapa kampanii'),false):''):choice('roll',tr('Losuj nową trasę'),false)),showHome);
+    if($('#rankedResult'))$('#rankedResult').textContent=window.SwitchyardOnline.status();
     if($('#reward-workshop'))$('#reward-workshop').onclick=()=>workshopPicker(result);
     bindRewardCards();
     if($('#roll'))$('#roll').onclick=newBoard;

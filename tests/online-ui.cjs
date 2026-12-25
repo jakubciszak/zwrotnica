@@ -52,9 +52,10 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
         await onlineLayout(a.page,393,873);await onlineLayout(a.page,873,393);await onlineLayout(a.page,393,873);
         await onlineLayout(b.page,393,873);await onlineLayout(b.page,873,393);await onlineLayout(b.page,393,873);
         // Solve via the actual game rotate and drive controls, without assigning tile state.
-        async function complete(page,long=false,local=false,wasted=0){
+        async function complete(page,long=false,local=false,wasted=0,penalty=0){
+            await page.waitForFunction(()=>SwitchyardOnline.config()?.rules===3&&!document.querySelector('#switchyard-online-dialog')?.open);
             await page.evaluate(({long,wasted})=>{
-                if(challengeConfig.rules!==2)throw Error("Expected rules 2");
+                if(challengeConfig.rules!==3)throw Error("Expected rules 3");
                 const useless=tiles.findIndex((v,i)=>v>=0&&v<4&&!l.sw?.[i]);
                 for(let i=0;i<wasted;i++)document.querySelector('[data-i="'+useless+'"]').click();
                 const service=l.services[0],route=long&&service.alternative?service.alternative:service;
@@ -72,11 +73,12 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
             },{long,wasted});
             await page.waitForFunction(local=>SwitchyardOnline.status().includes(local?'Score stays':document.documentElement.lang==='en'?'Score submitted':'Wynik zapisany'),local);
             const score=await page.evaluate(()=>({p:points(),moves,server:SwitchyardOnline.status()}));
-            if(!local)assert.equal(Number(score.server.match(/\d+/)[0]),score.p.total);
+            if(!local)assert.equal(Number(score.server.match(/\d+/)[0]),Math.max(0,score.p.total-penalty));
             assert.ok(score.p.efficiency>0);return score;
         }
         async function pauseViaHome(page){
-            await page.locator('#grid button:enabled').first().tap();
+            await page.waitForFunction(()=>SwitchyardOnline.config()?.rules===3&&!document.querySelector('#switchyard-online-dialog')?.open);
+            await page.waitForTimeout(150);await page.locator('#grid button:enabled').first().tap();
             const networkBefore=network.length;
             await page.locator('#gameHome').tap();assert.equal(await page.locator('main').isHidden(),true);
             const snapshot=await page.evaluate(()=>({mode,moves,remaining,challenge:SwitchyardOnline.config(),paused}));
@@ -94,8 +96,15 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
         await a.page.getByRole('button',{name:'New duel'}).waitFor();
         assert.match(await a.page.locator('#switchyard-online-dialog').innerText(),/Your best score:/);
         await a.page.getByLabel('Duel level').selectOption('6');await a.page.getByRole('button',{name:'New duel'}).click();await a.page.getByLabel('Duel code').waitFor();const code=await a.page.getByLabel('Duel code').inputValue();assert.match(code,/^[a-f0-9]{16}$/);await onlineLayout(a.page,393,873);await onlineLayout(a.page,873,393);await onlineLayout(a.page,393,873);
-        await b.page.getByLabel('Kod zaproszenia').fill(code);await b.page.getByRole('button',{name:'Dołącz',exact:true}).click();await b.page.getByRole('button',{name:'Graj / popraw wynik'}).click();await complete(b.page,true);
-        await a.page.getByRole('button',{name:'Play / improve score'}).click();await complete(a.page,false);
+        await b.page.getByLabel('Kod zaproszenia').fill(code);await b.page.getByRole('button',{name:'Dołącz',exact:true}).click();await b.page.getByRole('button',{name:'Graj / popraw wynik'}).click();
+        await b.page.waitForFunction(()=>SwitchyardOnline.config()?.kind==='duel'&&!document.querySelector('#switchyard-online-dialog')?.open);
+        await a.page.getByRole('button',{name:'Play / improve score'}).click();
+        await a.page.waitForFunction(()=>SwitchyardOnline.config()?.kind==='duel'&&!document.querySelector('#switchyard-online-dialog')?.open);
+        await a.page.getByText('Rival: Planning',{exact:false}).waitFor();
+        await b.page.locator('#retry').tap();await b.page.getByText('Nieukończone wcześniejsze próby: 1',{exact:false}).waitFor();
+        await complete(b.page,true,false,0,100);
+        await a.page.getByText('Rival: Finished',{exact:false}).waitFor();
+        await complete(a.page,false);
         await a.page.waitForFunction(()=>document.querySelector('#modal[open]')!==null);await a.page.evaluate(()=>{dismiss();SwitchyardOnline.open();});await a.page.getByText('Winner:',{exact:false}).waitFor();await onlineLayout(a.page,393,873);await onlineLayout(a.page,873,393);
         assert.equal(errors.length,0,errors.join('\n'));
         // Actual server network calls only occur after explicit opt-in.
