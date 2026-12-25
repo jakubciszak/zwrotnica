@@ -21,24 +21,67 @@ test('Earned reward cards: open all after real mobile win, preserve earned progr
         const cards=page.locator('.reward-card');assert.equal(await cards.count(),4);
         const before=await page.evaluate(()=>JSON.stringify(loadCampaignProgress()));
         assert.equal(await page.locator('#reward-open-all').isEnabled(),true);
+        const country=language==='pl'?'pl':'gb',outfit=country+'-steam';
+        const equipModel=page.locator('[data-reward-equip="model:'+model+'"]'),equipOutfit=page.locator('[data-reward-equip="outfit:'+outfit+'"]');
+        assert.equal(await equipModel.isHidden(),true);assert.equal(await equipOutfit.isHidden(),true);
+        await page.locator('[data-reward-key="model:'+model+'"]').tap();
+        assert.equal(await equipModel.isVisible(),true);assert.equal(await equipOutfit.isHidden(),true);
+        // First real locomotive is automatically selected by existing game rules.
+        assert.equal(await equipModel.innerText(),language==='pl'?'✓ Wybrana do gry':'✓ Selected for play');
+        assert.equal(await equipModel.getAttribute('aria-pressed'),'true');
+        assert.ok(await equipModel.evaluate(e=>e.getBoundingClientRect().height>=44));
+        assert.equal(await page.evaluate(()=>JSON.stringify(loadCampaignProgress())),before);
+        await equipModel.tap();assert.equal(await equipModel.getAttribute('aria-pressed'),'true');
+        assert.equal(await equipModel.innerText(),language==='pl'?'✓ Wybrana do gry':'✓ Selected for play');
+        const after=JSON.parse(before);after.skin=model;assert.deepEqual(await page.evaluate(()=>loadCampaignProgress()),after);
         await page.locator('#reward-open-all').tap();assert.equal(await page.locator('.reward-card.revealed').count(),4);
         assert.equal(await page.locator('[data-reward-key="model:'+model+'"] canvas').count(),1);
         assert.equal(await page.locator('.reward-card canvas[data-reward-outfit]').count(),1);
         assert.equal(await page.locator('.reward-card .reward-medal').count(),2);
         assert.equal(await page.locator('#reward-open-all').isDisabled(),true);
-        assert.equal(await page.evaluate(()=>JSON.stringify(loadCampaignProgress())),before);
+        assert.deepEqual(await page.evaluate(()=>loadCampaignProgress()),after);
+        assert.equal(await page.locator('[data-reward-equip]').count(),2);
+        assert.equal(await equipOutfit.innerText(),language==='pl'?'Załóż strój':'Wear outfit');
+        assert.equal(await equipOutfit.getAttribute('aria-pressed'),'false');
+        await equipOutfit.tap();assert.equal(await equipOutfit.getAttribute('aria-pressed'),'true');
+        assert.equal(await equipOutfit.innerText(),language==='pl'?'✓ Założony':'✓ Wearing');
+        assert.equal(await page.evaluate(()=>loadDriver().uniform),outfit);
+        await equipOutfit.tap();await equipModel.tap();
+        assert.deepEqual(await page.evaluate(()=>loadCampaignProgress()),after);
         assert.equal(await page.evaluate(()=>collectionUnread().length),0);
+        if(process.env.REWARD_SCREENSHOT){await page.locator('.reward-cards').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.REWARD_SCREENSHOT+'-'+language+'.png'});}
+        await page.locator('#reward-collection').tap();await page.locator('#close').tap();
+        assert.equal(await page.locator('.reward-card.revealed').count(),4);
+        assert.equal(await equipModel.getAttribute('aria-pressed'),'true');assert.equal(await equipOutfit.getAttribute('aria-pressed'),'true');
         const previousTime=await page.evaluate(()=>departureRemaining);
         await page.locator('#again').tap();await complete(previousTime);assert.equal(await page.locator('.reward-card').count(),0);
         assert.equal(await page.evaluate(()=>runWorkshop.goldGain),0);
+        assert.equal(await page.evaluate(()=>runWorkshop.skin),model);
         await page.evaluate(()=>startCampaign('city',1));await complete();
         assert.equal(await page.locator('[data-reward-key^="model:"]').count(),0);
         await page.evaluate(()=>startCampaign('city',2));await complete();
         assert.equal(await page.locator('[data-reward-key^="model:"]').count(),language==='pl'?0:1);
+        let chosen=model;
         if(await page.locator('#reward-open-all').count())await page.locator('#reward-open-all').tap();
+        if(language==='en'){
+            chosen='gb-mallard';const pick=page.locator('[data-reward-equip="model:'+chosen+'"]');
+            assert.equal(await pick.innerText(),'Drive this model');assert.equal(await pick.getAttribute('aria-pressed'),'false');
+            if(process.env.REWARD_SCREENSHOT){await pick.scrollIntoViewIfNeeded();await page.screenshot({path:process.env.REWARD_SCREENSHOT+'-before-equipping.png'});}
+            const previous=await page.evaluate(()=>loadCampaignProgress());
+            await pick.tap();assert.equal(await pick.getAttribute('aria-pressed'),'true');
+            assert.equal(await pick.innerText(),'✓ Selected for play');
+            assert.deepEqual(await page.evaluate(()=>loadCampaignProgress()),{...previous,skin:chosen});
+        }
         await page.locator('#result-home').tap();await page.reload();await page.locator('#home:not([hidden])').waitFor();
         assert.equal(await page.evaluate(()=>locomotiveProgress(locomotiveById(''+campaignSkins.find(s=>locomotiveById(s.id)&&s.unlocked(campaignProgress)).id),campaignProgress).unlocked),true);
         assert.equal(await page.locator('#collectionUnread').isHidden(),true);
+        assert.equal(await page.evaluate(()=>loadCampaignProgress().skin),chosen);
+        assert.equal(await page.evaluate(()=>loadDriver().uniform),outfit);
+        await page.locator('#homeCountry').tap();await page.locator('[data-country=us]').tap();
+        assert.equal(await page.evaluate(()=>loadCampaignProgress().skin),'classic');
+        assert.equal(await page.evaluate(()=>loadDriver().uniform),outfit); // outfits are deliberately wearable anywhere
+        await page.locator('#homeCountry').tap();await page.locator('[data-country='+country+']').tap();
+        assert.equal(await page.evaluate(()=>loadCampaignProgress().skin),chosen);
         // Training doesn't unlock cards, even when it is a successful run.
         await page.evaluate(()=>startTraining(0));await complete();assert.equal(await page.locator('.reward-card').count(),0);
         await context.close();assert.deepEqual(external,[]);
