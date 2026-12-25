@@ -88,7 +88,7 @@ public class GameActivity extends Activity {
                 return !isLocal(uri) || !"/assets/index.html".equals(uri.getPath());
             }
             @Override public void onPageFinished(WebView view, String url) {
-                if (URL.equals(url)) {
+                if (URL.equals(url) || (isPlayGamesPilot() && isPilotEntry(url))) {
                     if (!isPlayGamesPilot()) connectGoogleChannel();
                     onGamePageReady(view);
                 }
@@ -141,6 +141,9 @@ public class GameActivity extends Activity {
 
     // The production Activity deliberately supplies no Play Games bridge.
     protected boolean isPlayGamesPilot() { return false; }
+    protected static boolean isPilotEntry(String url) {
+        return URL.equals(url) || (URL+"?lang=pl").equals(url) || (URL+"?lang=en").equals(url);
+    }
     protected void onGamePageReady(WebView view) {}
 
     // A message port is delivered only to the bundled game's origin. Unlike a global

@@ -63,7 +63,37 @@ test('Play Games pilot works with mock native channel, keeps family identity pri
         await page.waitForFunction(()=>window.mockRequests.length===2);
         auth=await page.evaluate(()=>window.mockRequests[1]);
         await page.evaluate(id=>window.mockPort.postMessage(JSON.stringify({id,status:'connected'})),auth.id);
-        await page.getByText('Connected to Play Games.',{exact:false}).waitFor();
+        await page.getByText('Connected to Play Games. You can create a backup.',{exact:true}).waitFor();
+        assert.equal(await page.locator('#pgsConnect').isHidden(),true);
+        assert.equal(await page.locator('#pgsSave').isEnabled(),true);
+        assert.equal(await page.locator('#pgsLoad').isEnabled(),true);
+        await page.locator('#close').tap();
+        assert.equal(await page.locator('#pgsBackupTitle').textContent(),'Campaign backup');
+        assert.equal(await page.locator('#pgsBackupHint').textContent(),'Connected to Play Games');
+        // A newly bound native port must not reuse a stale login result.
+        await page.evaluate(()=>{
+            const channel=new MessageChannel();
+            window.mockPort=channel.port1;
+            channel.port1.onmessage=e=>window.mockRequests.push(JSON.parse(e.data));
+            window.dispatchEvent(new MessageEvent('message',{origin,data:'switchyard-play-games-pilot',ports:[channel.port2]}));
+        });
+        assert.equal(await page.locator('#pgsBackupTitle').textContent(),'Sign in to Play Games');
+        // Passive native authentication (app restart/resume) updates the menu
+        // without any interactive sign-in request or stored identity.
+        await page.evaluate(()=>window.mockPort.postMessage(JSON.stringify({type:'authState',authenticated:true})));
+        await page.waitForFunction(()=>document.getElementById('pgsBackupTitle').textContent==='Campaign backup');
+        assert.equal(await page.locator('#pgsBackupTitle').textContent(),'Campaign backup');
+        await page.locator('#homePgsBackup').tap();
+        assert.equal(await page.locator('#pgsConnect').isHidden(),true);
+        await page.evaluate(()=>window.mockPort.postMessage(JSON.stringify({type:'authState',authenticated:false})));
+        await page.locator('#pgsConnect').waitFor({state:'visible'});
+        assert.equal(await page.locator('#pgsBackupTitle').textContent(),'Sign in to Play Games');
+        await page.evaluate(()=>window.mockPort.postMessage(JSON.stringify({type:'authState',authenticated:null})));
+        await page.getByText('Could not confirm connection.',{exact:true}).waitFor();
+        assert.equal(await page.locator('#pgsConnect').isVisible(),true);
+        await page.evaluate(()=>window.mockPort.postMessage(JSON.stringify({type:'authState',authenticated:true})));
+        await page.locator('#pgsConnect').waitFor({state:'hidden'});
+        assert.equal(await page.evaluate(()=>window.mockRequests.length),2);
         await page.evaluate(()=>window.mockRequests=[]);
         await page.locator('#pgsSave').tap();
         await page.waitForFunction(()=>window.mockRequests.length===1);

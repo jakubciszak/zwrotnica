@@ -22,12 +22,11 @@ import org.json.JSONObject;
  */
 public final class PlayGamesPilotActivity extends GameActivity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
-    private static final String URL = ORIGIN + "/assets/index.html";
     private static final String PREFIX = "switchyard-campaign-v1-";
     private static final int PICK = 9312, MAX_BYTES = 100000;
     private WebView page;
     private WebMessagePort port;
-    private long active = 0, pickerId = 0;
+    private long active = 0, pickerId = 0, authRevision = 0;
     private boolean destroyed = false;
 
     @Override protected boolean isPlayGamesPilot() { return true; }
@@ -59,15 +58,16 @@ public final class PlayGamesPilotActivity extends GameActivity {
                             snapshot.getInt("version")!=1 || !snapshot.has("countries")) return;
                     } else if (!request.isNull("payload")) return;
                     active = id;
+                    ++authRevision; // Discard any older passive auth result.
                     final byte[] backup = data;
                     GamesSignInClient signIn = PlayGames.getGamesSignInClient(PlayGamesPilotActivity.this);
                     signIn.isAuthenticated().addOnCompleteListener(t -> {
                         if (!active(id)) return;
-                        if (t.isSuccessful() && t.getResult().isAuthenticated()) execute(id,op,backup);
+                        if (t.isSuccessful() && t.getResult().isAuthenticated()) { reportAuth(true); execute(id,op,backup); }
                         else signIn.signIn().addOnCompleteListener(s -> {
                             if (!active(id)) return;
-                            if (s.isSuccessful() && s.getResult().isAuthenticated()) execute(id,op,backup);
-                            else finish(id,"denied",null);
+                            if (s.isSuccessful() && s.getResult().isAuthenticated()) { reportAuth(true); execute(id,op,backup); }
+                            else { reportAuth(s.isSuccessful()?Boolean.FALSE:null); finish(id,"denied",null); }
                         });
                     });
                 } catch (Exception e) {
@@ -76,9 +76,35 @@ public final class PlayGamesPilotActivity extends GameActivity {
             }
         });
         view.postWebMessage(new WebMessage("switchyard-play-games-pilot",new WebMessagePort[]{pair[1]}),Uri.parse(ORIGIN));
+        refreshAuth();
+    }
+    // Passive check only: never prompt or create a profile at startup/resume.
+    // Unknown is distinct from a confirmed sign-out. No identity data is sent.
+    private void refreshAuth() {
+        if (!validPage() || active != 0 || pickerId != 0) return;
+        final WebMessagePort currentPort = port;
+        final long revision = ++authRevision;
+        try {
+            PlayGames.getGamesSignInClient(this).isAuthenticated().addOnCompleteListener(t -> {
+                if (!validPage() || port != currentPort || revision != authRevision || active != 0 || pickerId != 0) return;
+                reportAuth(t.isSuccessful() ? t.getResult().isAuthenticated() : null);
+            });
+        } catch (Exception ignored) { reportAuth(null); }
+    }
+    private void reportAuth(Boolean authenticated) {
+        if (!validPage()) return;
+        try {
+            JSONObject response = new JSONObject().put("type","authState")
+                .put("authenticated", authenticated == null ? JSONObject.NULL : authenticated);
+            port.postMessage(new WebMessage(response.toString()));
+        } catch (Exception ignored) {}
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        refreshAuth();
     }
     private boolean validPage() {
-        return !destroyed && page != null && URL.equals(page.getUrl()) && port != null;
+        return !destroyed && page != null && isPilotEntry(page.getUrl()) && port != null;
     }
     private boolean active(long id) { return validPage() && active == id; }
     private void execute(long id, String op, byte[] backup) {
@@ -155,6 +181,7 @@ public final class PlayGamesPilotActivity extends GameActivity {
             if(payload!=null)response.put("payload",payload);
             port.postMessage(new WebMessage(response.toString()));
         } catch(Exception ignored) {}
+        refreshAuth();
     }
     @Override protected void onDestroy() {
         destroyed=true;active=0;
