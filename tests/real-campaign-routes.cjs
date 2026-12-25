@@ -30,12 +30,12 @@ test('All 136 original campaign routes have distinct named real connections, exa
         }
         const steam=campaignRouteInfo('pl','wielkopolska',0),leszno=campaignRouteInfo('pl','wielkopolska',5),gniezno=campaignRouteInfo('pl','wielkopolska',4);
         if(steam.name!=='Poznań Główny → Wolsztyn'||!steam.card||!steam.fact[0].includes('16,2')||!steam.fact[1].includes('16.2')||!steam.line[0].includes('357')||!steam.sources.some(([name,url])=>url.includes('parowozowniawolsztyn.pl')))throw Error('Missing Wolsztyn depot heritage');
-        if(leszno.name!=='Wolsztyn → Leszno'||leszno.destinations[1].name!=='Włoszakowice'||!leszno.line[0].includes('359')||!leszno.sources.some(([name,url])=>name.includes('Leszno–Zbąszynek')))throw Error('Missing Wolsztyn–Leszno corridor');
+        if(leszno.name!=='Wolsztyn → Leszno'||!leszno.card||leszno.illustration?.id!=='pl-leszno-historic'||!leszno.fact[0].includes('1856')||!leszno.fact[1].includes('1969–1971')||leszno.destinations[1].name!=='Włoszakowice'||!leszno.line[0].includes('359')||!leszno.sources.some(([name,url])=>name.includes('Leszno–Zbąszynek')))throw Error('Missing Wolsztyn–Leszno corridor');
         if(!gniezno.line[0].includes('353')||gniezno.sources.some(([name,url])=>url.includes('parowozowniawolsztyn.pl'))||!campaignRailwaySummary('pl','wielkopolska').includes('Wolsztyn'))throw Error('Route provenance or region summary mixed');
         if(campaignRouteInfo('invalid','city',0)!==null||campaignRouteInfo('pl','city','0')!==null||campaignRouteInfo('pl','city',8)!==null||campaignRouteInfo('pl','__proto__',0)!==null)throw Error('Invalid identifiers not rejected');
         return {totals,stations:stations.size,cards};
     })()`);
-    assert.deepEqual(JSON.parse(JSON.stringify(results.totals)),{pl:88,gb:24,us:24});assert.equal(results.cards,17);assert.ok(results.stations>90,JSON.stringify(results));
+    assert.deepEqual(JSON.parse(JSON.stringify(results.totals)),{pl:88,gb:24,us:24});assert.equal(results.cards,18);assert.ok(results.stations>90,JSON.stringify(results));
 });
 
 test('Mobile real route map, origin/destinations, one-time fact card, station art and replay identities in PL/EN',{timeout:90000},async()=>{
@@ -94,6 +94,26 @@ test('Mobile real route map, origin/destinations, one-time fact card, station ar
             if(await page.locator('#mechanicSkip').count())await page.locator('#mechanicSkip').tap();
             await page.locator('#namedRoute').tap();assert.match(await page.locator('.route-fact-text').innerText(),/1907.*16.2-metre/);
             if(process.env.ROUTE_SCREEN)await page.screenshot({path:process.env.ROUTE_SCREEN+'-wolsztyn-en.png'});
+            await page.locator('#route-back').tap();
+            // Legacy progress is preserved. Unlock stage 6 without changing
+            // route IDs; inspect its separate historical Leszno card.
+            await page.evaluate(()=>{for(let i=0;i<5;i++)awardCampaign(campaignProgress,'wielkopolska',i,3,200);saveCampaignProgress(campaignProgress);showHome()});
+            await page.locator('#homeCampaigns').tap();await page.locator('[data-region=wielkopolska]').tap();
+            await page.locator('[data-stage="5"]').tap();await page.locator('#route-play').waitFor();
+            assert.equal(await page.locator('#modalName').innerText(),'Wolsztyn → Leszno');
+            assert.match(await page.locator('.route-fact-text').innerText(),/1856.*Gothic Revival castle.*1969–1971.*30 October 1971/);
+            assert.match(await page.locator('.route-portrait figcaption').innerText(),/former station.*historical illustration/);
+            assert.equal(await page.evaluate(()=>$('#routePortrait').toDataURL()===drawStationPortrait('pl-leszno-historic').toDataURL()),true);
+            if(process.env.ROUTE_SCREEN)await page.screenshot({path:process.env.ROUTE_SCREEN+'-leszno-en.png'});
+            await page.locator('#route-play').tap();if(await page.locator('#mechanicSkip').count())await page.locator('#mechanicSkip').tap();
+            assert.equal(await page.evaluate(()=>campaignStage),5);
+            assert.ok(await page.evaluate(()=>{const g=ctx(game),original=g.drawImage,modern=stationSprite('pl-leszno',0),historic=stationSprite('pl-leszno-historic',0);let found=false,wrong=false;g.drawImage=function(source,...args){if(source===modern)found=true;if(source===historic)wrong=true;return original.call(this,source,...args);};try{paint();}finally{g.drawImage=original;}return found&&!wrong;}));
+            if(process.env.ROUTE_SCREEN)await page.screenshot({path:process.env.ROUTE_SCREEN+'-leszno-board.png'});
+            await page.goto(url+'/?lang=pl');await page.locator('#home:not([hidden])').waitFor();await page.locator('#homePlay').tap();
+            if(await page.locator('#mechanicSkip').count())await page.locator('#mechanicSkip').tap();
+            await page.locator('#namedRoute').tap();assert.match(await page.locator('.route-fact-text').innerText(),/1856.*neogotyku.*1969–1971.*30 października 1971/);
+            assert.match(await page.locator('.route-portrait figcaption').innerText(),/dawny dworzec.*ilustracja historyczna/);
+            if(process.env.ROUTE_SCREEN)await page.screenshot({path:process.env.ROUTE_SCREEN+'-leszno-pl.png'});
         }
         await page.close();
     }assert.deepEqual(errors,[]);assert.deepEqual(external,[]);}finally{await browser.close();await new Promise(r=>server.close(r))}
