@@ -73,7 +73,7 @@ public class GameActivity extends Activity {
                     }
                     return true;
                 }
-                if (request.isForMainFrame() && request.hasGesture() && "GET".equals(request.getMethod()) && !isPlayGamesPilot() && isGoogleLaunch(uri)) {
+                if (!isPlayGamesPilot() && request.isForMainFrame() && request.hasGesture() && "GET".equals(request.getMethod()) && isGoogleLaunch(uri)) {
                     // Google rejects embedded webviews. A direct user click may open
                     // only our one-time HTTPS sign-in launch page in the system browser.
                     try {
