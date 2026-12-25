@@ -1,15 +1,17 @@
-# Zwrotnica / Switchyard 0.8.4
+# Zwrotnica / Switchyard 0.8.5
 
 **PL**
-- 136 tras kampanii (88 w Polsce, 24 w Wielkiej Brytanii, 24 w USA) opartych na istniejących lub historycznych połączeniach kolejowych, z dokumentacją źródeł kolejowych.
-- Prawdziwe nazwy stacji w wyborze tras, na planszy i w przydziale celów A/B/C.
-- 17 ciekawostek o połączeniach przed rozgrywką, 12 rozpoznawalnych dworców jako sprite na planszy i większa ilustracja pixel art.
-- Układ torów i zadania gry są fikcyjne; nie jest to rozkład jazdy ani gwarancja bezpośredniego pociągu. Zachowano plansze, zapisy i punktację.
+- 35 nowych, szczegółowych regionalnych ilustracji pixel art z 17 kampanii w Polsce, Wielkiej Brytanii i USA. Wolsztyn jako trzecia pocztówka Wielkopolski.
+- Rzeczywiste połączenia Poznań–Wolsztyn oraz Wolsztyn–Leszno z ilustracją współczesnego dworca i ciekawostką o parowozowni.
+- Nowe plansze kampanii mają różne kształty objazdów, w tym stopniowane boczne trasy i prostokątne rozjazdy. W próbie 2 880 plansz z objazdami około 35% miało dostępne pętle, 65% tylko objazd. Nie wszystkie objazdy umożliwiają okrążenie.
+- Zachowane dotychczasowe plansze, także dostępne w momencie aktualizacji, oraz rekordy, zakupy i postępy. Powtórki zachowują układ. Kopie kampanii obsługują wersję geometrii; po zapisaniu nowszej kopii starsza aplikacja wymaga aktualizacji przed synchronizacją.
+- Zasady trybów online bez zmian.
 
 **EN**
-- 136 campaign routes (88 PL, 24 GB, 24 US) inspired by real or historical rail connections, with railway source documentation.
-- Real station names in route selection, the board and A/B/C destinations.
-- 17 route fact cards and 12 distinctive stations as board sprites and larger pixel-art portraits.
-- Puzzle tracks and tasks are fictional, not a timetable or guarantee of direct services. Boards, saves and scoring are preserved.
+- 35 detailed new regional pixel-art postcards across 17 campaign regions in Poland, Great Britain and the USA, including Wolsztyn's steam locomotive depot.
+- Real Poznań–Wolsztyn and Wolsztyn–Leszno railway connections with contemporary station art and depot facts.
+- New campaign boards vary their detour shapes with stepped and rectangular branches. Across 2,880 detour boards, about 35% permitted a loop and 65% had forward-only detours. Not every detour can be a loop.
+- Existing boards, including the currently available frontier, records, purchases and progress are preserved. Replays preserve their layout. Campaign backups now track geometry versions; older apps need an update before syncing a newer-format backup.
+- Online play rules unchanged.
 
-Android 8+. Version code 25. Internal test build; not a public Play production rollout.
+Android 8+. Version code 26. Internal test build; not a public Play production rollout.
