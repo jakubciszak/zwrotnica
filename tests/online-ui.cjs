@@ -52,7 +52,7 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
         await onlineLayout(a.page,393,873);await onlineLayout(a.page,873,393);await onlineLayout(a.page,393,873);
         await onlineLayout(b.page,393,873);await onlineLayout(b.page,873,393);await onlineLayout(b.page,393,873);
         // Solve via the actual game rotate and drive controls, without assigning tile state.
-        async function complete(page,long=false,local=false,wasted=0,penalty=0){
+        async function complete(page,long=false,local=false,wasted=0,penalty=0,observer=null){
             await page.waitForFunction(()=>SwitchyardOnline.config()?.rules===3&&!document.querySelector('#switchyard-online-dialog')?.open);
             await page.evaluate(({long,wasted})=>{
                 if(challengeConfig.rules!==3)throw Error("Expected rules 3");
@@ -67,10 +67,14 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
                 document.querySelector('#go').click();
                 if(!document.querySelector('#fastForward').hidden||!document.querySelector('#fastForward').disabled)throw Error('Ranked speed control exposed');
                 changePlayback();if(playbackRate!==1)throw Error('Ranked playback changed');
-                // Speed up the test clock while exercising the same fixed-step engine and hooks.
+            },{long,wasted});
+            // Do not fast-forward the actual match until the other mobile
+            // browser has seen the start and an approximate live percentage.
+            if(observer)await observer.getByText('Rival: Running · ~',{exact:false}).waitFor();
+            await page.evaluate(()=>{
                 while(mode==='run'&&elapsed<180){SwitchyardOnline.tick();advance(.025);}
                 if(mode!=='won')throw Error('not won');
-            },{long,wasted});
+            });
             await page.waitForFunction(local=>SwitchyardOnline.status().includes(local?'Score stays':document.documentElement.lang==='en'?'Score submitted':'Wynik zapisany'),local);
             const score=await page.evaluate(()=>({p:points(),moves,server:SwitchyardOnline.status()}));
             if(!local)assert.equal(Number(score.server.match(/\d+/)[0]),Math.max(0,score.p.total-penalty));
@@ -102,7 +106,7 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
         await a.page.waitForFunction(()=>SwitchyardOnline.config()?.kind==='duel'&&!document.querySelector('#switchyard-online-dialog')?.open);
         await a.page.getByText('Rival: Planning',{exact:false}).waitFor();
         await b.page.locator('#retry').tap();await b.page.getByText('Nieukończone wcześniejsze próby: 1',{exact:false}).waitFor();
-        await complete(b.page,true,false,0,100);
+        await complete(b.page,true,false,0,100,a.page);
         await a.page.getByText('Rival: Finished',{exact:false}).waitFor();
         await complete(a.page,false);
         await a.page.waitForFunction(()=>document.querySelector('#modal[open]')!==null);await a.page.evaluate(()=>{dismiss();SwitchyardOnline.open();});await a.page.getByText('Winner:',{exact:false}).waitFor();await onlineLayout(a.page,393,873);await onlineLayout(a.page,873,393);

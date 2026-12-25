@@ -1,15 +1,15 @@
-# Zwrotnica / Switchyard 0.7.9
+# Zwrotnica / Switchyard 0.8.0
 
 **PL**
-- Rogatki w późniejszych trasach Mazur, Podlasia i Wielkopolski: zamknij w oknie czasowym i otwórz po przejeździe. Przedwczesne, spóźnione zamknięcie lub otwarcie odbiera premię; pociąg bezpiecznie czeka przy otwartych rogatkach.
-- Przystanki pasażerskie w kampaniach górskich i Małopolsce: postój, otwarcie drzwi, wsiadanie, odjazd.
-- Terminale kontenerowe w Porcie, na Pomorzu Zachodnim i Górnym Śląsku. Załadunek, zakończenie pracy i odjazd; wybrane trudniejsze trasy mają terminal na objazdzie lub pętli powrotnej.
-- Duży przycisk operacji, znaczniki na planszy i dodatkowe punkty za zadania. Tempo zwalnia do 1× w pobliżu miejsca wymagającego reakcji. Zachowane dotychczasowe układy, rekordy, zakupy i reguły gry online.
+- Animowane plansze instruktażowe przed pierwszym spotkaniem faktycznie występującej mechaniki: rozjazdy, objazdy i pętle, składy A/B/C, klucze i mosty, dyspozytura, rogatki, postoje pasażerskie, załadunek, terminale boczne i ulepszenia. Ponowne odtworzenie i pomijanie, bez uruchamiania licznika. Tryb ograniczonego ruchu pokazuje kroki ręcznie.
+- Pojedynki: bieżący stan rywala oraz przybliżony postęp aktualizowany podczas gry.
+- Punktacja online v3: każda nieudana lub porzucona próba odejmuje 100 pkt od najlepszego zweryfikowanego wyniku (minimum 0). Udana próba nie ma kary. Rankingi i stare pojedynki zachowują poprzednie wersje zasad. W nowym pojedynku obaj gracze muszą mieć aktualną aplikację.
+- Zachowane postępy kampanii, układy plansz i zakupy. Rodzinne pojedynki nadal tymczasowe, bez kont.
 
 **EN**
-- Crossing gates on later routes: close in the correct window and reopen after passage. Early or late operation loses the bonus; trains safely wait at open gates.
-- Passenger platform stops: open doors, wait for boarding and dispatch.
-- Container terminals: load containers and dispatch; selected advanced routes have a terminal on the detour or return loop.
-- Large control button, board markers and operation bonuses. Speed returns to 1× near time-sensitive tasks. Existing geometry, records, purchases and online rules are preserved.
+- Animated guides before the first encounter with actual new mechanics; skip, replay or step through without running the clock. Reduced-motion mode uses manual steps.
+- Duels show your rival’s live status and approximate progress.
+- Ranked rules v3: each unsuccessful or abandoned attempt deducts 100 points from the best verified score, with a zero floor. A successful attempt carries no penalty. Historical scoring and previous duels retain their rules. Both players need an updated app for a new duel.
+- Campaign progress, board layouts and purchases preserved; family duels remain temporary and account-free.
 
-Android 8+. Version code 20. Internal test build; not a public Play production rollout.
+Android 8+. Version code 21. Internal test build; not a public Play production rollout.

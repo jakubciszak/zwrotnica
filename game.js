@@ -97,6 +97,7 @@ function animateHomeTrain(){
 // entry against the Android manifest. The remote feed only carries a published
 // Play version, never code, URLs, account information or installation IDs.
 const releaseHistory=Object.freeze([
+    {code:21,version:'0.8.0',pl:['Animowane instruktaże przy pierwszym napotkaniu nowych mechanik.','Pojedynki: podgląd statusu i przybliżonego postępu rywala na żywo.','Nowa punktacja rankingowa: −100 pkt za każdą nieudaną lub porzuconą próbę.'],en:['Animated tutorials when you first encounter new mechanics.','Duels: live opponent status and approximate progress.','New ranked scoring: −100 points for each unsuccessful or abandoned attempt.']},
     {code:20,version:'0.7.9',pl:['Rogatki: zamknij w odpowiednim momencie, otwórz po przejeździe.','Postoje pasażerskie z otwieraniem drzwi i odjazdem.','Terminale kontenerowe, załadunek i boczne trasy powrotne.','Dotychczasowe plansze, punkty i zakupy zachowane.'],en:['Crossing gates: close at the right moment and reopen after passage.','Passenger stops with boarding and departure.','Container terminals, loading and optional return routes.','Existing boards, points and purchases are preserved.']},
     {code:19,version:'0.7.8',pl:['Trzy możliwe drogi na trasach kampanii z objazdem: skrót, objazd i pełna pętla.','Trzydrożne rozjazdy i dodatkowe punkty za nowe pola pętli.','Plansze, zapisy i reguły gry online pozostają bez zmian.'],en:['Three viable routes on campaign boards with detours: shortcut, detour and full loop.','Three-way switches and extra points for new tiles on a loop.','Board layouts, saved progress and online rules are unchanged.']},
     {code:18,version:'0.7.7',pl:['Informacja o nowej wersji w menu głównym.','Ekran „Co nowego?” po aktualizacji oraz historia zmian.','Opcjonalne sprawdzanie aktualizacji bez logowania.'],en:['New release notice in the main menu.','A “What’s new?” screen after updating and a release history.','Optional update checks without signing in.']},
@@ -399,7 +400,7 @@ window.SwitchyardGame={
     },
     pause:()=>{paused=true;syncPlayback()},
     resume:()=>{if(homeVisible())dismiss();else if(mode==='won'||mode==='lost')result();else dismiss()},
-    raceSnapshot:()=>({visible:!homeVisible()&&!document.hidden&&!paused&&['count','ready','run'].includes(mode),phase:mode==='run'?'running':'planning',progress:Math.min(99,Math.floor(fleet.reduce((sum,f)=>sum+(f.arrived?1:Math.min(.95,f.passed.size/Math.max(1,l.w+l.h))),0)/Math.max(1,fleet.length)*100))}),
+    raceSnapshot:()=>({visible:!homeVisible()&&!document.hidden&&!paused&&['count','ready','run'].includes(mode),phase:mode==='run'?'running':'planning',progress:Math.min(99,Math.floor(fleet.reduce((sum,f)=>sum+(f.arrived?1:Math.max(0,Math.min(.99,(f.pos+.58)/Math.max(1,f.total)))),0)/Math.max(1,fleet.length)*100))}),
     onlineError:message=>{show(tr('Nie udało się rozpocząć próby'),'<p id="onlineAttemptError"></p>'+choice('again',tr('Spróbuj ponownie')),showHome);$('#onlineAttemptError').textContent=message;$('#again').onclick=retry;},
     getRun:()=>onlineActive()?{...challengeConfig}:campaignId?{campaign:campaignId,stage:campaignStage}:null
 };
