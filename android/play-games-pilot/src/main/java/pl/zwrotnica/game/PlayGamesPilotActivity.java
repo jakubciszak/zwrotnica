@@ -10,19 +10,26 @@ import com.google.android.gms.games.PlayGames;
 import com.google.android.gms.games.SnapshotsClient;
 import com.google.android.gms.games.snapshot.Snapshot;
 import com.google.android.gms.games.snapshot.SnapshotMetadata;
+import com.google.android.gms.games.snapshot.SnapshotMetadataBuffer;
+import java.security.MessageDigest;
+import java.util.Arrays;
 import com.google.android.gms.games.snapshot.SnapshotMetadataChange;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.json.JSONObject;
 
 /**
- * Local pilot only. Can't recreate or overwrite an existing cloud copy.
- * Platform authentication and save storage are Google's; no player ID, email,
- * server-side auth code, account token, rankings, friends or game-server calls.
+ * Local pilot only. Automatic updates compare the observed canonical content; conflicts stop safely.
+ * No player ID leaves this native bridge; only a local hash binds automatic saves.
+ * No email, server token, rankings, friends or game-server calls.
  */
 public final class PlayGamesPilotActivity extends GameActivity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private static final String PREFIX = "switchyard-campaign-v1-";
+    private static final String AUTO = PREFIX + "automatic";
+    private byte[] expectedAuto = null;
+    private boolean autoReadReady = false;
+    private String readOwner = null;
     private static final int PICK = 9312, MAX_BYTES = 100000;
     private WebView page;
     private WebMessagePort port;
@@ -35,6 +42,7 @@ public final class PlayGamesPilotActivity extends GameActivity {
         if (!((PlayGamesPilotApplication)getApplication()).configured()) return;
         if (port != null) port.close();
         active = 0;
+        autoReadReady = false;
         page = view;
         WebMessagePort[] pair = view.createWebMessageChannel();
         port = pair[0];
@@ -47,9 +55,10 @@ public final class PlayGamesPilotActivity extends GameActivity {
                     JSONObject request = new JSONObject(raw);
                     long id = request.getLong("id");
                     String op = request.getString("op");
-                    if (id <= 0 || request.length() != 3 || (!"save".equals(op) && !"load".equals(op) && !"connect".equals(op))) return;
+                    boolean automatic = "autoRead".equals(op) || "autoWrite".equals(op);
+                    if (id <= 0 || request.length() != 3 || (!automatic && !"save".equals(op) && !"load".equals(op) && !"connect".equals(op))) return;
                     byte[] data = null;
-                    if ("save".equals(op)) {
+                    if ("save".equals(op) || "autoWrite".equals(op)) {
                         String payload = request.getString("payload");
                         data = payload.getBytes(StandardCharsets.UTF_8);
                         JSONObject snapshot = new JSONObject(payload);
@@ -63,7 +72,8 @@ public final class PlayGamesPilotActivity extends GameActivity {
                     GamesSignInClient signIn = PlayGames.getGamesSignInClient(PlayGamesPilotActivity.this);
                     signIn.isAuthenticated().addOnCompleteListener(t -> {
                         if (!active(id)) return;
-                        if (t.isSuccessful() && t.getResult().isAuthenticated()) { reportAuth(true); execute(id,op,backup); }
+                        if (t.isSuccessful() && t.getResult().isAuthenticated()) { reportAuth(true); if (automatic) autoOperation(id,op,backup); else {autoReadReady=false;execute(id,op,backup);} }
+                        else if (automatic) {autoReadReady=false;reportAuth(t.isSuccessful()?Boolean.FALSE:null);finish(id,"denied",null);}
                         else signIn.signIn().addOnCompleteListener(s -> {
                             if (!active(id)) return;
                             if (s.isSuccessful() && s.getResult().isAuthenticated()) { reportAuth(true); execute(id,op,backup); }
@@ -95,7 +105,7 @@ public final class PlayGamesPilotActivity extends GameActivity {
         if (!validPage()) return;
         try {
             JSONObject response = new JSONObject().put("type","authState")
-                .put("authenticated", authenticated == null ? JSONObject.NULL : authenticated);
+                .put("authenticated", authenticated == null ? JSONObject.NULL : authenticated).put("automatic",true);
             port.postMessage(new WebMessage(response.toString()));
         } catch (Exception ignored) {}
     }
@@ -107,6 +117,94 @@ public final class PlayGamesPilotActivity extends GameActivity {
         return !destroyed && page != null && isPilotEntry(page.getUrl()) && port != null;
     }
     private boolean active(long id) { return validPage() && active == id; }
+    // Compare-and-write the single automatic slot. Earlier manual checkpoints are
+    // never deleted. Player identity is used only as a local account guard.
+    private String localOwner(String player) throws Exception {
+        byte[] digest=MessageDigest.getInstance("SHA-256").digest(("switchyard-pgs-local:"+player).getBytes(StandardCharsets.UTF_8));
+        return android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP);
+    }
+    private void autoOperation(long id,String op,byte[] payload) {
+        PlayGames.getPlayersClient(this).getCurrentPlayerId().addOnCompleteListener(t->{
+            if(!active(id))return;
+            if(!t.isSuccessful()||t.getResult()==null||t.getResult().isEmpty()){autoReadReady=false;finish(id,"error",null);return;}
+            String owner;
+            try{owner=localOwner(t.getResult());}catch(Exception e){finish(id,"error",null);return;}
+            android.content.SharedPreferences prefs=getSharedPreferences("pgs-sync-owner",MODE_PRIVATE);
+            String bound=prefs.getString("owner",null);
+            if(bound!=null&&!bound.equals(owner)){autoReadReady=false;finish(id,"accountChanged",null);return;}
+            if(bound==null&&!prefs.edit().putString("owner",owner).commit()){finish(id,"error",null);return;}
+            SnapshotsClient client=PlayGames.getSnapshotsClient(this);
+            if("autoRead".equals(op)) {
+                autoReadReady=false;
+                client.load(true).addOnCompleteListener(list->{
+                    if(!list.isSuccessful()){finish(id,"error",null);return;}
+                    SnapshotMetadataBuffer buffer=list.getResult().get();
+                    String chosen=null;long newest=Long.MIN_VALUE;
+                    try{
+                        if(!active(id)||list.getResult().isStale()||buffer==null){finish(id,"error",null);return;}
+                        for(SnapshotMetadata item:buffer){
+                            String name=item.getUniqueName();
+                            if(AUTO.equals(name)){chosen=AUTO;break;}
+                            if(name.startsWith(PREFIX)){if(item.getLastModifiedTimestamp()>newest){chosen=name;newest=item.getLastModifiedTimestamp();}}
+                        }
+                    }finally{if(buffer!=null)buffer.release();}
+                    if(chosen==null){expectedAuto=null;readOwner=owner;autoReadReady=true;finish(id,"autoEmpty",null);return;}
+                    // The most recent manually created checkpoint bootstraps the slot.
+                    // All older copies remain available in recovery.
+                    boolean canonical=AUTO.equals(chosen);
+                    client.open(chosen,false,SnapshotsClient.RESOLUTION_POLICY_MANUAL).addOnCompleteListener(open->{
+                        Snapshot snapshot=openedSnapshot(id,client,open);if(snapshot==null)return;
+                        try{
+                            byte[] bytes=snapshot.getSnapshotContents().readFully();
+                            client.discardAndClose(snapshot);
+                            if(bytes.length==0||bytes.length>MAX_BYTES){finish(id,"invalid",null);return;}
+                            PlayGames.getPlayersClient(this).getCurrentPlayerId().addOnCompleteListener(player->{
+                                if(!active(id))return;
+                                try{
+                                    if(!player.isSuccessful()||!owner.equals(localOwner(player.getResult()))){finish(id,"accountChanged",null);return;}
+                                    expectedAuto=canonical?bytes:null;readOwner=owner;autoReadReady=true;
+                                    finish(id,canonical?"autoLoaded":"autoLegacy",new String(bytes,StandardCharsets.UTF_8));
+                                }catch(Exception e){finish(id,"error",null);}
+                            });
+                        }catch(Exception e){client.discardAndClose(snapshot);finish(id,"error",null);}
+                    });
+                });
+            }else{
+                if(!autoReadReady||!owner.equals(readOwner)){finish(id,"retry",null);return;}
+                byte[] expected=expectedAuto;autoReadReady=false;
+                client.open(AUTO,expected==null,SnapshotsClient.RESOLUTION_POLICY_MANUAL).addOnCompleteListener(open->{
+                    Snapshot snapshot=openedSnapshot(id,client,open);if(snapshot==null)return;
+                    try{
+                        byte[] bytes=snapshot.getSnapshotContents().readFully();
+                        if(expected==null?bytes.length!=0:!Arrays.equals(expected,bytes)){
+                            client.discardAndClose(snapshot);finish(id,"retry",null);return;
+                        }
+                        // Recheck identity immediately before writing, including account switches while opening.
+                        PlayGames.getPlayersClient(this).getCurrentPlayerId().addOnCompleteListener(player->{
+                            try{
+                                if(!active(id)||!player.isSuccessful()||!owner.equals(localOwner(player.getResult()))){client.discardAndClose(snapshot);finish(id,"accountChanged",null);return;}
+                                if(!snapshot.getSnapshotContents().writeBytes(payload)){client.discardAndClose(snapshot);finish(id,"error",null);return;}
+                                SnapshotMetadataChange metadata=new SnapshotMetadataChange.Builder().setDescription("Switchyard automatic campaign sync").build();
+                                client.commitAndClose(snapshot,metadata).addOnCompleteListener(c->finish(id,c.isSuccessful()?"autoQueued":"error",null));
+                            }catch(Exception e){client.discardAndClose(snapshot);finish(id,"error",null);}
+                        });
+                    }catch(Exception e){client.discardAndClose(snapshot);finish(id,"error",null);}
+                });
+            }
+        });
+    }
+    private Snapshot openedSnapshot(long id,SnapshotsClient client,com.google.android.gms.tasks.Task<SnapshotsClient.DataOrConflict<Snapshot>> task){
+        if(!task.isSuccessful()){finish(id,"error",null);return null;}
+        if(task.getResult().isConflict()){
+            client.discardAndClose(task.getResult().getConflict().getSnapshot());
+            client.discardAndClose(task.getResult().getConflict().getConflictingSnapshot());
+            finish(id,"conflict",null);return null;
+        }
+        Snapshot s=task.getResult().getData();
+        if(s==null){finish(id,"error",null);return null;}
+        if(!active(id)){client.discardAndClose(s);return null;}
+        return s;
+    }
     private void execute(long id, String op, byte[] backup) {
         if (!active(id)) return;
         if ("connect".equals(op)) {finish(id,"connected",null);return;}

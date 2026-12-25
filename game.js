@@ -577,6 +577,7 @@ function challengePanel(){
 window.SwitchyardGame={
     startChallenge,showCampaigns:picker,
     cloudSafe:()=>homeVisible()&&!onlineActive(),
+    cloudAutoSafe:()=>homeVisible()&&!onlineActive()&&!onboarding&&mode!=='run'&&mode!=='count'&&(mode!=='ready'||moves===0),
     cloudReload:()=>{
         if(!homeVisible()||onlineActive())return;
         campaignProgress=loadCampaignProgress();

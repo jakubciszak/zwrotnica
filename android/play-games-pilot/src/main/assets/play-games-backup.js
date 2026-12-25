@@ -10,7 +10,7 @@
     const msg=(pl,en)=>document.documentElement.lang==='en'?en:pl;
     const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
     const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
-    let bridge=null, task=null, pending=null, opened=false, seq=0, notice='', discard=null, handoff=null, authenticated='checking';
+    let bridge=null, task=null, pending=null, opened=false, seq=0, notice='', discard=null, handoff=null, authenticated='checking', autoCapable=false, autoStatus='', lastAuto=0, autoFingerprint=null, autoBlocked=false;
     const card=document.getElementById('homePgsBackup');
     if(!card||window.SwitchyardPlayGamesPilot!==true)return;
 
@@ -192,29 +192,95 @@
             }
         }
     }
+    // Automatic sync is only enabled by the configured native pilot. Poll local
+    // committed progress, not the live board. Restore only in an idle main menu;
+    // incompatible worlds and storage errors never cause an automatic write.
+    function idleMenu(){return window.SwitchyardGame?.cloudAutoSafe?.()&&!document.querySelector('dialog[open]');}
+    function automaticLabel(){return autoStatus||msg('Synchronizacja kampanii w tle','Campaign sync in background');}
+    function autoUi(status){autoStatus=status;updateAuthUI();}
+    function autoRequest(op,payload=null,before=null){
+        const id=++seq;task={id,op,before,payload};
+        bridge.postMessage(JSON.stringify({id,op,payload}));
+    }
+    function autoTick(force=false){
+        if(!autoCapable||!bridge||authenticated!==true||task||opened||autoBlocked||document.hidden||legacyState().active!==null)return;
+        try{
+            const fingerprint=JSON.stringify(rawStorage());
+            // Throttle reads; refresh periodically at the menu even if no local save changed.
+            if(!force&&(Date.now()-lastAuto<5000||(fingerprint===autoFingerprint&&(!idleMenu()||Date.now()-lastAuto<45000))))return;
+            if(!force&&!idleMenu()&&autoFingerprint===null)return;
+            lastAuto=Date.now();autoUi(msg('Synchronizuję postępy…','Syncing progress…'));
+            autoRequest('autoRead',null,rawStorage());
+        }catch{task=null;autoUi(msg('Zapis lokalny; synchronizacja niedostępna','Saved locally; sync unavailable'));}
+    }
+    function autoFinish(r,finished){
+        if(authenticated!==true){autoFingerprint=null;return;}
+        if(r.status==='accountChanged'||r.status==='conflict'||r.status==='legacyChoices'){
+            autoBlocked=true;
+            autoUi(r.status==='accountChanged'?msg('Zmieniono profil. Zapis lokalny chroniony.','Profile changed. Local save protected.'):
+                msg('Różne kopie postępu. Potrzebny wybór w odzyskiwaniu.','Different saves. Choose a recovery copy.'));return;
+        }
+        if(finished.op==='autoWrite'){
+            if(r.status==='autoQueued'){
+                autoFingerprint=JSON.stringify(finished.before);autoUi(msg('Zapis przyjęty przez Play Games','Save accepted by Play Games'));
+            }else{autoFingerprint=null;autoUi(msg('Zapis lokalny; ponowię synchronizację','Saved locally; sync will retry'));}
+            return;
+        }
+        if(!['autoLoaded','autoLegacy','autoEmpty'].includes(r.status)){
+            autoFingerprint=null;autoUi(msg('Zapis lokalny; ponowię synchronizację','Saved locally; sync will retry'));return;
+        }
+        try{
+            const local=current(), before=rawStorage();
+            const remote=r.status==='autoEmpty'?{...local,countries:{}}:parse(r.payload);
+            const merged={...local,countries:{...local.countries}};
+            for(const [country,progress] of Object.entries(remote.countries)){
+                const here=local.countries[country];
+                const joined=here?mergeCloudCampaign(country,here,progress):progress;
+                if(!joined){autoBlocked=true;autoUi(msg('Różne światy kampanii. Wybierz kopię w odzyskiwaniu.','Different campaign worlds. Choose a recovery copy.'));return;}
+                merged.countries[country]=joined;
+            }
+            // Do not change a board while it is being played or another dialog is open.
+            if(!equal(local.countries,merged.countries)){
+                if(!idleMenu()){autoFingerprint=null;autoUi(msg('Postęp z Google czeka na powrót do menu','Google progress waits for the main menu'));return;}
+                // Merging compatible progress is monotone. No destructive replacement,
+                // and no consumption of the four explicit recovery slots.
+                try{for(const [country,p] of Object.entries(merged.countries))localStorage.setItem(campaignStorageKey(country),JSON.stringify(p));}
+                catch(e){for(const c of countries){try{if(before[c]===null)localStorage.removeItem(campaignStorageKey(c));else localStorage.setItem(campaignStorageKey(c),before[c]);}catch{}}throw e;}
+                window.SwitchyardGame.cloudReload();
+            }
+            const final=current(), raw=JSON.stringify(final);
+            parse(raw);
+            // Never upload a new empty campaign over an existing checkpoint.
+            if((equal(final.countries,remote.countries)&&r.status==='autoLoaded')||(r.status==='autoEmpty'&&Object.values(final.countries).every(cloudCampaignEmpty))){
+                autoFingerprint=JSON.stringify(rawStorage());autoUi(msg('Postępy zsynchronizowane','Progress synced'));return;
+            }
+            autoRequest('autoWrite',raw,rawStorage());
+        }catch{task=null;autoFingerprint=null;autoBlocked=true;autoUi(msg('Nieprawidłowa kopia lub brak miejsca. Zapis lokalny zachowany.','Invalid backup or insufficient storage. Local save preserved.'));}
+    }
     function updateAuthUI(){
         const connected=authenticated===true;
-        document.getElementById('pgsBackupTitle').textContent=connected?msg('Kopia kampanii','Campaign backup'):msg('Zaloguj się do Play Games','Sign in to Play Games');
-        document.getElementById('pgsBackupHint').textContent=connected?msg('Połączono z Play Games','Connected to Play Games'):msg('Opcjonalna kopia kampanii','Optional campaign backup');
+        document.getElementById('pgsBackupTitle').textContent=connected?(autoCapable?msg('Play Games','Play Games'):msg('Kopia kampanii','Campaign backup')):msg('Zaloguj się do Play Games','Sign in to Play Games');
+        document.getElementById('pgsBackupHint').textContent=connected?(autoCapable?automaticLabel():msg('Połączono z Play Games','Connected to Play Games')):msg('Opcjonalna kopia kampanii','Optional campaign backup');
         if(!opened)return;
         const login=document.getElementById('pgsConnect'),connection=document.getElementById('pgsConnection');
         if(!login||!connection)return;
         const hadFocus=document.activeElement===login;
         login.hidden=connected;
         login.disabled=connected||!bridge||!!task||!!discard||!!handoff;
-        connection.textContent=connected?msg('Połączono z Play Games. Możesz utworzyć kopię.','Connected to Play Games. You can create a backup.'):
+        connection.textContent=connected?(autoCapable?automaticLabel():msg('Połączono z Play Games. Możesz utworzyć kopię.','Connected to Play Games. You can create a backup.')):
             authenticated===false?msg('Nie połączono z Play Games.','Not connected to Play Games.'):
                 bridge?(authenticated==='checking'?msg('Sprawdzam połączenie z Play Games…','Checking Play Games connection…'):
                 msg('Nie udało się potwierdzić połączenia.','Could not confirm connection.')):'';
-        if(connected&&hadFocus)document.getElementById('pgsSave')?.focus({preventScroll:true});
+        if(connected&&hadFocus)document.getElementById('close')?.focus({preventScroll:true});
     }
     function render(){
         const buttons='<p>'+msg('Opcjonalny zapis postępów w usługach Google Play Games. Google może poprosić o zalogowanie lub zatwierdzenie profilu przez rodzica. Google obsługuje uwierzytelnianie i zapis kopii kampanii. Nie tworzymy profilu rankingowego na serwerze gry.','Optional backup with Google Play Games. Google may ask for sign-in or parent approval. Google handles platform authentication and stores campaign checkpoints. No ranked profile is created on the game server.')+'</p>'+
-        '<p>'+msg('Wersja pilotażowa: ręczne kopie, nie automatyczna synchronizacja. Możesz nadal grać bez konta. W tym pilotażu publiczny ranking i stare konta są wyłączone; anonimowy tryb rodzinny działa.','Pilot: manual copies, not automatic sync. You can still play without an account. Public rankings and old server accounts are disabled in this pilot; anonymous family play remains.')+'</p>'+
+        '<p>'+(autoCapable?msg('Po zalogowaniu kampanie synchronizują się automatycznie. Możesz nadal grać bez konta. Ręczne kopie służą wyłącznie do odzyskiwania.','Once signed in, campaigns sync automatically. You can still play without an account. Manual copies are only for recovery.'):msg('Wersja pilotażowa: ręczne kopie, nie automatyczna synchronizacja. Możesz nadal grać bez konta. W tym pilotażu publiczny ranking i stare konta są wyłączone; anonimowy tryb rodzinny działa.','Pilot: manual copies, not automatic sync. You can still play without an account. Public rankings and old server accounts are disabled in this pilot; anonymous family play remains.'))+'</p>'+
         '<p id="pgsConnection" role="status"></p><p id="pgsNotice" role="status"></p>'+
         choice('pgsConnect',msg('Zaloguj się do Play Games','Sign in to Play Games'))+
-        choice('pgsSave',msg('Utwórz kopię w Google','Create Google backup'))+
-        choice('pgsLoad',msg('Wybierz kopię z Google','Choose Google backup'),false);
+        (autoCapable?'<details><summary>'+msg('Opcje odzyskiwania','Recovery options')+'</summary>':'')+
+        choice('pgsSave',autoCapable?msg('Zapis awaryjny','Manual recovery checkpoint'):msg('Utwórz kopię w Google','Create Google backup'))+
+        choice('pgsLoad',autoCapable?msg('Odzyskiwanie kopii','Recover a backup'):msg('Wybierz kopię z Google','Choose Google backup'),false)+(autoCapable?'</details>':'');
         if(!opened){opened=true;show(msg('Google Play Games – kopia kampanii','Google Play Games – campaign backup'),buttons,()=>{opened=false;pending=null;discard=null;handoff=null;dismiss();});}
         else document.getElementById('content').innerHTML=buttons;
         const status=document.getElementById('pgsNotice');
@@ -233,7 +299,7 @@
             label.textContent=msg('Kopia: ','Backup: ')+summary(pending.save)+'. '+msg('Zgodne zapisy połączymy. Jeśli różnią się plansze, wybierzemy wskazaną kopię. Obecny zapis zachowamy lokalnie. Brakujące kraje pozostaną bez zmian.','Compatible saves merge. If board layouts differ, the selected backup is used. The current save is preserved locally. Missing countries remain unchanged.');
             status.after(label);
             const restore=document.createElement('button');restore.className='key gold';restore.disabled=!!discard||!!handoff||state.active!==null;restore.textContent=msg('Przywróć wybraną kopię','Restore chosen backup');
-            restore.onclick=()=>{try{apply(pending.save,pending.before,pending.recoveryIndex??null,pending.previousSource??null);pending=null;notice=msg('Przywrócono postępy.','Progress restored.');opened=false;dismiss();render();}catch(e){notice=e.message==='pause_old_backup'?msg('Najpierw wstrzymaj kopię na serwerze gry.','Pause the game server backup first.'):msg('Nie zmieniono kopii. Sprawdź bieżący zapis i miejsce na urządzeniu.','Backup unchanged. Check current progress and device storage.');if(e.message==='recovery_storage'){notice=msg('Cztery kopie lokalne zajęte. Wybierz kopię do usunięcia przed przywróceniem.','Four local recovery copies are stored. Choose one to discard before restoring.');}else pending=null;render();}};
+            restore.onclick=()=>{try{apply(pending.save,pending.before,pending.recoveryIndex??null,pending.previousSource??null);autoBlocked=false;autoFingerprint=null;pending=null;notice=msg('Przywrócono postępy.','Progress restored.');opened=false;dismiss();render();}catch(e){notice=e.message==='pause_old_backup'?msg('Najpierw wstrzymaj kopię na serwerze gry.','Pause the game server backup first.'):msg('Nie zmieniono kopii. Sprawdź bieżący zapis i miejsce na urządzeniu.','Backup unchanged. Check current progress and device storage.');if(e.message==='recovery_storage'){notice=msg('Cztery kopie lokalne zajęte. Wybierz kopię do usunięcia przed przywróceniem.','Four local recovery copies are stored. Choose one to discard before restoring.');}else pending=null;render();}};
             label.after(restore);
         }
         let recovery=[];
@@ -282,17 +348,18 @@
     window.addEventListener('message',event=>{
         if(location.origin!=='https://appassets.androidplatform.net'||(event.origin!=='https://appassets.androidplatform.net'&&event.origin!=='')||event.data!=='switchyard-play-games-pilot'||event.ports.length!==1)return;
         if(bridge)bridge.close();
-        bridge=event.ports[0];seq=crypto.getRandomValues(new Uint32Array(1))[0];task=null;pending=null;authenticated='checking';
+        bridge=event.ports[0];seq=crypto.getRandomValues(new Uint32Array(1))[0];task=null;pending=null;authenticated='checking';autoCapable=false;autoFingerprint=null;autoBlocked=false;autoStatus='';
         const incomingPort=bridge;
         bridge.onmessage=({data})=>{
             if(bridge!==incomingPort)return;
             let r;try{r=JSON.parse(data)}catch{return}
             if(r?.type==='authState'&&(r.authenticated===null||typeof r.authenticated==='boolean')){
-                authenticated=r.authenticated;updateAuthUI();return;
+                const was=authenticated;authenticated=r.authenticated;autoCapable=r.automatic===true;if(was!==authenticated){autoFingerprint=null;if(authenticated!==true){autoBlocked=false;autoStatus='';}}updateAuthUI();if(authenticated===true&&was!==true)setTimeout(()=>autoTick(true),50);return;
             }
             if(!task||r.id!==task.id)return;
             const finished=task;task=null;
-            if(r.status==='connected'&&finished.op==='connect'){authenticated=true;updateAuthUI();}
+            if(finished.op==='autoRead'||finished.op==='autoWrite'){autoFinish(r,finished);if(opened)render();return;}
+            if(r.status==='connected'&&finished.op==='connect'){authenticated=true;updateAuthUI();if(autoCapable){if(opened){opened=false;dismiss();}setTimeout(()=>autoTick(true),50);return;}}
             if(!opened)return;
             if(r.status==='connected'&&finished.op==='connect')notice='';
             else if(r.status==='queued'&&finished.op==='save')notice=msg('Kopia przyjęta przez Play Games. Synchronizacja nastąpi w tle.','Play Games accepted the backup. It will sync in the background.');
@@ -305,5 +372,7 @@
         if(opened)render();
     });
     card.onclick=open;
+    setInterval(()=>autoTick(),2000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoTick(true)});
     updateAuthUI();
 })();

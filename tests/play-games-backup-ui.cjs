@@ -336,3 +336,61 @@ test('release APK intentionally excludes the experimental SDK and its Activity',
     assert.match(pilot,/applicationId 'pl.zwrotnica.game.pgspilot'/);
     assert.match(pilot,/22\.1\.0/);
 });
+
+test('Automatic Play Games sync restores a fresh device, writes new progress, and protects incompatible saves', {timeout:90000},async()=>{
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+    const context=await browser.newContext({locale:'en',viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+    const errors=[],external=[];
+    try{
+        await context.route('**/*',async route=>{
+            const url=new URL(route.request().url());if(url.origin!==origin){external.push(url.origin);return route.abort();}
+            const f=url.pathname.split('/').pop();if(!/^[a-z0-9-]+\.(js|css|html|webp)$/.test(f))return route.abort();
+            let content=await fs.readFile(f.startsWith('play-games-')?path.join(__dirname,'../android/play-games-pilot/src/main/assets',f):path.join(__dirname,'..',f));
+            if(f==='index.html')content=content.toString().replace(/(    <script src="online.js[^"]*"><\/script>)/,'    <script src="play-games-pilot-mode.js"></script>\n$1\n    <script src="play-games-backup.js"></script>');
+            return route.fulfill({contentType:({html:'text/html',css:'text/css',js:'application/javascript',webp:'image/webp'})[f.split('.').pop()],body:content});
+        });
+        const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
+        await page.goto(origin+'/assets/index.html');await page.locator('#home:not([hidden])').waitFor();
+        const snapshots=await page.evaluate(()=>{
+            const backup=(seed,points)=>({format:'switchyard-campaign-backup',version:1,countries:{pl:cloudNormalizeCampaign('pl',{version:1,layoutSeed:seed,geometryVersion:2,legacyGeometryCounts:{},workshopVersion:3,locomotiveUnlockVersion:2,retainedLocomotives:[],routes:{city:[{stars:2,points}]},last:{id:'city',stage:1},skin:'classic',equipment:{},upgrades:[],legacyRouteCounts:{}})}});
+            window.mockRequests=[];const channel=new MessageChannel();window.mockPort=channel.port1;
+            channel.port1.onmessage=e=>window.mockRequests.push(JSON.parse(e.data));
+            window.dispatchEvent(new MessageEvent('message',{origin,data:'switchyard-play-games-pilot',ports:[channel.port2]}));
+            // Irrelevant Tourist / identity state must never enter auto-sync.
+            localStorage.setItem('test-unrelated','keep');
+            return {existing:JSON.stringify(backup(729,600)),conflict:JSON.stringify(backup(1908,999))};
+        });
+        const respond=async(status,payload)=>page.evaluate(({status,payload})=>{const {id}=window.mockRequests.at(-1);window.mockPort.postMessage(JSON.stringify({id,status,payload}));},{status,payload});
+        await page.evaluate(()=>window.mockPort.postMessage(JSON.stringify({type:'authState',authenticated:true,automatic:true})));
+        await page.waitForFunction(()=>window.mockRequests.at(-1)?.op==='autoRead');
+        await respond('autoLoaded',snapshots.existing);
+        await page.waitForFunction(()=>JSON.parse(localStorage.getItem(campaignStorageKey('pl')))?.routes?.city?.[0]?.points===600);
+        // A real canonical remote save was imported without opening a picker.
+        assert.equal(await page.locator('dialog[open]').count(),0);
+        if(await page.evaluate(()=>window.mockRequests.at(-1).op==='autoWrite'))await respond('autoQueued');
+        await page.waitForFunction(()=>document.getElementById('pgsBackupHint').textContent!=='Syncing progress…');
+        assert.equal(await page.locator('#pgsBackupTitle').textContent(),'Play Games');
+        // Local progression is automatically written, but only after a read.
+        let count=await page.evaluate(()=>window.mockRequests.length);
+        await page.evaluate(()=>{const key=campaignStorageKey('pl'),save=JSON.parse(localStorage.getItem(key));save.routes.city[0].points=800;localStorage.setItem(key,JSON.stringify(save));});
+        await page.waitForFunction(n=>window.mockRequests.length>n&&window.mockRequests.at(-1).op==='autoRead',count);
+        await respond('autoLoaded',snapshots.existing);
+        await page.waitForFunction(()=>window.mockRequests.at(-1).op==='autoWrite');
+        const request=await page.evaluate(()=>window.mockRequests.at(-1));
+        assert.equal(JSON.parse(request.payload).countries.pl.routes.city[0].points,800);
+        assert.doesNotMatch(request.payload,/test-unrelated|keep|profile|ageMode/);
+        await respond('autoQueued');
+        await page.waitForFunction(()=>document.getElementById('pgsBackupHint').textContent==='Save accepted by Play Games');
+        // Another local improvement, but a different remote world. Do not write or replace it.
+        count=await page.evaluate(()=>window.mockRequests.length);
+        await page.evaluate(()=>{const key=campaignStorageKey('pl'),save=JSON.parse(localStorage.getItem(key));save.routes.city[0].points=900;localStorage.setItem(key,JSON.stringify(save));});
+        await page.waitForFunction(n=>window.mockRequests.length>n&&window.mockRequests.at(-1).op==='autoRead',count);
+        await respond('autoLoaded',snapshots.conflict);
+        await page.getByText('Different campaign worlds. Choose a recovery copy.',{exact:true}).waitFor();
+        assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(campaignStorageKey('pl'))).routes.city[0].points),900);
+        assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(campaignStorageKey('pl'))).layoutSeed),729);
+        assert.equal(await page.evaluate(()=>window.mockRequests.at(-1).op),'autoRead');
+        assert.equal(await page.evaluate(()=>localStorage.getItem('test-unrelated')),'keep');
+        assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+    }finally{await context.close();await browser.close();}
+});

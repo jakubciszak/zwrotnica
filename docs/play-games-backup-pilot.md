@@ -19,22 +19,26 @@ No Play Games SDK is included in the standard shell build or public website.
   (all ages use family-only guest online features). The older account-backed
   native bridge and WebView API routes are also disabled in the pilot.
   Existing local age information and old account data are not changed.
-- Manual create/restore. Only canonical PL/GB/US campaign data is serialized.
-  No server auth code, account/Player ID, driver name, avatar, birth date,
-  session/duel token, profile or other game settings. No leaderboard, friends,
-  achievements, Recall API or custom server traffic for this feature.
-- Each save is a new uniquely named checkpoint. A successful commit means
-  Google accepted the local copy for background sync; it does not prove a
-  remote copy is already visible. The Google picker allows selection/deletion;
-  the app never automatically selects or deletes a cloud snapshot.
-- Review a selected save before import. Compatible saves merge; if layouts
-  conflict, use the selected copy and archive the previous version locally.
-  Never overwrite a missing country. No write when the local save changed
-  after the picker opened or the older game-server backup was enabled.
-  Restoration requires the main menu. Up to four previous local copies are
-  kept; explicit local recovery swaps versions, rather than silently evicting.
-  When four slots are full, a no-op restore does not archive; selecting and
-  separately confirming deletion of one local recovery copy frees capacity.
+- Pilot.2 automatically loads committed campaign progress on authenticated launch
+  and saves changed progress using one named slot. Only canonical PL/GB/US
+  campaign data is serialized. No raw player ID, email, driver name, avatar,
+  birth date, session/duel token or unrelated settings leave the local bridge.
+  A local hash binds automatic operations to the originally connected Play Games
+  profile; a profile change stops sync rather than uploading another player's
+  progress. The server still receives no Play Games identity or token.
+- The first automatic load uses the latest existing manual checkpoint when no
+  automatic slot exists; all manual checkpoints remain recoverable. The native
+  bridge force-refreshes metadata, rejects stale results, opens with manual SDK
+  conflict policy and checks exact observed slot bytes before committing. No
+  interactive sign-in is initiated by automatic operations. Commit acceptance
+  means locally queued, not proof of remote visibility. No snapshot is auto-deleted.
+- Compatible PL/GB/US campaign saves merge; incompatible layouts/purchases stop
+  automatic sync with an explicit recovery status. A fresh device restores at
+  the idle main menu; active/paused boards and open dialogs are not replaced.
+  Missing countries are retained and empty local progress cannot replace a
+  developed campaign. Storage failure leaves the local save or rollback intact.
+  Previous manual restore/recovery remains under advanced recovery options, with
+  up to four archived local copies and explicit deletion. No automatic eviction.
 - The normal HTML, release build and web game do not include either pilot
   script, the account button or the SDK. Gradle injects the pilot scripts only
   into this distinct debug application. A browser integration test mocks the
@@ -79,8 +83,7 @@ No private keys or tokens belong in the repository.
    sign-in / revoked consent / profile switch / offline / actual cloud retrieval
    on second device. Verify no account-backed traffic to Switchyard or
    unnecessary Google scopes. Test migration and compare the real SDK's network
-   behavior and result semantics. Make automatic sync a separate step, with
-   explicit opt-in and account-bound conflict handling, after these gates.
+   behavior and result semantics. Pilot.2 implements automatic sync for the authorized adult test only; verify real second-device restore, pending writes, account switching and conflict behavior before production.
 5. Keep existing 0.8.8 release and data untouched; merge or ship a production
    implementation only after the eligibility, consent and test gates pass.
 
