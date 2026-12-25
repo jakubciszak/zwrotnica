@@ -29,6 +29,7 @@
     });
     let pending=read(pendingKey,[]);if(!Array.isArray(pending))pending=[];
     let familySession=null,familyActive=false,familyPending=null;
+    let coopSession=null,coopTimer=null,coopBusy=false,coopPollBusy=false,coopGeneration=0,coopRevision=0,coopNeedsSync=false,coopDirection=1;
     let current=null,proof=null,dialog,heading,body,busy=false,flushing=null,lastStatus='',volatileProfile=false;
     const status=(pl,en)=>lastStatus=txt(pl,en);
     const modern=c=>c?.rules===3&&!(c.family&&c.kind==='daily');
@@ -82,7 +83,7 @@
         return transport(path,method,data,token);
     }
     function familyRequest(path,method='GET',data,token=null){
-        if(!familyActive||!['/daily','/create','/join','/room','/result','/attempt','/live'].includes(path))throw Error('offline_only');
+        if(!familyActive||!['/daily','/create','/join','/room','/result','/attempt','/live','/coop/create','/coop/join','/coop/action','/coop/room'].includes(path))throw Error('offline_only');
         // Explicit null prevents accidental use of the adult profile's token.
         return transport('/v1/family'+path+'?rules=3',method,data,token);
     }
@@ -280,9 +281,9 @@
     function button(label,fn,primary=false){const b=el('button',label,'sw-online-button'+(primary?' sw-online-primary':''));b.type='button';b.onclick=fn;return b;}
     function section(title){const e=el('section');e.append(el('h3',title));body.append(e);return e;}
     function note(value,cls=''){return el('p',value,'sw-online-note '+cls);}
-    function header(title=txt('Rozgrywka online','Online play')){body.replaceChildren();heading.textContent=title;dialog.scrollTop=0;}
+    function header(title=txt('Rozgrywka online','Online play')){stopCoop();body.replaceChildren();heading.textContent=title;dialog.scrollTop=0;}
     function clearGoogleFlow(){googleGeneration++;googleFlow=null;heldReturn=null;try{localStorage.removeItem(nativeKey)}catch{}}
-    function close(starting=false){googleEntry=false;body?.querySelectorAll('.sw-age-fields input').forEach(input=>input.value='');clearGoogleFlow();if(dialog?.open)dialog.close();if(!starting)window.SwitchyardGame?.resume();}
+    function close(starting=false){stopCoop();googleEntry=false;body?.querySelectorAll('.sw-age-fields input').forEach(input=>input.value='');clearGoogleFlow();if(dialog?.open)dialog.close();if(!starting)window.SwitchyardGame?.resume();}
     function makeDialog(){
         dialog=el('dialog',undefined,'sw-online-dialog');dialog.id='switchyard-online-dialog';dialog.setAttribute('aria-labelledby','sw-online-title');
         const x=button('×',()=>close());x.classList.add('sw-online-close');x.setAttribute('aria-label',txt('Zamknij','Close'));
@@ -614,6 +615,111 @@
             else status('Wynik czeka – odśwież pojedynek.','Score pending – refresh the duel.');
         }
     }
+    function stopCoop(){clearInterval(coopTimer);coopTimer=null;coopGeneration++;coopBusy=false;coopPollBusy=false;coopNeedsSync=false;}
+    function coopError(e){
+        const messages={coop_unavailable:txt('Pokój wygasł lub został zamknięty.','Room expired or was closed.'),coop_full:txt('Pokój ma już dwóch graczy.','Room already has two players.'),wrong_zone:txt('Ten tor należy do drugiego gracza.','That track belongs to the other player.'),track_locked:txt('Tor jest zajęty lub zablokowany.','Track is occupied or locked.'),stale_tile:txt('Tor się zmienił. Spróbuj jeszcze raz.','Track changed. Try again.'),coop_inactive:txt('Najpierw oboje potwierdźcie gotowość.','Both players must be ready first.'),coop_finished:txt('Przejazd już się zakończył.','The journey has ended.')};
+        return messages[e.message]||message(e);
+    }
+    function coopNotice(value){const n=document.getElementById('coopNotice');if(n)n.textContent=value;}
+    function coopText(room){
+        const other=room.players[room.seat===1?1:0];
+        if(room.phase==='won')return txt('Wspólne zwycięstwo! Wszystkie pociągi na stacji.','Team victory! All trains reached their stations.');
+        if(room.phase==='lost')return room.reason==='time'?txt('Koniec czasu wspólnej próby.','Team attempt timed out.'):txt('Wspólna próba nieudana: pociąg nie dotarł do stacji.','Team attempt failed: a train could not reach its station.');
+        if(room.phase==='paused')return (room.reason==='away'?txt('Połączenie przerwane. ','Connection interrupted. '):txt('Pauza. ','Paused. '))+txt('Oboje potwierdźcie gotowość.','Both players must confirm readiness.');
+        if(room.phase==='lobby')return other?txt('Potwierdźcie gotowość przed odjazdem.','Both players: ready up before departure.'):txt('Oczekiwanie na drugiego gracza.','Waiting for the other player.');
+        return room.state.mode==='count'?txt('Odjazd za: ','Departure in: ')+Math.ceil(room.state.remaining)+' s':txt('Pociągi w trasie!','Trains underway!');
+    }
+    function trackSvg(){
+        const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 32 32');svg.setAttribute('aria-hidden','true');
+        const line=document.createElementNS(ns,'path');line.setAttribute('class','coop-track');svg.append(line);return svg;
+    }
+    function coopPath(v){
+        const edges=[[16,0],[32,16],[16,32],[0,16]],a=edges[v%4],b=edges[(v%4+(v>=4?2:1))%4];
+        return 'M'+a.join(' ')+' '+(v>=4?'L':'Q16 16 ')+b.join(' ');
+    }
+    function renderCoop(room){
+        let pane=document.getElementById('coopGame');
+        if(!pane){
+            pane=el('section');pane.id='coopGame';body.append(pane);
+            const title=el('h3',txt('Wspólna dyspozytornia','Shared dispatch'));pane.append(title);
+            const own=el('p',txt('Gracz 1: lewa strefa · Gracz 2: prawa strefa. Sterujesz torami w swoim kolorze.','Player 1: left zone · Player 2: right zone. Control tracks in your color.'));own.className='sw-online-note';pane.append(own);
+            const code=el('input');code.value=room.code;code.readOnly=true;code.setAttribute('aria-label',txt('Kod kooperacji','Co-op code'));code.onclick=()=>code.select();
+            const codeRow=el('div',undefined,'sw-online-actions');codeRow.append(code,button(txt('Kopiuj','Copy'),async()=>{try{await navigator.clipboard.writeText(code.value);}catch{code.select();}}));pane.append(codeRow);
+            const status=el('p');status.id='coopState';status.setAttribute('role','status');pane.append(status);
+            const players=el('p');players.id='coopPlayers';pane.append(players);
+            const controls=el('div',undefined,'coop-controls');
+            const ready=button(txt('Gotowy','Ready'),()=>coopAct('ready'),true);ready.id='coopReady';
+            const pause=button(txt('Pauza','Pause'),()=>coopAct('pause'));pause.id='coopPause';
+            const turn=button('↻',()=>{coopDirection*=-1;turn.textContent=coopDirection===1?'↻':'↺';turn.setAttribute('aria-label',coopDirection===1?txt('Obracaj w prawo','Rotate clockwise'):txt('Obracaj w lewo','Rotate counter-clockwise'));});turn.id='coopDirection';turn.setAttribute('aria-label',txt('Obracaj w prawo','Rotate clockwise'));
+            controls.append(ready,pause,turn);pane.append(controls);
+            const wrap=el('div',undefined,'coop-board-wrap'),grid=el('div',undefined,'coop-board');grid.id='coopBoard';grid.style.gridTemplateColumns='repeat('+room.board.w+', minmax(0, 1fr))';grid.style.minWidth=(room.board.w*32)+'px';grid.setAttribute('role','group');grid.setAttribute('aria-label',txt('Wspólna plansza','Shared board'));
+            for(let i=0;i<room.state.tiles.length;i++){
+                const v=room.state.tiles[i],owner=i%room.board.w<Math.ceil(room.board.w/2)?1:2;
+                const cell=el(v<0?'div':'button',undefined,'coop-cell zone-'+owner);cell.dataset.coopTile=String(i);
+                if(v>=0){cell.type='button';cell.append(trackSvg());cell.onclick=()=>coopAct('rotate',{tile:i,sign:coopDirection,expected:Number(cell.dataset.value)});}
+                const marker=el('span',undefined,'coop-marker');cell.append(marker);grid.append(cell);
+            }
+            wrap.append(grid);pane.append(wrap);
+            const legend=el('p');legend.id='coopTrains';pane.append(legend);
+            const outcome=el('p');outcome.id='coopResult';pane.append(outcome);
+            const notice=el('p');notice.id='coopNotice';notice.setAttribute('role','status');pane.append(notice);
+            pane.append(button(txt('Wróć do trybu rodzinnego','Back to family mode'),()=>work(loadFamily)));
+            pane.append(button(txt('Zakończ pokój dla obu graczy','End room for both players'),()=>work(async()=>{if(coopSession){await familyRequest('/coop/room','DELETE',undefined,coopSession.token);coopSession=null;}showCoop();})));
+        }
+        const set=(id,value)=>{const node=document.getElementById(id);if(node.textContent!==value)node.textContent=value;};
+        set('coopState',coopText(room));
+        set('coopPlayers',[1,2].map(n=>txt('Gracz ','Player ')+n+(n===room.seat?txt(' (ty)',' (you)'):'')+': '+(room.players[n-1]?.present?(room.players[n-1]?.ready?txt('gotowy','ready'):txt('online','online')):txt('nieobecny','away'))).join(' · '));
+        for(const cell of pane.querySelectorAll('[data-coop-tile]')){
+            const i=Number(cell.dataset.coopTile),v=room.state.tiles[i],owner=i%room.board.w<Math.ceil(room.board.w/2)?1:2;
+            if(v>=0){cell.dataset.value=String(v);cell.querySelector('path').setAttribute('d',coopPath(v));cell.disabled=coopBusy||coopNeedsSync||room.phase!=='active'||owner!==room.seat||room.state.occupied.includes(i);cell.classList.toggle('occupied',room.state.occupied.includes(i));cell.classList.toggle('switch',room.board.sw.includes(i));cell.setAttribute('aria-label',txt('Tor ','Track ')+(i+1)+' · '+txt('strefa ','zone ')+owner);}
+            const trains=room.state.fleet.filter(t=>t.tile===i&&!t.exiting).map(t=>String.fromCharCode(65+t.id));
+            const start=i===room.board.start*room.board.w?txt('START','START'):'';
+            const ends=i%room.board.w===room.board.w-1?room.state.fleet.filter(t=>t.end===Math.floor(i/room.board.w)).map(t=>String.fromCharCode(65+t.id)+' ▶'):[];
+            const marker=cell.querySelector('.coop-marker');marker.textContent=trains.length?'🚂 '+trains.join(','):i===room.board.bonus?'★':start||ends.join(' ');
+            marker.classList.toggle('train',trains.length>0);
+        }
+        const ready=document.getElementById('coopReady'),pause=document.getElementById('coopPause');
+        ready.hidden=!['lobby','paused'].includes(room.phase);ready.disabled=coopBusy||coopNeedsSync||!!room.players[room.seat-1]?.ready;
+        pause.hidden=room.phase!=='active';pause.disabled=coopBusy||coopNeedsSync;
+        set('coopTrains',room.state.fleet.map(t=>String.fromCharCode(65+t.id)+': '+(t.arrived?txt('na stacji','arrived'):txt('tory ','tracks ')+t.passed)).join(' · '));
+        set('coopResult',room.result?txt('Wspólny wynik: ','Team score: ')+room.result.points+' '+txt('pkt','pts')+' · '+room.result.moves+' '+txt('ruchów','moves'):'');
+    }
+    async function coopPoll(){
+        if(coopBusy||coopPollBusy||busy||!familyActive||!dialog?.open||document.hidden||!document.getElementById('coopGame')||!coopSession)return;
+        coopPollBusy=true;const generation=coopGeneration,revision=coopRevision,token=coopSession.token;
+        try{
+            const r=await familyRequest('/coop/room','GET',undefined,token);
+            if(generation!==coopGeneration||revision!==coopRevision||coopSession?.token!==token)return;
+            coopSession={...r,token};coopNeedsSync=false;coopNotice('');
+        }catch(e){if(generation===coopGeneration&&revision===coopRevision){if(e.status===404){coopSession=null;showCoop();displayError(e);}else {coopNeedsSync=true;coopNotice(coopError(e));}}}
+        finally{if(generation===coopGeneration){coopPollBusy=false;if(revision===coopRevision&&coopSession)renderCoop(coopSession);}}
+    }
+    async function coopAct(type,extra={}){
+        if(coopBusy||coopNeedsSync||!coopSession||!familyActive)return;
+        coopRevision++;coopBusy=true;const generation=coopGeneration,token=coopSession.token;renderCoop(coopSession);
+        try{
+            const r=await familyRequest('/coop/action','POST',{seq:coopSession.seq+1,type,...extra},token);
+            if(generation!==coopGeneration||coopSession?.token!==token)return;
+            coopSession={...r,token};coopNotice('');
+        }catch(e){if(generation===coopGeneration){coopNeedsSync=true;coopNotice(coopError(e));}}
+        finally{if(generation===coopGeneration){coopBusy=false;if(coopSession)renderCoop(coopSession);}}
+    }
+    function showCoop(){
+        if(!familyActive)return showFamilyIntro();
+        header(txt('Kooperacja na żywo','Live co-op'));
+        body.append(note(txt('Prywatna gra na jednej planszy, po zaproszeniu. Obie osoby rozwiązują wspólną trasę na swoich urządzeniach. Bez konta, czatu i publicznego rankingu. Pokój wygasa po 2 godzinach; nie zapisujemy go na dysku.','Private invite-only play on one shared board. Both players solve the route on their own devices. No account, chat or public rankings. Room expires after two hours and is not saved to disk.')));
+        if(coopSession){
+            coopDirection=1;renderCoop(coopSession);coopTimer=setInterval(coopPoll,800);coopPoll();return;
+        }
+        const level=el('select');level.setAttribute('aria-label',txt('Poziom kooperacji','Co-op level'));
+        for(let i=0;i<=7;i++){const o=el('option',txt('Poziom ','Level ')+(i+1));o.value=String(i);level.append(o);}level.value='3';
+        const diff=el('select');diff.setAttribute('aria-label',txt('Trudność kooperacji','Co-op difficulty'));
+        for(const [id,pl] of [['easy','Łatwy'],['normal','Normalny'],['hard','Trudny']]){const o=el('option',txt(pl,id));o.value=id;diff.append(o);}diff.value='easy';
+        const setup=el('div',undefined,'sw-online-actions');setup.append(level,diff,button(txt('Nowy pokój kooperacji','New co-op room'),()=>work(async()=>{coopSession=await familyRequest('/coop/create','POST',{level:Number(level.value),difficulty:diff.value});if(dialog.open)showCoop();}),true));body.append(setup);
+        const code=el('input');code.placeholder=txt('Kod zaproszenia do kooperacji','Co-op invitation code');code.maxLength=16;code.autocapitalize='none';code.spellcheck=false;code.setAttribute('aria-label',code.placeholder);
+        const join=el('div',undefined,'sw-online-actions');join.append(code,button(txt('Dołącz do kooperacji','Join co-op'),()=>work(async()=>{coopSession=await familyRequest('/coop/join','POST',{code:code.value.trim().toLowerCase()});if(dialog.open)showCoop();})));body.append(join);
+        body.append(button(txt('Wróć do trybu rodzinnego','Back to family mode'),()=>work(loadFamily)));
+    }
     async function loadFamily(){
         if(!familyActive)return showFamilyIntro();
         header(txt('Tryb rodzinny online','Family online mode'));
@@ -658,6 +764,7 @@
             const code=el('input');code.placeholder=txt('Kod zaproszenia','Invitation code');code.maxLength=16;code.autocapitalize='none';code.spellcheck=false;code.setAttribute('aria-label',code.placeholder);
             const join=el('div',undefined,'sw-online-actions');join.append(code,button(txt('Dołącz','Join'),()=>work(async()=>{const value=code.value.trim().toLowerCase();if(!/^[a-f0-9]{16}$/.test(value)){f.append(note(txt('Kod ma 16 znaków: cyfry i litery a–f.','Code has 16 characters: digits and a–f.'),'sw-online-error'));return;}familySession=await familyRequest('/join','POST',{code:value});await loadFamily();})));f.append(join);
         }
+        body.append(button(coopSession?txt('Wróć do kooperacji','Return to co-op'):txt('Kooperacja na żywo','Live co-op'),showCoop,true));
         body.append(note(txt('Dostęp do sesji znika po zamknięciu aplikacji, restarcie serwera lub upływie 2 godzin. Możesz też zakończyć pojedynek wcześniej.','Access to your session is lost when the app closes, the server restarts or 2 hours pass. You can also end the duel earlier.')));
         if(adult())body.append(button(txt('Ranking i profil Google','Rankings and Google profile'),()=>{familyActive=false;showAccess();}));
         body.append(button(txt('Wróć do gry','Return to game'),()=>close()));
