@@ -594,3 +594,20 @@ header{gap:clamp(8px,2vw,18px)}
 .operation-bar[data-state="urgent"] .key:not(:disabled){--surface:#ffba29;--low:#ce611d;--hi:#fff199;color:#2d2031}
 .operation-bar[data-state="done"] .operation-info strong{color:#65f4c7}
 @media (max-height:540px) and (orientation:landscape){.operation-bar{min-height:38px;max-width:440px;font-size:11px}.operation-bar .key{min-height:38px}}
+
+/* Large, clear onboarding cards, built from the same pixel-art as the game. */
+.mechanic-intro-kicker{display:flex;justify-content:space-between;color:#ffd575;font-size:12px;letter-spacing:.07em;font-weight:900;margin:10px 0 4px}
+#content .mechanic-intro{text-align:left;font-size:15px;line-height:1.35;margin:5px 0 12px;color:#fff4d2}
+.mechanic-canvas{display:block;width:100%;height:auto;max-height:190px;object-fit:contain;image-rendering:pixelated;background:#79a761;border:3px solid #131b2b;border-radius:4px;box-shadow:0 3px #162134;margin:auto}
+.mechanic-demo-controls{display:flex;gap:6px;align-items:center;margin:8px 0}
+#content .mechanic-demo-controls .key{margin:0;min-height:44px;width:44px;padding:4px;font-size:15px}
+#content .mechanic-demo-controls #mechanicPlay{flex:1;width:auto}
+.mechanic-demo-steps{list-style:none;padding:0;margin:6px 0 12px;text-align:left;display:grid;gap:4px}
+.mechanic-demo-steps li{display:flex;align-items:center;gap:8px;line-height:1.28;font-size:13px;font-weight:700;color:#d4deed;background:#212e46;padding:6px 8px;border-left:3px solid #52617a}
+.mechanic-demo-steps li.active{color:#fff3d3;background:#3d3c31;border-color:#ffc745}
+.mechanic-demo-steps li>span{display:grid;place-items:center;min-width:21px;height:21px;background:#1a2539;color:#ffe08b;font:bold 13px monospace}
+#content .mechanic-cta .key{margin-top:7px;min-height:44px;padding-block:6px 9px}
+.mechanic-library{display:grid;gap:6px;text-align:left}
+#content .mechanic-library .mechanic-card{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;padding:7px 10px 10px;font-size:14px;min-height:44px;text-align:left}
+.mechanic-card>span:first-child{min-width:34px;text-align:center;color:#ffda61;font-size:16px}.mechanic-card strong{flex:1}
+@media (max-width:350px){.mechanic-demo-steps li{font-size:12px}#content .mechanic-intro{font-size:14px}.mechanic-intro-kicker{font-size:11px}}

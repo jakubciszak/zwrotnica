@@ -1,4 +1,5 @@
 'use strict';
+const {experiencedMechanics}=require('./helpers/experienced-mechanics.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
 const {chromium}=require('playwright');
 const {canonical}=require('../online-server/cloud-campaign.cjs');
@@ -28,7 +29,7 @@ test('mobile cloud backup is explicitly enabled, restores campaign across device
             }
             throw Error(pathname);
         });
-        const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));await page.goto(url);await page.locator('#home:not([hidden])').waitFor();return {context,page,calls};
+        const page=await context.newPage();await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));await page.goto(url);await page.locator('#home:not([hidden])').waitFor();return {context,page,calls};
     }
     async function adult(page,main=true){
         await page.locator(main?'#homeGoogle':'#homeOnline').tap();await page.getByLabel('Day',{exact:true}).fill('10');await page.getByLabel('Month',{exact:true}).fill('4');await page.getByLabel('Year',{exact:true}).fill('1980');await page.getByRole('button',{name:'Continue',exact:true}).tap();await page.getByRole('heading',{name:'Daily challenge'}).waitFor();

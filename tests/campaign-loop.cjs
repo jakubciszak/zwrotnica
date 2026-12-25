@@ -1,4 +1,5 @@
 'use strict';
+const {experiencedMechanics}=require('./helpers/experienced-mechanics.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs/promises'),path=require('node:path'),http=require('node:http'),vm=require('node:vm');
 const {chromium}=require('playwright');
@@ -28,7 +29,7 @@ test('Actual campaign board: shortcut, forward detour and full loop are playable
     const server=http.createServer(async(req,res)=>{const f=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!/^[a-z0-9.-]+\.(js|css|html)$/.test(f)){res.writeHead(404);res.end();return}try{res.setHeader('content-type',f.endsWith('.html')?'text/html':f.endsWith('.css')?'text/css':'application/javascript');res.end(await fs.readFile(path.join(root,f)))}catch{res.writeHead(404);res.end()}});
     await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
     const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
-    const errors=[];try{const page=await browser.newPage({locale:'pl-PL',viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});page.on('pageerror',err=>errors.push(String(err)));await page.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
+    const errors=[];try{const page=await browser.newPage({locale:'pl-PL',viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));await page.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
       const outcomes=await page.evaluate(()=>{
         function to(i,need){for(let j=0;j<5&&tiles[i]!==need;j++){const opts=l.sw?.[i];const sign=opts&&opts[(opts.indexOf(tiles[i])+opts.length-1)%opts.length]===need?-1:1;rotate(i,sign)}if(tiles[i]!==need&&!occupied.has(i))throw Error('wrong turn '+i)}
         function solve(kind,repeat=false){const d=l.optionalLoop,s=l.services[d.train];if(kind==='loop'){to(d.left,5);to(d.right,d.exit)}else if(kind==='detour'){to(d.left,Number(s.alternative.turns[s.alternative.path.indexOf(d.left)]));to(d.right,Number(s.alternative.turns[s.alternative.path.indexOf(d.right)]))}else{to(d.left,5);to(d.right,5)}

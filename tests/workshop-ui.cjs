@@ -1,4 +1,5 @@
 'use strict';
+const {experiencedMechanics}=require('./helpers/experienced-mechanics.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {readFile}=require('node:fs/promises');
@@ -38,7 +39,7 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
                 localStorage.setItem('zwrotnica:country:v1','pl');
                 if(!localStorage.getItem('switchyard:online:profile:1'))localStorage.setItem('switchyard:online:profile:1',JSON.stringify({alias:'Rail-0123456789AB',token:'a'.repeat(64)}));
             });
-            const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
+            const page=await context.newPage();await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));
             await page.goto('http://127.0.0.1:'+server.address().port+'/?lang='+language+'&country=pl');
             await page.locator('#home:not([hidden])').waitFor();
             await page.locator('#homeWorkshop').tap();
@@ -227,7 +228,7 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
         // selection of an already-unlocked model all share the same picker.
         const desktop=await browser.newContext({locale:'en-GB',viewport:{width:1280,height:800}});
         await desktop.addInitScript(()=>localStorage.setItem('zwrotnica:country:v1','pl'));
-        const page=await desktop.newPage();page.on('pageerror',err=>errors.push(String(err)));
+        const page=await desktop.newPage();await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));
         await page.goto('http://127.0.0.1:'+server.address().port+'/?lang=en&country=pl');
         await page.locator('#home:not([hidden])').waitFor();
         await page.evaluate(()=>{for(const id of ['city','mountain'])for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,id,stage,3,200);saveCampaignProgress(campaignProgress);showHome()});

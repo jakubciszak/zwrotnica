@@ -1,4 +1,5 @@
 'use strict';
+const {experiencedMechanics}=require('./helpers/experienced-mechanics.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {readFile}=require('node:fs/promises');
@@ -18,7 +19,7 @@ test('Port dispatcher: safe manual releases, real PL/EN UI, all regional routes 
         browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
         for(const [language,locale] of [['pl','pl-PL'],['en','en']]){
             const context=await browser.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2.75});
-            const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
+            const page=await context.newPage();await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));
             // Legitimate earlier campaign scores from an older app install.
             await page.addInitScript(()=>{
                 const prior={version:1,routes:{city:Array.from({length:8},()=>({stars:2,points:100})),mountain:Array.from({length:8},()=>({stars:3,points:200})),port:[{stars:1,points:123}]},last:{id:'port',stage:0},skin:'classic'};

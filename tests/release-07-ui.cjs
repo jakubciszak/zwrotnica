@@ -1,4 +1,5 @@
 'use strict';
+const {experiencedMechanics}=require('./helpers/experienced-mechanics.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {readFile}=require('node:fs/promises');
@@ -25,7 +26,7 @@ test('0.7 integration: legacy progress, real regional routes, new freight and sh
                 localStorage.setItem('switchyard:online:profile:1',JSON.stringify({alias:'Rail-0123456789AB',token:'a'.repeat(64)}));
             }
         });
-        const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
+        const page=await context.newPage();await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));
         await page.goto('http://127.0.0.1:'+server.address().port+'/?lang=en');await page.locator('#home:not([hidden])').waitFor();
         assert.equal(await page.locator('#homeRoutes').innerText(),'24/88');assert.equal(await page.locator('#homeCollection').innerText(),'12/12');
         assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),840);

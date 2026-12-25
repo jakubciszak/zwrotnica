@@ -1,4 +1,5 @@
 'use strict';
+const {experiencedMechanics}=require('./helpers/experienced-mechanics.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs/promises'),path=require('node:path'),http=require('node:http'),vm=require('node:vm');
 const {chromium}=require('playwright');
@@ -25,7 +26,7 @@ test('Real mobile operations: early/late gates, safe wait, reopen, timed passeng
     await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
     const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
     const errors=[];try{for(const locale of ['pl-PL','en-GB']){
-      const page=await browser.newPage({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});page.on('pageerror',err=>errors.push(String(err)));await page.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
+      const page=await browser.newPage({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));await page.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
       await page.evaluate(()=>{selectCampaignCountry('pl');campaignProgress=createCampaignProgress(null);campaignProgress.layoutSeed=12345;for(const c of campaignList){if(c.id==='podlasie'){for(let i=0;i<2;i++)awardCampaign(campaignProgress,c.id,i,3,200);break}for(let i=0;i<8;i++)awardCampaign(campaignProgress,c.id,i,3,200)}startCampaign('podlasie',2)});
       assert.equal(await page.locator('#operationBar').isVisible(),true);assert.match(await page.locator('#operationName').innerText(),locale==='pl-PL'?/Rogatki/:/Crossing gates/);assert.equal(await page.locator('#operationAction').isDisabled(),true);
       const marker=await page.evaluate(()=>operation.tile);assert.match(await page.locator('[data-i="'+marker+'"]').getAttribute('aria-label'),locale==='pl-PL'?/Zadanie kolejowe/:/Railway operation/);

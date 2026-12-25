@@ -1,4 +1,5 @@
 'use strict';
+const {experiencedMechanics}=require('./helpers/experienced-mechanics.cjs');
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const {readFile}=require('node:fs/promises');const {join}=require('node:path');const http=require('node:http');
 const {chromium}=require('playwright');
@@ -15,7 +16,7 @@ test('Playback speed is a travel-only offline control; mobile layout, pause, tim
         browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
         for(const [language,locale] of [['pl','pl-PL'],['en','en']]){
             const context=await browser.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2.75});
-            const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
+            const page=await context.newPage();await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));
             await page.goto(url+'/#trening-1');await page.locator('#grid button').first().waitFor();
             const control=page.locator('#fastForward'),go=page.locator('#go');
             const label=rate=>language==='pl'?`Tempo jazdy: ${rate}×. Zmień na ${rate===4?1:rate*2}×`:`Playback speed: ${rate}×. Switch to ${rate===4?1:rate*2}×`;
