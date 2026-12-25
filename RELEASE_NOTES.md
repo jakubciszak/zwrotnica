@@ -1,15 +1,13 @@
-# Zwrotnica / Switchyard 0.8.7
+# Zwrotnica / Switchyard 0.8.8
 
 **PL**
-- Stacje pasażerskie: oddzielne okna otwarcia i zamknięcia drzwi, z wyraźnym sygnałem i paskiem czasu. Zbyt wczesne lub późne działanie odbiera premię, ale pozwala ukończyć trasę.
-- Terminal kontenerowy: przestrzenna układanka z animowanym dźwigiem. Dobierz i obróć każdy kontener, zmieść wszystkie na wagonie i ręcznie wypuść skład. Cofanie i reset pozwalają poprawić układ.
-- Trudniejsze załadunki mają coraz większy wagon i więcej elementów (3–8).
-- Turysta pozostaje bez presji czasu. Dotychczasowe plansze, postępy, nagrody i zasady online są zachowane.
+- Nowy samouczek: rzeczywista plansza i podświetlone wskazówki. Naucz się obrotu torów i doprowadź pociąg do stacji na własną rękę, bez zegara, kar i nagród. Można go pominąć i powtórzyć; dalsze instruktaże mechanik pozostają osobno.
+- Przeprojektowane menu inspirowane kolejowymi tablicami, własne ilustracje pixel art i wyraźny dostęp do trybu Turysta.
+- Turysta ma oddzielny lokalny profil i pięć cywilnych strojów; zachowane ustawienia i postępy maszynisty. Przełączanie między trybami nie zmienia zwykłej kampanii ani rankingu.
 
 **EN**
-- Passenger stations: separate opening and closing windows with clear cues and a progress meter. Early/late actions lose the bonus without blocking route completion.
-- Container terminal: an animated crane and spatial packing puzzle. Rotate and fit all containers on the wagon before manually dispatching. Undo and reset are available.
-- Later loading challenges grow from 3 to 8 pieces.
-- Tourist mode stays free of time pressure. Previous layouts, progress, rewards and online rules are preserved.
+- New playable tutorial: follow highlighted directions on an actual board, learn track rotation and guide your train into the station without time limits, penalties or rewards. Skip or replay anytime; further mechanic guides remain separate.
+- Redesigned main menu inspired by railway signs, original pixel-art illustrations and prominent Tourist mode entry.
+- Tourist has a separate local profile and five civilian outfits; driver appearance and campaign progress are preserved. Switching modes does not affect standard progression or rankings.
 
-Android 8+. Version code 28. Internal test build; not a public Play production rollout.
+Android 8+. Version code 29. Internal test build; not a public Play production rollout.

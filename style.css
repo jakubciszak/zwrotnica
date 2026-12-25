@@ -397,23 +397,30 @@ header{gap:clamp(8px,2vw,18px)}
 .home-card strong,.home-card small{display:block;min-width:0;overflow-wrap:anywhere;line-height:1.18}.home-card small{font-size:clamp(12px,3.2vw,14px);color:#ccdae9;font-weight:600;margin-top:3px}.home-arrow{font-size:30px;text-align:right;font-weight:700;line-height:1;color:#c1d9e8}
 .home-symbol{display:grid;place-items:center;width:42px;height:42px;background:#1a293e;border-radius:6px;color:#ffe9a7;font-size:25px;border:1px solid #657994;box-shadow:inset 0 2px #142337}
 .home-card.home-primary{background:linear-gradient(#ffd36f,#ffae38);border-color:#3a2730;box-shadow:0 4px #9a582b,inset 0 1px #fffad0;color:#292337}.home-primary .home-symbol{background:#ffde9a;color:#533c2a;border-color:#956829;box-shadow:inset 0 2px #e8ad5b}.home-primary small,.home-primary .home-arrow{color:#634324}.home-online{background:linear-gradient(#236f69,#204b50)}
+/* Separate, prominent offline travel mode just below the main play button. */
+.home-card.home-tourist{background:linear-gradient(145deg,#347c6d,#20554d);border-color:#163b3b;box-shadow:0 4px #172f32,inset 0 1px #84b5a3;color:#f4ffeb}
+.home-tourist .home-symbol{background:#173f3b;border-color:#78a998;color:#e5efb6}.home-tourist small,.home-tourist .home-arrow{color:#d8ead8}
+.home-tourist[aria-pressed=true]{background:linear-gradient(#364c6a,#283950);border-color:#516a83}.home-tourist[aria-pressed=true] .home-symbol{background:#26394c;color:#ffdc81;border-color:#8194ab}
+.home-screen.tourist-home #homePlay{background:linear-gradient(#9be0bc,#60bd93);color:#163c34;border-color:#1a5444;box-shadow:0 4px #316b5b,inset 0 1px #d5f5d6}
+.home-screen.tourist-home #homePlay small,.home-screen.tourist-home #homePlay .home-arrow{color:#28574b}.home-screen.tourist-home #homePlay .home-symbol{background:#c9eed3;color:#1d574a;border-color:#689d83;box-shadow:none}
+.home-progress span[hidden],.home-card[hidden],.home-tool[hidden]{display:none}.home-screen.tourist-home .home-identity .driver-home{border-color:#87baa0}
 .home-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.home-tool{min-height:61px;min-width:0;display:grid;place-content:center;justify-items:center;gap:4px;background:#26344b;border:2px solid #151c2d;border-radius:9px;box-shadow:0 3px #161f31;color:#f5efd7;padding:7px 4px;font-size:clamp(10px,2.9vw,13px);line-height:1.15;text-align:center;overflow-wrap:anywhere}.home-tool>span{display:block;color:#ffdc7f;font-size:23px;line-height:1}.home-card:active,.home-tool:active{transform:translateY(2px);box-shadow:0 1px #172033}.home-foot{margin:2px 0 0;color:#d6e4ec;font-size:clamp(11px,3vw,13px);font-weight:600;text-align:center;line-height:1.3}
 /* Unhurried interactive three-cell practice; real campaigns remain unchanged. */
-.tutorial-demo{height:112px;position:relative;overflow:hidden;background:linear-gradient(#a7dce5,#9bd1a9 48%,#72946b 49%);border:3px solid #192133;border-radius:7px;margin:12px 0;display:grid;grid-template-columns:repeat(3,1fr);align-items:end;padding:0 4px 18px;isolation:isolate}
-.tutorial-tile{height:52px;position:relative;border:2px solid #425b48;background:repeating-linear-gradient(90deg,#af885f 0 6px,#b99868 6px 17px);display:grid;place-items:center;overflow:hidden}.tutorial-track{position:absolute;left:-3px;right:-3px;top:17px;height:18px;border-top:4px solid #e6eadf;border-bottom:4px solid #e6eadf;background:repeating-linear-gradient(90deg,#634d3e 0 6px,#946f47 6px 13px);box-shadow:0 2px #293139,0 -2px #293139;transform-origin:center;transition:transform .24s}.tutorial-tile button,.tutorial-tile:where(button){font:inherit}.tutorial-tile.tutorial-wrong .tutorial-track{transform:rotate(90deg)}.tutorial-button{border:3px solid #ffd66d;box-shadow:0 0 0 2px #624622;z-index:1}.tutorial-button:disabled{opacity:1}.tutorial-loco{position:absolute;left:2%;bottom:29px;width:28%;z-index:2;pointer-events:none;filter:drop-shadow(1px 2px #121d2466)}.tutorial-loco canvas{width:100%;height:auto}.tutorial-station{position:absolute;right:4%;bottom:62px;background:#ddbc7c;color:#563d35;border:2px solid #3c4654;padding:4px 8px;font-weight:900;z-index:1}.tutorial-demo.departed .tutorial-loco{animation:tutorial-journey .8s ease-in-out both;left:69%}@keyframes tutorial-journey{from{left:2%}to{left:69%}}#tutorialHint{min-height:3em;font-weight:800}#tutorialHint.done{color:#a7f2a0}.tutorial-steps{font-size:13px;font-weight:900;color:#ffd575;letter-spacing:.04em;text-transform:uppercase}
+
+
 @media (orientation:landscape) and (max-height:600px){.home-screen{padding:9px 14px}.home-shell{width:min(100%,940px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:center}.home-hero{height:min(84dvh,310px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:70px}.home-hero .home-title{height:66px}.home-platform{height:100px}.home-hub{gap:7px}.home-card{min-height:48px;grid-template-columns:33px minmax(0,1fr) 16px;padding:6px 10px;font-size:16px;gap:8px}.home-card small{font-size:12px}.home-symbol{width:33px;height:33px;font-size:20px}.home-tools{gap:6px}.home-tool{min-height:48px}.home-progress{padding:5px}.home-foot{font-size:11px}.home-actions{gap:6px}}
 @media (max-height:650px) and (orientation:portrait){.home-shell{gap:8px}.home-hero{height:166px}.home-hub,.home-actions{gap:6px}.home-card{min-height:53px;padding:6px 9px;grid-template-columns:36px minmax(0,1fr) 17px;gap:8px}.home-symbol{width:36px;height:36px}.home-tool{min-height:49px}.home-foot{margin:0}}
-@media (prefers-reduced-motion:reduce){.home-engine,.steam,.tutorial-demo.departed .tutorial-loco{animation:none!important}.tutorial-track{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.home-engine,.steam{animation:none!important}}
 .home-hero:not(.home-still) .home-title{animation:station-title-in .66s cubic-bezier(.15,.7,.21,1) .18s both}
 .home-hero:not(.home-still) .home-tagline{animation:station-title-in .5s ease-out .42s both}
 @keyframes station-title-in{from{transform:translateY(-10px) scale(.96);opacity:0}to{transform:translateY(0) scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){.home-hero:not(.home-still) .home-title,.home-hero:not(.home-still) .home-tagline{animation:none!important}}
 
 /* Feedback for an intentional hold gesture; no selection/callout on a track. */
-#grid button,.tutorial-button{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
-#grid button.touch-hold:after,.tutorial-button.touch-hold:after{content:'';position:absolute;inset:2px;border:3px solid #ffdc72;border-radius:4px;box-shadow:0 0 0 1px #675023;pointer-events:none;animation:hold-track-mark .46s linear both}
+#grid button{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#grid button.touch-hold:after{content:'';position:absolute;inset:2px;border:3px solid #ffdc72;border-radius:4px;box-shadow:0 0 0 1px #675023;pointer-events:none;animation:hold-track-mark .46s linear both}
 @keyframes hold-track-mark{from{opacity:.15}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){#grid button.touch-hold:after,.tutorial-button.touch-hold:after{animation:none}}
+@media (prefers-reduced-motion:reduce){#grid button.touch-hold:after{animation:none}}
 
 /* The railway museum: real models, unlocked by play, with a portrait and provenance. */
 .collection-banner{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;text-align:left;background:linear-gradient(145deg,#244c54,#1d354a);border:1px solid #63939c;border-radius:8px;color:#d9ecee;padding:12px 14px;margin:0 0 15px}.collection-banner strong{font:900 20px/1 monospace;color:#ffe08c}.collection-banner span:first-child{font-weight:900}.collection-banner span:last-child{font-size:12px;grid-column:1/-1;color:#c5dbe2}
@@ -440,8 +447,9 @@ header{gap:clamp(8px,2vw,18px)}
 .home-identity .country-select{margin:0;min-height:44px}
 .driver-home{min-width:0;gap:5px;min-height:44px;font-size:13px;overflow:hidden}
 .driver-home canvas{width:36px;height:36px;flex-shrink:0;image-rendering:pixelated}
-.driver-home #homeDriverName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.home-avatar-copy{min-width:0;display:flex;flex-direction:column;text-align:left;gap:3px;overflow:hidden}.home-avatar-copy small{color:#adc9d9;font-size:10px;font-weight:600;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tourist-home .home-avatar-copy small{color:#b4edc6}.driver-home #homeDriverName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .driver-hero{display:grid;grid-template-columns:105px minmax(0,1fr);gap:10px;align-items:center;text-align:left;background:#24374a;border:1px solid #5b778b;padding:12px;border-radius:8px}
+.driver-hero.tourist-hero{background:#254b43;border-color:#8aba9f}.tourist-hero canvas{background:#1b352f}
 .driver-hero canvas{width:100%;image-rendering:pixelated;background:#18283d;border:1px solid #637d8b;border-radius:4px}
 .driver-hero label,.driver-hero small{display:block;color:#ffdd80}
 .driver-hero input{margin:5px 0;width:100%;min-width:0;background:#172439;color:#fff4d8;border:1px solid #708ca7;border-radius:5px;font:inherit;padding:8px}
@@ -669,3 +677,53 @@ header{gap:clamp(8px,2vw,18px)}
 #cargoLoading #cargoDispatch{min-height:44px;width:100%;margin-top:7px;padding:7px 5px 10px}
 @media (prefers-reduced-motion:reduce){.cargo-recent{animation:none}}
 @media (orientation:landscape) and (max-height:540px){.cargo-crane{max-height:68px}.cargo-yard{grid-template-columns:repeat(auto-fit,minmax(58px,1fr))}}
+
+/* Playable onboarding uses the actual board, not a mock illustration. */
+.home-tools{grid-template-columns:repeat(4,minmax(0,1fr))}
+#tutorialGuide{display:block;width:min(94vw,560px);padding:10px 13px;color:#fff4d2;--px:2px}
+#tutorialGuide[hidden],#tutorialSkip[hidden],#tutorialStart[hidden]{display:none}
+.tutorial-heading{display:flex;justify-content:space-between;align-items:center;color:#ffd675;font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.04em}
+#tutorialHint{font-size:clamp(15px,4.4vw,20px);line-height:1.26;font-weight:850;margin:5px 0 0;min-height:3.78em}
+#tutorialKeyboard{display:block;color:#ceebf4;font-size:12px;margin-top:3px}
+#tutorialKeyboard[hidden]{display:none}
+#tutorialSkip{height:44px;min-width:100px;width:auto;padding:5px 9px;font-size:13px;font-weight:900}
+#tutorialStart{height:44px;min-height:44px;width:auto;min-width:145px;font-weight:900;padding:6px 16px}
+body.onboarding #gameHome,body.onboarding nav,body.onboarding #mobileMenu,body.onboarding #settings,body.onboarding #hud,body.onboarding #retry,body.onboarding #hint,body.onboarding #fastForward,body.onboarding #workshopToggle,body.onboarding #portDispatch,body.onboarding #touristControls,body.onboarding .tip{display:none!important}
+body.onboarding #grid button.tutorial-target{box-shadow:inset 0 0 0 4px #ffe071,0 0 0 2px #302518;z-index:2;border-radius:4px}
+body.onboarding #grid button.tutorial-target:focus-visible{outline:2px solid #fff4d2;outline-offset:1px}
+body.onboarding #go.tutorial-target{outline:3px solid #fff2aa;outline-offset:3px}
+@media (max-width:380px){.home-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (orientation:landscape) and (max-height:540px){#tutorialGuide{padding:5px 10px}#tutorialHint{font-size:14px;min-height:1.3em}#tutorialSkip{height:38px;min-height:38px}#tutorialKeyboard{font-size:11px}}
+
+body.onboarding main{justify-content:flex-start;padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}
+body.onboarding #view{margin-block:0}
+body.onboarding #controls{flex:none}
+/* Railway station wayfinding: solid enamel signs, paper-ticket play choices,
+   custom pixel illustrations from the actual game, and compact touch targets. */
+.home-screen .home-actions{gap:7px}
+.home-screen .home-card{min-height:56px;grid-template-columns:74px minmax(0,1fr) 12px;gap:10px;padding:5px 10px 5px 5px;border:2px solid #182534;border-radius:4px;box-shadow:0 3px #132032,inset 0 1px #ffffff36;background:#2e4658;color:#f8eed5;font-size:clamp(15px,4.4vw,20px)}
+.home-screen .home-card .home-menu-art{width:74px;height:44px;image-rendering:pixelated;object-fit:contain;display:block;border:1px solid #172536;background:#263b44;box-shadow:1px 1px #15212b}
+.home-screen .home-card strong{letter-spacing:.01em}.home-screen .home-card small{font-size:clamp(11px,3vw,13px);line-height:1.15;margin-top:3px;color:#d4dfdb}.home-screen .home-card .home-arrow{font-size:23px;color:#c3d1c8}
+.home-screen #homePlay{background:#e8bc68;border-color:#554433;box-shadow:0 3px #846143,inset 0 1px #ffe2a5;color:#2e2f32}
+.home-screen #homePlay small,.home-screen #homePlay .home-arrow{color:#5d4c37}
+.home-screen #homeTourist{background:#32685a;border-color:#213d3b;box-shadow:0 3px #1a3b37,inset 0 1px #8fba9f;color:#f4f4da}
+.home-screen #homeTourist small,.home-screen #homeTourist .home-arrow{color:#c8e8d2}
+.home-screen #homeCampaigns{background:#475b59;color:#f8f1d0}.home-screen #homeCampaigns small{color:#d8dfc7}
+.home-screen #homeOnline{background:#3e526e;color:#edf0e3}.home-screen #homeOnline small{color:#cbd9e7}
+.home-screen #homeWorkshop{background:#654f4d;color:#f9e3be}.home-screen #homeWorkshop small{color:#e4c9ad}
+.home-screen #homeGoogle{grid-template-columns:40px minmax(0,1fr) 12px;min-height:48px;padding:5px 10px;background:#e8e4d8;color:#2f3c49;border-color:#677575;box-shadow:0 2px #172b37;font-size:clamp(14px,4vw,18px)}
+.home-screen #homeGoogle small,.home-screen #homeGoogle .home-arrow{color:#53636b}.home-screen #homeGoogle .home-symbol{width:34px;height:34px;border-radius:3px;background:#f8f6ee;border-color:#ccd1c9;box-shadow:none}
+.home-screen #homeUpdate{grid-template-columns:40px minmax(0,1fr) 12px;background:#a0bfac;color:#223a39}.home-screen #homeUpdate small,.home-screen #homeUpdate .home-arrow{color:#314e4c}
+.home-screen.tourist-home #homePlay{background:#a6cfad;color:#214139;border-color:#3e755e;box-shadow:0 3px #35705c,inset 0 1px #d8f0cd}
+.home-screen.tourist-home #homePlay small,.home-screen.tourist-home #homePlay .home-arrow{color:#3d5c4b}.home-screen.tourist-home #homeTourist{background:#3e5263;border-color:#2b3d4d;color:#f5e3bf;box-shadow:0 3px #263540,inset 0 1px #7f99a5}
+.home-screen .home-tool{min-height:48px;border-radius:4px;background:#304351;box-shadow:0 2px #172534;gap:2px;padding:4px 2px}.home-screen .home-tool>span:first-child canvas{display:block;width:28px;height:24px;image-rendering:pixelated}.home-screen .home-tool b{font-size:11px}
+.home-screen .home-card:focus-visible,.home-screen .home-tool:focus-visible{outline:3px solid #f7dd90;outline-offset:2px}
+.home-screen .home-card:active,.home-screen .home-tool:active{transform:translateY(2px);box-shadow:0 1px #152331}
+@media (max-width:350px){.home-screen .home-card{grid-template-columns:62px minmax(0,1fr) 10px;gap:7px;padding-right:6px}.home-screen .home-card .home-menu-art{width:62px;height:42px}}
+@media (orientation:landscape) and (max-height:600px){.home-screen .home-card{min-height:48px;grid-template-columns:62px minmax(0,1fr) 10px;gap:8px;padding:3px 6px 3px 4px}.home-screen .home-card .home-menu-art{width:62px;height:38px}.home-screen .home-actions{gap:5px}}
+
+.home-screen .home-tools{grid-template-columns:repeat(auto-fit,minmax(65px,1fr))}
+.home-screen.tourist-home #homeGoogle{display:none}
+.home-screen #homeTourist:disabled{opacity:.55;cursor:not-allowed}
+
+@media (max-width:380px){.home-screen .home-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}

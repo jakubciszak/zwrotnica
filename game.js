@@ -13,7 +13,7 @@ const fieldPoints=10, stationPoints=150, bridgePoints=100;
 let records=[],stationVisited=false,bridgeOpen=false,newRecord=false;
 let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null,newRewards=[],revealedRewards=new Set(),newRegions=[];
 let campaignProgress=loadCampaignProgress(),touristProgress=loadTouristProgress();
-let driverProfile=loadDriver();
+let driverProfile=loadDriver(),touristProfile=loadTouristProfile(),driverDifficulty='normal';
 let onlineAccumulator=0;
 let playbackRate=1,operation=null,streetTraffic=null,streetArt=null;
 const playbackRates=[1,2,4];
@@ -72,7 +72,7 @@ const homeScreen=$('#home'),gameScreen=$('main');
 let homeVisits=0;
 const homeVisible=()=>!homeScreen.hidden;
 const tutorialKey='zwrotnica:tutorial:v1';
-let tutorialDone=false;
+let tutorialDone=false,onboarding=null;
 try{tutorialDone=localStorage.getItem(tutorialKey)==='done'}catch{}
 function rememberTutorial(){tutorialDone=true;try{localStorage.setItem(tutorialKey,'done')}catch{}}
 function hasProgress(){return tutorialDone||playTotals().completed>0||playClassicStars().length>0||onlineActive()||moves>0;}
@@ -83,6 +83,53 @@ function engineHasSteam(skin){
 function paintHomeTrain(angle=0){
     $('.home-engine').classList.toggle('no-steam',!engineHasSteam(campaignProgress.skin));
     const engine=$('#homeTrain');const g=ctx(engine);g.clearRect(0,0,engine.width,engine.height);g.drawImage(trainSprite(angle,0,campaignProgress.skin),0,0);drawFittedUpgrades(g,workshopLoadout(campaignProgress, campaignProgress.skin));
+}
+// Each menu sign contains a hand-drawn miniature using the same actual game
+// sprites, board palette and rail geometry, rather than abstract generic icons.
+function paintHomeMenuArt(){
+    const visiting=touristMode(),skin=campaignProgress.skin;
+    function landscape(g,sky,ground){box(g,sky,0,0,96,56);box(g,ground,0,39,96,17);}
+    function track(g,y){box(g,'#544b47',0,y,96,11);for(let x=2;x<96;x+=9)box(g,'#b28e69',x,y,4,11);box(g,'#d7c6a9',0,y+1,96,2);box(g,'#e5d4ba',0,y+8,96,2);}
+    function miniTrain(g,x,y,w=54,h=36,id=0){g.drawImage(trainSprite(0,id,skin),x,y,w,h)}
+    function pixelPin(g,x,y,col){box(g,'#282e3a',x-4,y-5,9,10);box(g,col,x-3,y-4,7,7);box(g,'#f1e5c4',x-1,y-2,3,3);box(g,'#282e3a',x,y+5,1,3);}
+    for(const canvas of homeScreen.querySelectorAll('canvas[data-menu-art]')){
+        const g=ctx(canvas),kind=canvas.dataset.menuArt;g.clearRect(0,0,96,56);g.imageSmoothingEnabled=false;
+        if(kind==='play'){
+            landscape(g,visiting?'#9abfa9':'#b8c5c6',visiting?'#71956d':'#7f9692');
+            for(const [x,y,w] of [[4,15,20],[71,8,18],[56,20,19]]){box(g,'#dde0c4',x,y,w,4);box(g,'#dde0c4',x+5,y-3,w-9,3);}
+            if(visiting){poly(g,'#577e68',0,38,19,23,36,37,62,18,96,40);g.drawImage(driverAvatarSprite(touristProfile),25,2,52,52);box(g,'#e2cb94',73,34,11,13);box(g,'#9b7954',75,36,7,1);box(g,'#9b7954',75,40,7,1);}
+            else {g.drawImage(station(0),62,4,32,31);track(g,43);miniTrain(g,6,14,61,41);}
+        }else if(kind==='tourist'){
+            landscape(g,visiting?'#b9c9d4':'#c6d6b8',visiting?'#789294':'#6f9877');
+            poly(g,'#8aaba0',0,41,20,18,48,38,74,14,96,42);box(g,'#729078',2,43,94,13);
+            g.drawImage(driverAvatarSprite(visiting?driverProfile:touristProfile),21,1,54,54);
+            if(visiting){track(g,45);miniTrain(g,59,25,33,22);}else{box(g,'#473c42',72,33,14,19);box(g,'#c39b61',73,34,12,16);box(g,'#ecd696',75,36,8,2);box(g,'#8a6e4c',75,41,8,2);box(g,'#8a6e4c',79,38,2,9);}
+        }else if(kind==='campaigns'){
+            box(g,'#c4c6a3',0,0,96,56);poly(g,'#92a981',0,0,38,0,25,19,43,32,11,54,0,54);poly(g,'#7c9fa7',66,0,96,0,96,56,70,56,79,31,61,23);
+            const route=[[12,39],[35,17],[53,39],[78,13]];
+            for(let i=1;i<route.length;i++){const [x,y]=route[i-1],[u,v]=route[i];g.strokeStyle='#5e5651';g.lineWidth=5;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();g.strokeStyle='#e7d9b6';g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();}
+            for(let i=0;i<route.length;i++)pixelPin(g,...route[i],['#de994e','#6b968b','#d4b15d','#c45c45'][i]);
+        }else if(kind==='online'){
+            landscape(g,'#7997ad','#667b88');track(g,17);track(g,43);miniTrain(g,1,0,51,34,0);miniTrain(g,43,24,51,34,1);box(g,'#293b51',42,19,13,17);box(g,'#abc3c4',47,21,3,12);box(g,'#abc3c4',44,25,9,3);
+        }else if(kind==='workshop'){
+            box(g,'#9b8171',0,0,96,56);for(let y=2;y<38;y+=8)for(let x=(y%16?0:8);x<96;x+=16){box(g,'#79645d',x,y,15,1);box(g,'#79645d',x,y,1,7);}
+            box(g,'#493f44',0,39,96,17);track(g,43);miniTrain(g,3,14,63,42);
+            // Fitted modules have a recognizable pixel wrench, copper gear and workbench.
+            box(g,'#2d323d',71,20,19,22);box(g,'#bd9868',72,21,17,5);box(g,'#d5bb87',75,27,11,2);box(g,'#899fa1',79,11,4,17);box(g,'#899fa1',75,10,5,4);box(g,'#899fa1',83,10,5,4);box(g,'#899fa1',76,26,10,3);box(g,'#f3d16f',74,36,10,5);
+        }
+        // Thin bevel and pixel corner marks are baked into the miniature, not a generic icon container.
+        box(g,'#1c2936',0,0,96,1);box(g,'#1c2936',0,55,96,1);box(g,'#1c2936',0,0,1,56);box(g,'#1c2936',95,0,1,56);
+    }
+    for(const tool of homeScreen.querySelectorAll('.home-tool')){
+        const symbol=tool.querySelector(':scope > span[aria-hidden="true"]');if(!symbol)continue;
+        let c=symbol.querySelector('canvas');if(!c){c=document.createElement('canvas');c.width=28;c.height=24;c.setAttribute('aria-hidden','true');symbol.replaceChildren(c);}
+        const g=ctx(c);g.clearRect(0,0,28,24);g.imageSmoothingEnabled=false;
+        if(tool.id==='homeTutorial'||tool.id==='tutorialMechanics'){
+            box(g,'#1c2633',2,3,24,19);box(g,'#dbbd79',3,4,22,17);box(g,'#f7e1b4',4,5,9,14);box(g,'#f7e1b4',15,5,9,14);box(g,'#856343',13,4,2,17);for(let y=8;y<18;y+=3){box(g,'#7c6959',6,y,5,1);box(g,'#7c6959',17,y,5,1);}
+            if(tool.id==='tutorialMechanics'){box(g,'#294d51',18,12,10,10);box(g,'#b4d2b2',19,13,8,8);box(g,'#335c5e',22,14,2,6);box(g,'#335c5e',20,16,6,2);}
+        }else if(tool.id==='homeProfile'){g.drawImage(trainSprite(0,0,skin),0,1,28,19);box(g,'#ad824a',6,20,16,3);box(g,'#ffe19a',7,20,14,1);}
+        else if(tool.id==='homeSettings'){for(const [y,x] of [[5,8],[12,17],[19,12]]){box(g,'#8095a1',3,y,22,2);box(g,'#e4be75',x,y-2,5,6);box(g,'#f8e0a6',x,y-2,5,1);}}
+    }
 }
 function animateHomeTrain(){
     if(quiet)return;
@@ -101,6 +148,7 @@ function animateHomeTrain(){
 // entry against the Android manifest. The remote feed only carries a published
 // Play version, never code, URLs, account information or installation IDs.
 const releaseHistory=Object.freeze([
+    {code:29,version:'0.8.8',pl:['Nowy samouczek na prawdziwej planszy prowadzi krok po kroku do pierwszego udanego przejazdu.','Menu główne w stylu kolejowych tablic z ilustracjami pixel art.','Turysta wyróżniony w menu, z niezależnym profilem, własnym awatarem i cywilnymi strojami.'],en:['New playable tutorial guides you step by step through your first successful journey.','Railway sign-inspired main menu with original pixel-art illustrations.','Prominent Tourist mode with a separate avatar profile and civilian outfits.']},
     {code:28,version:'0.8.7',pl:['Stacje pasażerskie: otwieraj i zamykaj drzwi w odpowiednich oknach czasowych.','Terminal kontenerowy: zmieść na wagonie wszystkie kontenery, obracaj je i korzystaj z dźwigu.','Układanki rosną od 3 do 8 kontenerów. W trybie Turysta nadal bez presji czasu.'],en:['Passenger stations: open and close doors in the correct time windows.','Container terminal: use the crane to fit and rotate every container onto the wagon.','Loading puzzles grow from 3 to 8 containers. Tourist mode remains free of time pressure.']},
     {code:27,version:'0.8.6',pl:['Tryb Turysta: bez odliczania do startu, ręczne wypuszczanie każdego składu i dowolne zatrzymywanie.','Wszystkie regiony dostępne od początku; trasy w każdym regionie odblokowują się kolejno.','Osobny lokalny postęp bez rankingu i wpływu na normalną kampanię, walutę lub nagrody.'],en:['Tourist mode: no departure countdown, manually dispatch every train and stop or resume as often as you like.','Every region is available from the start; routes within each region unlock in order.','Separate local progress, no ranking or changes to standard campaign rewards, currency or progression.']},
     {code:26,version:'0.8.5',pl:['35 nowych, szczegółowych pocztówek regionalnych, w tym Parowozownia Wolsztyn.','Wolsztyn na rzeczywistych trasach z Poznania i do Leszna; osobna historyczna karta dawnego dworca Leszna.','Nowe plansze z różnymi kształtami objazdów: większość bez pętli, część z pętlą.','Zachowane dotychczasowe plansze, rekordy, zakupy i postępy, także w kopii kampanii.'],en:['35 new detailed regional postcards, including the Wolsztyn steam locomotive depot.','Wolsztyn on real railway connections from Poznań and to Leszno; a historic fact card about the old Leszno station.','New boards with varied detour shapes: most are branch-only, some permit a loop.','Existing boards, records, purchases and progress are preserved, including campaign backup.']},
@@ -203,7 +251,8 @@ window.addEventListener('message',e=>{
     if(homeVisible())releaseHome();
 });
 
-function showHome(){
+function showHome(skipCloud=false){
+    if(onboarding){finishTutorial(true);return;}
     clearPracticeLink();
     if(modal.open)modal.close();
     showMobileMenu(false);paused=true;onlineAccumulator=0;syncPlayback();
@@ -213,17 +262,27 @@ function showHome(){
     $('#homeRoutes').textContent=total.completed+'/'+total.total;
     $('#homeStars').textContent='★ '+total.stars+'/'+(total.total*3);
     $('#homeCollection').textContent=collectionCount(campaignProgress)+'/'+locomotiveCollection.length;
+    const visiting=touristMode();
     updateWorkshopHome();
-    updateCollectionNotice();
-    window.SwitchyardOnline?.cloudLabel?.();if(!touristMode())window.SwitchyardOnline?.campaignChanged?.();
+    if(!visiting)updateCollectionNotice();
+    $('#homeTourist').disabled=onlineActive();
+    $('#homeTourist').setAttribute('aria-pressed',String(visiting));
+    $('#homeTouristTitle').textContent=tr(visiting?'Wróć do trybu maszynisty':'Tryb turysty');
+    $('#homeTouristHint').textContent=tr(visiting?'Twoje kolejowe postępy czekają':'Zwiedzaj wszystkie regiony bez presji czasu');
+    homeScreen.classList.toggle('tourist-home',visiting);
+    $('#homeCollection').parentElement.hidden=visiting;
+    $('#homeWorkshop').hidden=visiting;
+    $('#homeProfile').hidden=visiting;
+    window.SwitchyardOnline?.cloudLabel?.();if(!touristMode()&&skipCloud!==true)window.SwitchyardOnline?.campaignChanged?.();
     const country=countryById(gameCountry);
     $('#homeCountry').textContent=country.flag+' '+tr(country.name)+' ▾';
-    $('#homeCountry').disabled=onlineActive();
-    paintDriverHome();
-    $('#homeCampaignHint').textContent=(touristMode()?tr('Turysta')+' · ':'')+country.cities.map(tr).join(' → ');
-    $('#homePlayLabel').textContent=tr(hasProgress()?'Kontynuuj':'Zagraj');
+    $('#homeCountry').disabled=onlineActive();$('#homeTutorial').disabled=onlineActive();
+    paintDriverHome();paintHomeMenuArt();
+    $('#homeCampaigns strong').textContent=tr(visiting?'Mapa podróży':'Kampanie');
+    $('#homeCampaignHint').textContent=(visiting?tr('Turysta')+' · ':'')+country.cities.map(tr).join(' → ');
+    $('#homePlayLabel').textContent=tr(visiting?(playTotals().completed||playClassicStars().length||moves||mode==='run'?'Kontynuuj zwiedzanie':'Zwiedzaj'):(hasProgress()?'Kontynuuj':'Zagraj'));
     const last=playLast();
-    $('#homePlayHint').textContent=onlineActive()?tr('Wróć do wyzwania'):['count','run'].includes(mode)?tr('Wznów bieżącą trasę'):hasProgress()&&last?.id&&last.id!=='classic'&&campaignById(last.id)?(campaignRouteInfo(gameCountry,last.id,Math.max(0,Math.min(last.stage,playUnlocked(last.id))))?.name||tr(campaignCity(last.id))):tr(hasProgress()?'Wróć na swoją trasę':'Twój pierwszy odjazd');
+    $('#homePlayHint').textContent=onlineActive()?tr('Wróć do wyzwania'):['count','run'].includes(mode)?tr('Wznów bieżącą trasę'):hasProgress()&&last?.id&&last.id!=='classic'&&campaignById(last.id)?(campaignRouteInfo(gameCountry,last.id,Math.max(0,Math.min(last.stage,playUnlocked(last.id))))?.name||tr(campaignCity(last.id))):tr(visiting?'Wybierz trasę lub zwiedzaj od początku':hasProgress()?'Wróć na swoją trasę':'Twój pierwszy odjazd');
     homeScreen.scrollTop=0;
     paintHomeTrain();if(homeVisits===1)animateHomeTrain();
     $('#homePlay').focus({preventScroll:true});releaseHome();
@@ -243,28 +302,106 @@ function resumeCurrent(){
     else if(mode==='ready'&&!onlineActive())reset(level,practice,l);
     else {dismiss();resize();}
 }
-function openTutorial(){
-    show(tr('Pierwszy odjazd'),'<div class="tutorial-steps">1 / 2</div><p id="tutorialHint" aria-live="polite">'+tr('Doprowadź pociąg do stacji. Dotknij środkowego toru, aby go obrócić.')+'</p>'+
-        '<div class="tutorial-demo" id="tutorialDemo"><div class="tutorial-tile"><span class="tutorial-track"></span></div><button id="tutorialRotate" class="tutorial-tile tutorial-button tutorial-wrong" aria-label="'+tr('Obróć tor')+'"><span class="tutorial-track"></span></button><div class="tutorial-tile"><span class="tutorial-track"></span></div><div class="tutorial-station" aria-hidden="true">★</div><div class="tutorial-loco" aria-hidden="true"><canvas id="tutorialTrain"></canvas></div></div>'+
-        '<p>'+tr(touchControls?'Dotknij krótko, aby obrócić w prawo. Przytrzymaj tor, aby obrócić w lewo.':'Kliknij lewym przyciskiem, aby obrócić w prawo, prawym w lewo.')+'</p><p>'+tr('Uwaga, w normalnej grze pierwszy obrót uruchamia zegar.')+'</p><button id="tutorialDepart" class="key gold" disabled>'+tr('Odjazd')+'</button><button id="tutorialStart" class="key gold" hidden>'+tr('Ruszajmy!')+'</button>'+choice('tutorialSkip',tr('Pomiń samouczek'),false)+choice('tutorialRules',tr('Szczegółowe zasady'),false)+choice('tutorialMechanics',guideLang(lessonText('Instruktaże mechanik','Mechanic guides')),false));
-    const art=$('#tutorialTrain');art.width=60;art.height=40;ctx(art).drawImage(trainSprite(0,0,campaignProgress.skin),0,0);
-    let aligned=false;
-    bindTurnGesture($('#tutorialRotate'),()=>{
-        aligned=!aligned;$('#tutorialRotate').classList.toggle('tutorial-wrong',!aligned);$('#tutorialRotate').setAttribute('aria-pressed',String(aligned));
-        $('#tutorialDepart').disabled=!aligned;
-        $('#tutorialHint').textContent=tr(aligned?'Świetnie! Tory połączone. Naciśnij Odjazd.':'Doprowadź pociąg do stacji. Dotknij środkowego toru, aby go obrócić.');
-        $('.tutorial-steps').textContent=aligned?'2 / 2':'1 / 2';
-    });
-    $('#tutorialDepart').onclick=()=>{
-        if(!aligned)return;
-        $('#tutorialRotate').disabled=true;$('#tutorialDemo').classList.add('departed');$('#tutorialDepart').hidden=true;
-        $('#tutorialHint').textContent=tr('Pociąg dotarł do stacji! W grze zbierasz punkty i gwiazdki, a na trudniejszych planszach także obsługujesz rozjazdy.');$('#tutorialHint').classList.add('done');
-        rememberTutorial();$('#tutorialStart').hidden=false;$('#tutorialStart').focus({preventScroll:true});
-    };
-    $('#tutorialStart').onclick=()=>{rememberTutorial();resumeCurrent()};
-    $('#tutorialSkip').onclick=()=>{rememberTutorial();resumeCurrent()};
-    $('#tutorialRules').onclick=()=>help(openTutorial);
-    $('#tutorialMechanics').onclick=()=>mechanicLibrary(undefined,openTutorial);
+// A real, small, deterministic training board with an actual connected bend.
+// No normal progression, records, country selection, or online state is used.
+function tutorialBoard(){
+    const grid=Array(24).fill('.');
+    const path=[6,7,8,14,15,16,17],turns='5520555';
+    for(let i=0;i<path.length;i++)grid[path[i]]=turns[i];
+    grid[7]='4';grid[8]='3';grid[14]='3';
+    return {w:6,h:4,start:1,m:3,services:[{path,turns,end:2}],detour:null,bonus:null,gate:null,sw:null,grid:grid.join('')};
+}
+// Capture the dormant game, not its durable save. Returning from a replay
+// restores even a paused moving train, including occupancy and task progress.
+function captureTutorialRun(){
+    const prior={level,l,tiles,terrain,mode,moves,hints,remaining,limit,speed,elapsed,stageT,originalPlanningLimit,departureRemaining,scoreReference,
+        occupied,fleet,issue,culprit,finished,practice,focused,effect,stationVisited,bridgeOpen,newRecord,campaignId,campaignStage,difficulty,
+        previousDifficulty,newRewards,revealedRewards:new Set(revealedRewards),newRegions,onlineAccumulator,playbackRate,operation,streetTraffic,streetArt,
+        rotated:new Map(rotated),runWorkshop,zoomed};
+    return ()=>{({level,l,tiles,terrain,mode,moves,hints,remaining,limit,speed,elapsed,stageT,originalPlanningLimit,departureRemaining,scoreReference,
+        occupied,fleet,issue,culprit,finished,practice,focused,effect,stationVisited,bridgeOpen,newRecord,campaignId,campaignStage,difficulty,
+        previousDifficulty,newRewards,revealedRewards,newRegions,onlineAccumulator,playbackRate,operation,streetTraffic,streetArt,rotated,runWorkshop,zoomed}=prior);};
+}
+const tutorialMoves=[
+    {tile:17,sign:0,need:5},
+    {tile:7,sign:1,need:5},
+    {tile:8,sign:-1,need:2},
+    {tile:14,sign:1,need:0}
+];
+function tutorialDirective(){
+    if(onboarding.failed)return tr('Spróbuj ponownie — połącz podświetlone tory.');
+    const right=touchControls?'Dotknij krótko tor, aby obrócić w prawo.':'Kliknij podświetlony tor lewym przyciskiem (obrót w prawo).';
+    if(onboarding.wrongDirection&&onboarding.step===2)return tr(touchControls?'Przytrzymaj tor dłużej — krótki dotyk obraca w prawo.':'Użyj prawego przycisku myszy albo Shift+Enter, aby obrócić w lewo.');
+    return [
+        tr(touchControls?'Pociąg A jedzie do stacji A. Dotknij podświetlonego toru przy stacji.':'Pociąg A jedzie do stacji A. Kliknij podświetlony tor przy stacji.'),
+        tr(right)+' '+tr('Ustaw tor na wprost.'),
+        tr(touchControls?'Przytrzymaj podświetlony zakręt, aby obrócić go w lewo.':'Kliknij prawym przyciskiem podświetlony zakręt, aby obrócić go w lewo.'),
+        tr(right)+' '+tr('Połącz drugi zakręt.'),
+        tr('Wszystkie tory połączone. Naciśnij Odjazd.'),
+        tr('Obserwuj, jak pociąg dojeżdża do stacji.'),
+        tr('Udało się! Pociąg dotarł do stacji.')
+    ][onboarding.step];
+}
+function syncTutorialStep(focus=false){
+    const active=!!onboarding,guide=$('#tutorialGuide'),skip=$('#tutorialSkip'),done=$('#tutorialStart');
+    document.body.classList.toggle('onboarding',active);
+    guide.hidden=!active;skip.hidden=!active;done.hidden=!active||(!onboarding.failed&&onboarding.step!==6);
+    if(!active)return;
+    const complete=onboarding.step===6,launch=onboarding.step===4,step=tutorialMoves[onboarding.step];
+    const label=complete?'✓':Math.min(5,onboarding.step+1)+' / 5';
+    $('#tutorialStep').textContent=label;
+    const message=tutorialDirective();if($('#tutorialHint').textContent!==message)$('#tutorialHint').textContent=message;
+    $('#tutorialKeyboard').hidden=touchControls||!step||step.sign===0;
+    $('#tutorialKeyboard').textContent=tr('Klawiatura: Enter w prawo, Shift+Enter w lewo.');
+    done.textContent=onboarding.failed?tr('Spróbuj ponownie'):onboarding.continueGame?tr('Ruszajmy!'):tr('Wróć do menu');
+    skip.textContent=tr(onboarding.continueGame?'Pomiń samouczek':'Wyjdź z samouczka');
+    $('#go').disabled=!launch;
+    $('#go').hidden=complete||onboarding.failed;
+    $('#go').classList.toggle('tutorial-target',launch);
+    for(const cell of board.querySelectorAll('button[data-i]')){
+        const target=!!step&&Number(cell.dataset.i)===step.tile;
+        cell.classList.toggle('tutorial-target',target);
+        cell.disabled=!target;
+        if(target)cell.setAttribute('aria-current','step');else cell.removeAttribute('aria-current');
+    }
+    if(focus){
+        const target=step?board.querySelector('[data-i="'+step.tile+'"]'):launch?$('#go'):complete||onboarding.failed?done:null;
+        target?.focus({preventScroll:true});
+    }
+}
+function restartTutorial(){
+    if(!onboarding)return;
+    onboarding.step=0;onboarding.failed=false;onboarding.wrongDirection=false;
+    reset(0,true,tutorialBoard());syncTutorialStep(true);
+}
+function openTutorial(continueGame=false){
+    if(onlineActive()||onboarding)return;
+    cancelAnimationFrame(mechanicGuideFrame);
+    onboarding={step:0,failed:false,continueGame:continueGame===true,restore:captureTutorialRun()};
+    campaignId=null;campaignStage=0;
+    document.body.classList.add('onboarding');
+    restartTutorial();
+}
+function finishTutorial(forceHome=false){
+    if(!onboarding)return;
+    const previous=onboarding;
+    onboarding=null;rememberTutorial();clearTimeout(tipTimeout);
+    previous.restore();
+    // Restore the actual prior board and HUD; no saved route is written.
+    syncTutorialStep();
+    $('#go').hidden=false;$('#go').classList.remove('tutorial-target');
+    document.body.dataset.theme=currentTheme();
+    $('#difficulty').disabled=onlineActive();$('#shuffle').disabled=onlineActive()||!!campaignId;
+    $('#difficulty').dataset.mode=difficulty;$('#difficultyName').textContent=tr(offlineDifficulties[difficulty].name);
+    $('#difficulty').setAttribute('aria-label',tr('Poziom trudności: ')+tr(offlineDifficulties[difficulty].name)+tr('. Zmień trudność'));
+    $('#moves').hidden=fleet.length>1;$('#dispatch').hidden=fleet.length===1;
+    $('#queue').innerHTML=fleet.map(f=>'<span id="car'+f.id+'" class="car"></span>').join('');
+    $('#levelLabel').textContent=stageName();lettering($('#num'),pad(stageIndex()+1),'#fff3d3');lettering($('#total'),'/'+stageCount(),'#a6b8d2');
+    $('#levels').title=tr('Plansza ')+l.w+' × '+l.h+' · '+tr('Kampanie i trening');
+    $('#levels').setAttribute('aria-label',stageName()+' '+(stageIndex()+1)+' / '+stageCount()+'. '+$('#levels').title);
+    terrain=fixedBoard(l,tiles,level,portrait,currentTheme());timerIcon='';
+    updateNamedRoute();updateMission();updateNumbers();updateQueue();syncOperation();layout();action();timer();defaultTip();paint();
+    if(previous.continueGame&&!forceHome)resumeCurrent();else showHome(true);
 }
 function campaignCity(id){return internationalCountryMaps[gameCountry].places[campaignList.findIndex(c=>c.id===id)]?.city||''}
 function countryPicker(back=showHome){
@@ -289,21 +426,23 @@ function countryPicker(back=showHome){
 function paintDriverHome(){
     const canvas=$('#homeDriverArt');
     canvas.width=64;canvas.height=64;
-    ctx(canvas).drawImage(driverAvatarSprite(driverProfile),0,0);
-    $('#homeDriverName').textContent=driverName(driverProfile);
-    $('#homeDriver').setAttribute('aria-label',tr('Twój profil'));
+    const visiting=touristMode(),profile=visiting?touristProfile:driverProfile;
+    ctx(canvas).drawImage(driverAvatarSprite(profile),0,0);
+    $('#homeDriverName').textContent=visiting?touristName(profile):driverName(profile);
+    $('#homeAvatarRole').textContent=tr(visiting?'Profil turysty':'Profil maszynisty');
+    $('#homeDriver').setAttribute('aria-label',tr(visiting?'Profil turysty':'Twój profil'));
 }
 function driverPicker(back=showHome){
-    const draft={...driverProfile};
-    const names={title:['Bez określenia','Maszynistka (ona)','Maszynista (on)'],face:['Okrągła','Kwadratowa','Owalna','Sercowata'],hair:['Krótkie','Zaczesane','Kręcone','Długie','Bez włosów','Bob','Warkocze','Kucyk'],skin:['Jasna','Ciepła','Opalona','Brązowa','Ciemna'],hairColor:['Brązowe','Kasztanowe','Czarne','Śliwkowe','Blond','Rude','Siwe','Białe'],facialHair:['Brak','Krótki zarost','Wąsy','Broda'],accessory:['Brak','Okulary','Piegi']};
+    const visiting=touristMode(),draft={...(visiting?touristProfile:driverProfile)};
+    const names={title:visiting?['Bez określenia','Turystka (ona)','Turysta (on)']:['Bez określenia','Maszynistka (ona)','Maszynista (on)'],face:['Okrągła','Kwadratowa','Owalna','Sercowata'],hair:['Krótkie','Zaczesane','Kręcone','Długie','Bez włosów','Bob','Warkocze','Kucyk'],skin:['Jasna','Ciepła','Opalona','Brązowa','Ciemna'],hairColor:['Brązowe','Kasztanowe','Czarne','Śliwkowe','Blond','Rude','Siwe','Białe'],facialHair:['Brak','Krótki zarost','Wąsy','Broda'],accessory:['Brak','Okulary','Piegi']};
     const options=(key,label)=>'<fieldset class="driver-options"><legend>'+tr(label)+'</legend><div>'+driverAppearance[key].map((id,i)=>'<button type="button" class="driver-option" data-driver-key="'+key+'" data-driver-value="'+id+'" aria-pressed="'+(draft[key]===id)+'">'+(key==='skin'||key==='hairColor'?'<span class="skin-dot '+(key==='skin'?'skin-':'hair-')+id+'" aria-hidden="true"></span>':'')+tr(names[key][i])+'</button>').join('')+'</div></fieldset>';
-    const uniforms=driverUniforms.map(uniform=>{
-        const progress=driverUniformProgress(uniform),country=countryById(uniform.country);
+    const uniforms=(visiting?touristOutfits:driverUniforms).map(uniform=>{
+        const progress=visiting?{unlocked:true,value:0}:driverUniformProgress(uniform),country=uniform.country?countryById(uniform.country):null;
         return '<button class="driver-uniform '+(progress.unlocked?'':'locked')+'" data-uniform="'+uniform.id+'" aria-pressed="'+(draft.uniform===uniform.id)+'" '+(progress.unlocked?'':'disabled')+'><canvas width="64" height="64" aria-hidden="true"></canvas><strong>'+(country?country.flag+' ':'')+tr(uniform.name)+'</strong><small>'+(uniform.goal?progress.value+'/'+uniform.goal+' '+tr('tras'):tr('Dostępny'))+'</small></button>';
     }).join('');
-    show(tr('Twój profil'),'<div class="driver-hero"><canvas id="driverPreview" width="64" height="64" aria-hidden="true"></canvas><div><label for="driverName">'+tr('Imię postaci')+'</label><input id="driverName" maxlength="24" autocomplete="off" placeholder="'+tr('Imię postaci')+'"><small>'+tr('Imię i awatar pozostają na tym urządzeniu.')+'</small></div></div>'+
+    show(tr(visiting?'Profil turysty':'Twój profil'),'<div class="driver-hero'+(visiting?' tourist-hero':'')+'"><canvas id="driverPreview" width="64" height="64" aria-hidden="true"></canvas><div><label for="driverName">'+tr('Imię postaci')+'</label><input id="driverName" maxlength="24" autocomplete="off" placeholder="'+tr('Imię postaci')+'"><small>'+tr(visiting?'Twój turysta ma osobny wygląd i imię, zapisane tylko na tym urządzeniu.':'Imię i awatar pozostają na tym urządzeniu.')+'</small></div></div>'+
         options('title','Jak Cię nazywać?')+options('face','Kształt twarzy')+options('skin','Karnacja')+options('hair','Fryzura')+options('hairColor','Kolor włosów')+options('facialHair','Zarost')+options('accessory','Dodatki')+
-        '<h3>'+tr('Garderoba')+'</h3><p>'+tr('Zdobywaj stroje z epok kolejowych w każdym kraju. Odblokowane stroje możesz nosić wszędzie.')+'</p><div class="driver-wardrobe">'+uniforms+'</div>'+
+        '<h3>'+tr('Garderoba')+'</h3><p>'+tr(visiting?'Wybierz swobodny strój na podróż. Garderoba maszynisty pozostaje bez zmian.':'Zdobywaj stroje z epok kolejowych w każdym kraju. Odblokowane stroje możesz nosić wszędzie.')+'</p><div class="driver-wardrobe">'+uniforms+'</div>'+
         choice('saveDriver',tr('Zapisz profil'))+choice('driverBack',tr('Wróć do menu'),false),back);
     $('#driverName').value=draft.name;
     function draw(){
@@ -317,9 +456,30 @@ function driverPicker(back=showHome){
     }
     modal.querySelectorAll('[data-driver-key]').forEach(button=>button.onclick=()=>{draft[button.dataset.driverKey]=button.dataset.driverValue;draw()});
     modal.querySelectorAll('[data-uniform]:enabled').forEach(button=>button.onclick=()=>{draft.uniform=button.dataset.uniform;draw()});
-    $('#saveDriver').onclick=()=>{draft.name=$('#driverName').value;driverProfile=saveDriver(draft);showHome()};
+    $('#saveDriver').onclick=()=>{draft.name=$('#driverName').value;if(visiting)touristProfile=saveTouristProfile(draft);else driverProfile=saveDriver(draft);showHome()};
     $('#driverBack').onclick=showHome;
     draw();
+}
+function prepareModeRoute(){
+    const last=playLast();
+    if(last?.id==='classic'||(!last&&gameCountry==='pl'&&playClassicStars().length)){
+        const stage=Math.min(last?.stage??playClassicStars().length,playClassicStars().length,levels.length-1);
+        campaignId=null;if(touristMode())rememberPlayRoute('classic',stage);reset(stage,false);
+    }else{
+        const route=last&&playAvailable(last.id)?last:playResume();
+        campaignId=route.id;campaignStage=Math.min(route.stage,playUnlocked(route.id));
+        if(touristMode())rememberPlayRoute(campaignId,campaignStage);
+        reset(campaignById(campaignId).tiers[campaignStage],false);
+    }
+}
+function toggleHomeTourist(){
+    if(!homeVisible()||onlineActive())return;
+    const target=touristMode()?driverDifficulty:'tourist';
+    const apply=()=>{difficulty=target;save();withoutMechanicIntro(()=>{prepareModeRoute();showHome()})};
+    if(mode==='count'||mode==='run'||mode==='ready'&&moves>0){
+        show(tr('Zmienić tryb gry?'),'<p>'+tr('Zmiana trybu rozpocznie trasę od nowa i przełączy osobne postępy. Dotychczasowe zapisane wyniki pozostaną.')+'</p>'+choice('switch-mode',tr('Zmień tryb'))+choice('cancel-mode',tr('Wróć'),false),showHome);
+        $('#switch-mode').onclick=apply;$('#cancel-mode').onclick=showHome;
+    }else apply();
 }
 function homeSettings(){
     show(tr('Ustawienia'),'<p>'+tr('Dźwięk')+': '+tr(sound?'Włączony':'Wyłączony')+'</p>'+choice('homeSound',tr(sound?'Wyłącz dźwięk':'Włącz dźwięk'),false)+
@@ -397,6 +557,7 @@ function startCampaign(id,stage){
     reset(c.tiers[stage],false);
 }
 function startChallenge(config){
+    if(onboarding)return;
     if(!config||!Number.isInteger(config.level)||config.level<0||config.level>=levels.length||
         !Number.isInteger(config.seed)||config.seed<0||config.seed>0xffffffff||!Object.hasOwn(difficulties,config.difficulty)||
         typeof config.id!=='string')throw new Error('Invalid challenge');
@@ -562,11 +723,14 @@ try{
         if(Array.isArray(s.records))records=s.records.slice(0,levels.length).map(n=>Number.isSafeInteger(n)&&n>0?n:0);
         sound=s.sound!==false;
         if(Object.hasOwn(offlineDifficulties,s.difficulty))difficulty=s.difficulty;
+        if(Object.hasOwn(difficulties,s.driverDifficulty))driverDifficulty=s.driverDifficulty;
+        else if(Object.hasOwn(difficulties,difficulty))driverDifficulty=difficulty;
         level=Math.min(stamps.length,levels.length-1);
     }
 }catch{}
 function save(){
-    try{localStorage.setItem(storeKey,JSON.stringify({stars:stamps,sound,difficulty:previousDifficulty||difficulty,records}))}catch{}
+    const preferred=previousDifficulty||difficulty;if(Object.hasOwn(difficulties,preferred))driverDifficulty=preferred;
+    try{localStorage.setItem(storeKey,JSON.stringify({stars:stamps,sound,difficulty:preferred,driverDifficulty,records}))}catch{}
 }
 function enableAudio(){
     if(!sound)return;
@@ -595,6 +759,7 @@ function showMessage(s,delay=0){
     if(delay)tipTimeout=setTimeout(defaultTip,delay);
 }
 function defaultTip(){
+    if(onboarding){syncTutorialStep();return;}
     let s=touchControls?tr('Dotknij: obrót w prawo. Przytrzymaj: obrót w lewo. Pierwszy ruch włącza zegar.'):tr('Kliknij tor, aby go obrócić. Pierwszy ruch włącza zegar.');
     if(mode==='count')s=tr('Połącz tory od parowozu do stacji.');
     if(l.sw)s=tr('Żółty rozjazd ma dwa ustawienia. Turkusowe kropki wskazują czynny tor.');
@@ -647,7 +812,7 @@ function reset(n=level,training=practice,boardData=null){
     $('#shuffle').disabled=onlineActive()||!!campaignId;
     document.body.dataset.theme=currentTheme();
     landscape();
-    const settings=playTimetable(n,difficulty);
+    const settings=onboarding?{limit:0,speed:1.55,spacing:99}:playTimetable(n,difficulty);
     const name=tr(offlineDifficulties[difficulty].name);
     $('#difficulty').dataset.mode=difficulty;
     $('#difficultyName').textContent=name;
@@ -664,7 +829,7 @@ function reset(n=level,training=practice,boardData=null){
     fleet=makeFleet(settings.spacing);occupied=new Map();finished=false;
     const task=campaignId&&!practice&&!onlineActive()?campaignOperation(l,campaignId,campaignStage):null;
     operation=task?{...task,phase:task.kind==='crossing'?'open':'approach',penalty:false,deadline:0,stopAt:0}:null;
-    scoreReference=!onlineActive()?campaignScoreReference(l,originalPlanningLimit,{mountain:mountainMission(),operation:task}):null;
+    scoreReference=!onlineActive()&&!onboarding?campaignScoreReference(l,originalPlanningLimit,{mountain:mountainMission(),operation:task}):null;
     streetTraffic=operation?.road?createStreetTraffic(l,operation.road,S):null;
     streetArt=streetTraffic?streetSurface(l,streetTraffic):null;
     culprit=0;issue='';
@@ -683,10 +848,11 @@ function reset(n=level,training=practice,boardData=null){
     $('#levels').title=tr('Plansza ')+l.w+' × '+l.h+' · '+tr('Kampanie i trening');
     $('#levels').setAttribute('aria-label',stageName()+' '+(stageIndex()+1)+' / '+stageCount()+'. '+(currentRouteInfo()?.name||'')+' '+$('#levels').title);
     updateNumbers();
-    syncPlayback();layout();defaultTip();action();timer();paint();
-    maybeMechanicIntro();
+    syncPlayback();if(onboarding)syncTutorialStep();layout();defaultTip();action();timer();paint();
+    if(onboarding)syncTutorialStep(true);else maybeMechanicIntro();
 }
 function retry(){
+    if(onboarding){restartTutorial();return;}
     if(onlineActive()&&challengeConfig.rules===3&&!(challengeConfig.family&&challengeConfig.kind==='daily')){window.SwitchyardOnline.restart();return;}
     reset(level,practice,l);
 }
@@ -720,6 +886,7 @@ function action(){
     $('#go').setAttribute('aria-label',moving?tr('Pauza'):tr('Odjazd'));
     $('#go').title=moving?tr('Pauza (spacja)'):tr('Wyślij pociąg (spacja)');
     $('#go').disabled=mode==='won'||mode==='lost';
+    if(onboarding)syncTutorialStep();
 }
 function timer(){
     const moving=mode==='run'||mode==='won'||mode==='lost';
@@ -784,7 +951,7 @@ function layout(){
     let was=portrait;
     portrait=w/h<.91;
     // Give longer routes more of the screen while keeping controls reachable.
-    const density=Math.min(1,(l.w-7)/11);
+    const density=Math.max(0,Math.min(1,(l.w-7)/11));
     let u=Math.min(h/(900+235*density),portrait?w/(555+85*density):w/815,1.42);
     if(small)u=Math.max(.405,u);
     document.documentElement.style.setProperty('--unit',u+'px');
@@ -794,11 +961,12 @@ function layout(){
     header.style.height=(compact?44:Math.max(portrait?38:26,(small?72:95-24*density)*u))+'px';
     const style=compact?getComputedStyle(app):null;
     const chrome=compact?4*parseFloat(style.rowGap)+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom):80*u+(portrait?7:18);
-    const toolsSpace=!compact&&w<=h?settings.offsetHeight+17*u:0;
+    const toolsSpace=!compact&&w<=h&&!onboarding?settings.offsetHeight+17*u:0;
+    const tutorialSpace=onboarding?$('#tutorialGuide').offsetHeight+(compact?parseFloat(style.rowGap):6*u):0;
     const operationSpace=operation?$('#operationBar').offsetHeight+(compact?parseFloat(style.rowGap):6*u):0;
     const raceSpace=$('#raceStatus').hidden?0:$('#raceStatus').offsetHeight+(compact?parseFloat(style.rowGap):6*u);
     const touristSpace=$('#touristControls').hidden?0:$('#touristControls').offsetHeight+(compact?parseFloat(style.rowGap):6*u);
-    const spare=Math.max(1,h-raceSpace-touristSpace-toolsSpace-$('#controls').offsetHeight-hud.offsetHeight-header.offsetHeight-$('.tip').offsetHeight-chrome-operationSpace);
+    const spare=Math.max(1,h-raceSpace-touristSpace-tutorialSpace-toolsSpace-$('#controls').offsetHeight-hud.offsetHeight-header.offsetHeight-$('.tip').offsetHeight-chrome-operationSpace);
     const x=l.w*S,y=l.h*S;
     const fitScale=portrait?Math.min(w*.95/(y+26),spare/(x+148)):Math.min(w*.99/(x+159),spare/(y+26));
     const a=portrait?y:x,b=portrait?x:y;
@@ -844,6 +1012,7 @@ function layout(){
         board.append(cell);
         nameCell(i);
     });
+    if(onboarding)syncTutorialStep();
     if(was!==portrait){
         terrain=fixedBoard(l,tiles,level,portrait,currentTheme());
         defaultTip();
@@ -879,13 +1048,20 @@ function nameCell(i){
     const c=board.querySelector('[data-i="'+i+'"]');
     if(!c)return;
     const dir=[tr('góra'),tr('prawo'),tr('dół'),tr('lewo')],a=(tiles[i]+Number(portrait))%4,b=(a+(tiles[i]<4?1:2))%4;
-    c.disabled=occupied.has(i)||i===l.gate?.bridge;
+    c.disabled=occupied.has(i)||i===l.gate?.bridge||!!onboarding&&tutorialMoves[onboarding.step]?.tile!==i;
     const taskLabel=i===operation?.tile?tr('Zadanie kolejowe')+' · '+operationName()+'. ':'';
     const label=i===l.gate?.left||i===l.gate?.right?tr('Rozjazd przy kluczu. '):mountainMission()&&i===l.detour.marker?tr('Wymagany przystanek pociągu ')+letters[l.detour.train]+'. ':i===l.bonus?tr('Stacja premiowa. '):i===l.gate?.key?tr('Klucz do stacji ')+letters[l.gate.to]+(bridgeOpen?tr(' zebrany. '):tr('. Zbiera skład ')+letters[l.gate.from]+'. '):
         i===l.gate?.bridge?(bridgeOpen?tr('Most otwarty. '):tr('Most zamknięty. '))+tr('Stacja ')+letters[l.gate.to]+'. ':'';
     c.setAttribute('aria-label',taskLabel+label+tr('Rząd ')+c.style.gridRowStart+tr(', kolumna ')+c.style.gridColumnStart+(l.sw?.[i]?.length===3?tr('. Rozjazd trzydrożny: '):l.sw?.[i]?tr('. Rozjazd: '):tr('. Tor: '))+dir[a]+', '+dir[b]);
 }
 function rotate(i,sign=1,target=null,workshop=false){
+    if(onboarding){
+        const step=tutorialMoves[onboarding.step];
+        if(paused||mode!=='ready'||!step||step.tile!==i||target!==null)return;
+        if(step.sign===0){onboarding.step++;syncTutorialStep(true);return;}
+        if(sign!==step.sign){onboarding.wrongDirection=true;syncTutorialStep(true);return;}
+        onboarding.wrongDirection=false;
+    }
     if(paused||finished||!['ready','count','run'].includes(mode)||occupied.has(i)||i===l.gate?.bridge||tiles[i]<0)return;
     const t=tiles[i];
     let next=t<4?(t+sign+4)%4:9-t;
@@ -901,6 +1077,11 @@ function rotate(i,sign=1,target=null,workshop=false){
     if(target!==null&&!workshop)hints--;
     nameCell(i);moves++;updateNumbers();syncWorkshopControls();
     tone(600,.052,.045,'triangle',0,200);tone(175,.067,.04,'triangle',.04,90);
+    if(onboarding){
+        const step=tutorialMoves[onboarding.step];
+        if(step&&tiles[i]===step.need){onboarding.step++;syncTutorialStep(true)}
+        return;
+    }
     if(mode==='ready'&&!touristMode()){
         mode='count';defaultTip();
     }
@@ -1256,13 +1437,15 @@ function hint(){
     tone(750,.2,.04,'sine',.06,955);
 }
 function depart(){
+    if(onboarding){if(onboarding.step!==4||!solved())return;onboarding.step=5;}
     if(zoomed)setZoom(false);
-    departureRemaining=touristMode()?0:Math.max(0,Math.min(originalPlanningLimit,remaining-(limit-originalPlanningLimit)));
+    departureRemaining=(touristMode()||onboarding)?0:Math.max(0,Math.min(originalPlanningLimit,remaining-(limit-originalPlanningLimit)));
     remaining=0;mode='run';whistle();action();defaultTip();timer();updateQueue();
     if(onlineActive())window.SwitchyardOnline?.racePulse();
 }
 function drive(){
     if(paused)return;
+    if(onboarding&&mode==='run')return;
     if(mode==='run')pauseGame();else if(mode==='count'||mode==='ready'){if(onlineActive())window.SwitchyardOnline?.depart();depart()}
 }
 function incident(f,reason){
@@ -1728,6 +1911,11 @@ function locate(f,d){
 
 function endGame(win){
     mode=win?'won':'lost';effect=stageT;
+    if(onboarding){
+        if(win){onboarding.step=6;rememberTutorial();}
+        else onboarding.failed=true;
+        paused=true;syncTutorialStep(true);paint();return;
+    }
     if(win){
         [392,494,587,784].forEach((f,i)=>tone(f,.38,.07,'triangle',i*.107));
         if(onlineActive()){
@@ -1994,7 +2182,7 @@ function paint(){
             g.rotate(-PI/2);g.drawImage(depot,-35,-49,66,63);
         }else g.drawImage(depot,w+5,by-65);
         g.restore();
-        if(fleet.length>1){
+        if(fleet.length>1||onboarding){
             if(portrait)badge(g,w+40,by-21,f.id,f.arrived);
             else badge(g,w+40,by-48,f.id,f.arrived);
         }
@@ -2032,11 +2220,11 @@ function drawTrain(g,f){
             oval(g,'#fffde8',x+1,y-1,1+t*5,1+t*4);
         }
         g.globalAlpha=1;
-        if(fleet.length>1&&!f.exiting)badge(g,train.x-12*cos(train.angle),train.y-12*sin(train.angle),f.id);
+        if((fleet.length>1||onboarding)&&!f.exiting)badge(g,train.x-12*cos(train.angle),train.y-12*sin(train.angle),f.id);
     }
     if(lost||win){
         const q=locate(f,position);
-        if(!quiet)for(let k=0;k<28;k++){
+        if(!quiet&&!onboarding)for(let k=0;k<28;k++){
             const angle=k*2.39,t=elapsedFx*1.9;
             const u=t*(10+k%8*6);
             const y=sin(angle)*u+21*t*t-26*t;
@@ -2095,19 +2283,9 @@ function chooseDifficulty(back=dismiss){
         '<p>'+(running?tr('Zmiana trudności rozpocznie tę samą planszę od początku.'):tr('Poza trybem Turysta zegar ruszy po pierwszym obrocie toru.'))+'</p>'+
         choice('back',tr('Wróć do gry'),false),back);
     function applyMode(id){
-        const fromHome=homeVisible(),wasTourist=touristMode(),oldId=campaignId,oldStage=campaignStage,oldLevel=level,oldPractice=practice;
+        const fromHome=homeVisible(),wasTourist=touristMode(),oldPractice=practice;
         difficulty=id;save();
-        if(wasTourist!==touristMode()&&!oldPractice){
-            if(oldId&&playAvailable(oldId)){
-                startCampaign(oldId,Math.min(oldStage,playUnlocked(oldId)));
-            }else if(!oldId){
-                startClassic(Math.min(oldLevel,playClassicStars().length,levels.length-1));
-            }else{
-                const last=playLast();
-                if(last?.id==='classic')startClassic(Math.min(last.stage,playClassicStars().length,levels.length-1));
-                else {const route=last&&playAvailable(last.id)?last:playResume();startCampaign(route.id,Math.min(route.stage,playUnlocked(route.id)));}
-            }
-        }else retry();
+        if(wasTourist!==touristMode()&&!oldPractice)prepareModeRoute();else retry();
         if(fromHome){showHome();back()}
     }
     for(const button of modal.querySelectorAll('[data-pace]')){
@@ -2513,6 +2691,7 @@ function bindRewardCards(){
 }
 function rating(){return offlineScoreGrading()?campaignScoreGrade(basePoints().total,scoreReference.total):1+Number(hints===3)+Number(hints===3&&moves<=starLimit())}
 function result(){
+    if(onboarding){syncTutorialStep();return;}
     const win=mode==='won',final=win&&!practice&&!onlineActive()&&stageIndex()===stageCount()-1,ratingNow=rating();
     const nextAllowed=!campaignId||campaignStage+1<=playUnlocked(campaignId);
     const nextRegion=final&&campaignId?campaignList[campaignList.findIndex(c=>c.id===campaignId)+1]:null;
@@ -2601,13 +2780,17 @@ $('#sound').onclick=()=>{
 };
 $('#help').onclick=()=>help();
 $('#gameHome').onclick=showHome;
-$('#homePlay').onclick=()=>hasProgress()?resumeCurrent():openTutorial();
+$('#homePlay').onclick=()=>hasProgress()?resumeCurrent():openTutorial(true);
 $('#homeCampaigns').onclick=()=>picker();
 $('#homeCountry').onclick=()=>countryPicker();
 $('#homeDriver').onclick=()=>driverPicker();
+$('#homeTourist').onclick=toggleHomeTourist;
 $('#homeOnline').onclick=challengePanel;
 $('#homeGoogle').onclick=()=>window.SwitchyardOnline?.openGoogle?.();
-$('#homeTutorial').onclick=openTutorial;
+$('#homeTutorial').onclick=()=>openTutorial(false);
+$('#tutorialMechanics').onclick=()=>mechanicLibrary(undefined,dismiss);
+$('#tutorialSkip').onclick=()=>finishTutorial();
+$('#tutorialStart').onclick=()=>onboarding?.failed?restartTutorial():finishTutorial();
 $('#homeProfile').onclick=()=>profilePicker();
 $('#homeWorkshop').onclick=()=>workshopPicker();
 $('#workshopToggle').onclick=()=>{const panel=$('#workshopPanel');panel.hidden=!panel.hidden;syncWorkshopControls()};
@@ -2679,9 +2862,16 @@ document.addEventListener('fullscreenchange',()=>{
 document.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;
     enableAudio();
+    if(onboarding&&e.code==='Escape'){e.preventDefault();finishTutorial(true);return;}
     if(paused){
         if((e.code==='KeyP'||e.code==='Space')&&$('#continue')){e.preventDefault();dismiss()}
         return;
+    }
+    if(e.shiftKey&&e.code==='Enter'&&e.target.matches('#grid button')){e.preventDefault();rotate(Number(e.target.dataset.i),-1);return;}
+    if(onboarding){
+        if(e.code==='Escape'){e.preventDefault();finishTutorial(true);return;}
+        if(e.code==='KeyR'){e.preventDefault();restartTutorial();return;}
+        if(e.code==='KeyP'||e.code==='KeyH'||e.code.startsWith('Arrow')){e.preventDefault();return;}
     }
     const a=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.code);
     if(a>=0){
@@ -2700,6 +2890,7 @@ document.addEventListener('keydown',e=>{
     if(e.code==='KeyH')hint();
 });
 document.addEventListener('visibilitychange',()=>{
+    if(onboarding){paused=document.hidden||mode==='won'||mode==='lost';last=performance.now();return;}
     if(document.hidden&&['count','run'].includes(mode))pauseGame();
     last=performance.now();
 });
@@ -2775,7 +2966,7 @@ function mechanicsForRun(){
     return ids;
 }
 function maybeMechanicIntro(){
-    if(mechanicGuideSuspended||onlineActive()||mode!=='ready'||homeVisible())return false;
+    if(onboarding||mechanicGuideSuspended||onlineActive()||mode!=='ready'||homeVisible())return false;
     const ids=mechanicsForRun().filter(id=>!mechanicSeen.has(id));if(!ids.length)return false;
     openMechanicGuide(ids,{automatic:true,back:dismiss});return true;
 }
