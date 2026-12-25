@@ -1291,12 +1291,88 @@ function protectWithShield(f,i,from){
 }
 // Campaign operation state is transient; achievements still use the existing
 // best score and capped currency. The board remains fixed across retries.
+const cargoText=(pl,en)=>gameLanguage==='en'?en:pl;
+const cargoColors=['#be503b','#418bb0','#d3a33c','#4f9e77','#8f66a3','#e07e45','#8597bb','#a16e51'];
+function cargoCrateArt(g,x,y,w,h,id){
+    const color=cargoColors[(id-1)%cargoColors.length];
+    bevel(g,x,y,w,h,color,'#fff0c1','#513c35',ink,2);
+    for(let a=x+5;a<x+w-3;a+=4){box(g,'#28233766',a,y+4,1,h-8);box(g,'#fff3cc55',a+1,y+4,1,h-8);}
+    box(g,ink,x+2,y+h-5,w-4,2);box(g,'#ddd1a9',x+3,y+3,3,3);box(g,'#ddd1a9',x+w-6,y+3,3,3);
+}
+function cargoCraneArt(canvas,state,motion=null){
+    const g=ctx(canvas),W=canvas.width,H=canvas.height;
+    box(g,'#8dc6cf',0,0,W,H);box(g,'#bde3dc',0,0,W,13);box(g,'#498b9e',0,H-22,W,22);
+    for(let x=0;x<W;x+=16){box(g,'#79b9bd',x,H-18,8,2);box(g,'#1d677f',x+5,H-8,8,2);}
+    box(g,'#667579',10,H-16,W-20,14);box(g,'#b4b1a1',9,H-18,W-18,4);
+    // Yellow gantry crane with rail, trolley, lifting cables and spreader.
+    bevel(g,23,9,10,H-25,'#d59a2c','#ffe28c','#915b26',ink,2);
+    bevel(g,W-33,9,10,H-25,'#d59a2c','#ffe28c','#915b26',ink,2);
+    bevel(g,17,7,W-34,10,'#ffc450','#fff1b1','#985725',ink,2);
+    const selected=state.layout.pieces.find(p=>p.id===(motion?.id??state.selected)),d=selected?cargoDimensions(state.layout,selected.id,motion?.turn??state.turn):null;
+    const target=state.last?Math.round(42+state.last.x/Math.max(1,state.layout.w-1)*(W-84)):Math.floor(W/2),trolley=motion?Math.round(W/2+(target-W/2)*Math.min(1,motion.progress*1.6)):target;
+    bevel(g,trolley-9,11,18,8,'#ce7035','#ffdf7b','#7b3b29',ink,1);
+    const hook=motion?Math.round(32+Math.max(0,motion.progress-.5)*12):32;
+    line(g,ink,trolley-4,19,trolley-4,hook,1);line(g,ink,trolley+4,19,trolley+4,hook,1);
+    box(g,ink,trolley-9,hook-1,18,4);box(g,'#ffde87',trolley-8,hook,16,2);
+    if(selected&&d){const width=Math.min(43,d.w*13),height=Math.min(20,d.h*8);cargoCrateArt(g,trolley-width/2,hook+4,width,height,selected.id);}
+    for(let i=0;i<Math.min(3,state.placed.length);i++)cargoCrateArt(g,45+i*25,H-26,23,10,state.placed[i].id);
+    if(cargoComplete(state.layout,state.placed)){oval(g,'#1b674f',W-12,9,7);line(g,'#f9ffe7',W-16,9,W-13,12,2);line(g,'#f9ffe7',W-13,12,W-8,5,2);}
+}
+function openCargoLoading(op){
+    if(op!==operation||op.kind!=='cargo'||op.phase!=='waiting')return;
+    if(!op.loading)op.loading={layout:cargoLayout(l,campaignId,campaignStage),placed:[],selected:null,turn:0,last:null,error:''};
+    const state=op.loading;
+    op.phase='working';
+    const closeCargo=()=>{if(operation===op){op.phase=cargoComplete(state.layout,state.placed)?'ready':'waiting';}dismiss();updateMission();updateQueue();syncOperation();};
+    show(cargoText('Terminal kontenerowy','Container terminal'),
+        '<section class="cargo-loading" id="cargoLoading"><canvas class="cargo-crane" id="cargoCrane" width="180" height="66" aria-hidden="true"></canvas>'+
+        '<p class="cargo-instructions">'+cargoText('Wybierz kontener, obróć go w razie potrzeby i dotknij pola, od którego ma się zaczynać. Wszystkie muszą zmieścić się na wagonie.','Choose a container, rotate if needed, then tap the cell where its top-left corner should go. Fit every container on the wagon.')+'</p>'+
+        '<div id="cargoBody"></div></section>',closeCargo);
+    const update=(focus=null)=>{
+        if(operation!==op||!$('#cargoBody'))return;
+        const {layout,placed}=state,complete=cargoComplete(layout,placed),selected=layout.pieces.find(p=>p.id===state.selected),dim=selected?cargoDimensions(layout,selected.id,state.turn):null;
+        op.phase=complete?'ready':'working';
+        const filled=placed.reduce((sum,p)=>{const d=cargoDimensions(layout,p.id,p.turn);return sum+d.w*d.h},0);
+        const busy=Array.from({length:layout.w*layout.h},(_,i)=>{
+            const x=i%layout.w,y=Math.floor(i/layout.w),p=placed.find(p=>{const d=cargoDimensions(layout,p.id,p.turn);return x>=p.x&&x<p.x+d.w&&y>=p.y&&y<p.y+d.h;});
+            return '<button type="button" class="cargo-slot '+(p?'occupied':'')+'" data-cargo-slot="'+i+'" style="grid-column:'+(x+1)+';grid-row:'+(y+1)+'" aria-label="'+cargoText('Wiersz ','Row ')+(y+1)+cargoText(', kolumna ',', column ')+(x+1)+(p?cargoText(', zajęte',', occupied'):'')+'" '+(complete?'disabled':'')+'></button>';
+        }).join('');
+        const crates=placed.map(p=>{const d=cargoDimensions(layout,p.id,p.turn);return '<canvas data-cargo-placed="'+p.id+'" class="cargo-crate '+(p.id===state.last?.id?'cargo-recent':'')+'" width="'+d.w*24+'" height="'+d.h*24+'" style="grid-column:'+(p.x+1)+' / span '+d.w+';grid-row:'+(p.y+1)+' / span '+d.h+'" aria-hidden="true"></canvas>'}).join('');
+        const pieces=layout.pieces.filter(p=>!placed.some(q=>q.id===p.id)).map(p=>'<button type="button" class="cargo-piece '+(state.selected===p.id?'selected':'')+'" data-cargo-piece="'+p.id+'" aria-pressed="'+(state.selected===p.id)+'" aria-label="'+cargoText('Kontener ','Container ')+p.id+' · '+p.w+' × '+p.h+'"><canvas width="72" height="54" data-cargo-art="'+p.id+'" aria-hidden="true"></canvas><span>'+p.id+' · '+p.w+'×'+p.h+'</span></button>').join('');
+        $('#cargoBody').innerHTML='<div class="cargo-progress"><strong>'+cargoText('Załadowano ','Loaded ')+placed.length+' / '+layout.pieces.length+'</strong><span>'+filled+' / '+layout.w*layout.h+' '+cargoText('pól','cells')+'</span></div>'+
+            '<div class="cargo-deck" style="--cargo-cols:'+layout.w+';--cargo-rows:'+layout.h+'" role="group" aria-label="'+cargoText('Wagon, siatka ','Wagon deck, grid ')+layout.w+' × '+layout.h+'">'+busy+crates+'</div>'+
+            '<div class="cargo-status" id="cargoStatus" role="status">'+(state.error|| (complete?cargoText('Ładunek gotowy! Wszystkie kontenery na wagonie.','Cargo secured! All containers are on the wagon.'):selected?cargoText('Wybrany kontener ','Selected container ')+selected.id+' · '+dim.w+'×'+dim.h:cargoText('Wybierz kontener z placu poniżej.','Choose a container from the yard below.')) )+'</div>'+
+            (complete?'':'<div class="cargo-yard" role="group" aria-label="'+cargoText('Kontenery na placu','Containers in yard')+'">'+pieces+'</div>')+
+            '<div class="cargo-actions"><button type="button" class="key" id="cargoRotate" '+(!selected||complete||selected.w===selected.h?'disabled':'')+'>'+cargoText('Obróć ↻','Rotate ↻')+'</button><button type="button" class="key" id="cargoUndo" '+(!placed.length?'disabled':'')+'>'+cargoText('Cofnij','Undo')+'</button><button type="button" class="key" id="cargoReset" '+(!placed.length?'disabled':'')+'>'+cargoText('Od nowa','Reset')+'</button></div>'+
+            '<button type="button" id="cargoDispatch" class="key gold" '+(!complete?'disabled':'')+'>'+cargoText('Wypuść skład','Dispatch train')+'</button>';
+        for(const c of $('#cargoBody').querySelectorAll('[data-cargo-art]')){const p=layout.pieces.find(p=>p.id===Number(c.dataset.cargoArt));const d=p.id===state.selected?cargoDimensions(layout,p.id,state.turn):p;const scale=Math.min(64/d.w,42/d.h);const w=Math.round(d.w*scale),h=Math.round(d.h*scale);cargoCrateArt(ctx(c),Math.round((72-w)/2),Math.round((54-h)/2),w,h,p.id);}
+        for(const c of $('#cargoBody').querySelectorAll('[data-cargo-placed]'))cargoCrateArt(ctx(c),1,1,c.width-2,c.height-2,Number(c.dataset.cargoPlaced));
+        cargoCraneArt($('#cargoCrane'),state);
+        for(const b of $('#cargoBody').querySelectorAll('[data-cargo-piece]'))b.onclick=()=>{state.selected=Number(b.dataset.cargoPiece);state.turn=0;state.error='';state.last=null;update('[data-cargo-piece="'+state.selected+'"]');};
+        for(const b of $('#cargoBody').querySelectorAll('[data-cargo-slot]'))b.onclick=()=>{
+            if(!state.selected){state.error=cargoText('Najpierw wybierz kontener.','Choose a container first.');update();return;}
+            const i=Number(b.dataset.cargoSlot),x=i%layout.w,y=Math.floor(i/layout.w),next=cargoTryPlace(layout,state.placed,state.selected,x,y,state.turn);
+            if(!next){state.error=cargoText('Nie mieści się tutaj lub pole jest zajęte. Obróć kontener albo wybierz inne miejsce.','It does not fit here or overlaps another container. Rotate it or choose another space.');update();return;}
+            state.placed=next;state.last=next.at(-1);state.selected=null;state.turn=0;state.error='';update();
+            const placedCrate=state.last,canvas=$('#cargoCrane'),start=performance.now();
+            if(canvas&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+                const lift=now=>{if(operation!==op||!canvas.isConnected||state.last!==placedCrate||state.selected!==null||!modal.open)return;const progress=Math.min(1,(now-start)/360);if(progress<1){cargoCraneArt(canvas,state,{id:placedCrate.id,turn:placedCrate.turn,progress});requestAnimationFrame(lift);}else cargoCraneArt(canvas,state);};requestAnimationFrame(lift);
+            }
+        };
+        $('#cargoRotate').onclick=()=>{state.turn=1-state.turn;state.error='';update('#cargoRotate');};
+        $('#cargoUndo').onclick=()=>{const p=state.placed.pop();if(!p)return;state.selected=p.id;state.turn=p.turn;state.last=null;state.error='';update();};
+        $('#cargoReset').onclick=()=>{state.placed=[];state.selected=null;state.turn=0;state.last=null;state.error='';update();};
+        $('#cargoDispatch').onclick=()=>{if(operation!==op||!cargoComplete(layout,state.placed))return;op.phase='ready';dismiss();operationAction();};
+        if(focus)$('#cargoBody').querySelector(focus)?.focus({preventScroll:true});
+    };
+    update();
+}
 function operationName(){return operation?tr(operation.kind==='crossing'?'Rogatki':operation.kind==='station'?'Przystanek pasażerski':'Załadunek kontenerów'):''}
 function operationInstructions(){
     return operation.kind==='crossing'?tr('Zamknij rogatki, gdy pociąg zbliży się do oznaczonego przejazdu. Zbyt wczesne lub zbyt późne zamknięcie odbiera premię; otwórz rogatki zaraz po zwolnieniu przejazdu.'):
         operation.kind==='station'?tr('Pociąg zatrzyma się na oznaczonym przystanku. Otwórz drzwi, poczekaj na pasażerów i wypuść skład dalej.'):
         operation.branchRequired?tr('Terminal jest na bocznym torze. Wybierz objazd albo pętlę powrotną. Załaduj kontenery i wypuść skład do stacji.'):
-        tr('Skład zatrzyma się przy terminalu. Załaduj kontenery, zaczekaj na zakończenie pracy i wyślij go do stacji.');
+        cargoText('Skład zatrzyma się przy terminalu. Ułóż wszystkie kontenery na wagonie, a potem wyślij skład do stacji.','The train stops at the terminal. Fit all containers on the wagon, then dispatch it to the station.');
 }
 function operationDistance(){
     if(!operation||!fleet)return Infinity;
@@ -1316,7 +1392,7 @@ function operationClock(){
         if(!touristMode()&&['closed','passing'].includes(operation.phase)&&elapsed>operation.deadline)operation.penalty=true;
         if(operation.phase==='passing'&&!occupied.has(operation.tile)){operation.phase='clear';operation.deadline=elapsed+5;}
         if(!touristMode()&&operation.phase==='clear'&&elapsed>operation.deadline)operation.penalty=true;
-    }else if(operation.phase==='working'&&elapsed>=operation.deadline){operation.phase='ready';}
+    }else if(operation.kind==='station'&&operation.phase==='working'&&elapsed>=operation.deadline){operation.phase='ready';}
 }
 function operationAction(){
     if(!operation||mode!=='run'||paused||homeVisible())return false;
@@ -1326,9 +1402,12 @@ function operationAction(){
             operation.phase='closed';operation.deadline=elapsed+Math.max(12,(Number.isFinite(distance)?distance:6)/speed+6);
         }else if(operation.phase==='clear'){operation.phase='done';if(fleet.every(f=>f.arrived))endGame(true);}
         else return false;
+    }else if(operation.kind==='cargo'&&operation.phase==='waiting'){
+        openCargoLoading(operation);return true;
     }else if(operation.phase==='waiting'){
         operation.phase='working';operation.deadline=elapsed+operation.dwell;
     }else if(operation.phase==='ready'){
+        if(operation.kind==='cargo'&&(!operation.loading||!cargoComplete(operation.loading.layout,operation.loading.placed)))return false;
         operation.phase='done';if(operation.kind==='cargo')fleet[operation.train].missionCargo=true;
     }else return false;
     syncPlayback();updateMission();updateQueue();return true;
@@ -1347,7 +1426,7 @@ function syncOperation(){
         label=operation.kind==='cargo'?tr('Załaduj kontenery'):tr('Otwórz drzwi');
         if(operation.phase==='approach'||operation.phase==='stopping')status=tr('Skład jedzie do oznaczonego miejsca');
         else if(operation.phase==='waiting'){status=operation.kind==='cargo'?tr('Terminal gotowy do załadunku'):tr('Pasażerowie czekają');enabled=true;}
-        else if(operation.phase==='working'){status=operation.kind==='cargo'?tr('Trwa załadunek: '):tr('Wsiadanie: ');status+=Math.max(0,Math.ceil(operation.deadline-elapsed))+' s';}
+        else if(operation.phase==='working'){status=operation.kind==='cargo'?cargoText('Układanie kontenerów','Packing containers'):tr('Wsiadanie: ')+Math.max(0,Math.ceil(operation.deadline-elapsed))+' s';}
         else if(operation.phase==='ready'){label=tr('Wypuść skład');status=tr('Gotowe — odjazd!');enabled=true;}
     }
     if(operation.phase==='done'){label='✓';status=operation.penalty?tr('Zakończono bez premii'):tr('Zadanie wykonane');}
@@ -2589,7 +2668,7 @@ const mechanicLessons=Object.freeze([
     {id:'dispatch',icon:'▶',title:lessonText('Dyspozytura portu','Port dispatch'),intro:lessonText('W porcie A rusza normalnie. B i C nie ruszą same: przyciskiem „Wyślij” wypuszczasz je po bezpiecznym odstępie.','In the port, A departs normally. B and C wait until you use Send after the safe interval.'),steps:[lessonText('Najpierw wypuść A i obserwuj jego trasę.','Send A first and watch its route.'),lessonText('Gdy tor wjazdowy jest wolny, ustaw rozjazdy dla B.','Once the entrance is clear, align the switches for B.'),lessonText('Naciśnij B ▶ Wyślij. Kolejny skład jedzie.','Press B ▶ Send. The next train departs.')]},
     {id:'crossing',icon:'▥',title:lessonText('Przejazd z rogatkami','Crossing gates'),intro:lessonText('Zamknij rogatki, gdy pociąg jest blisko. Zbyt wczesne, spóźnione lub zbyt długie zamknięcie odbiera premię. Otwórz po zwolnieniu przejazdu.','Close the gates as the train approaches. Closing too early, too late or for too long loses the bonus. Reopen when the crossing is clear.'),steps:[lessonText('Poczekaj, aż pojawi się informacja „Pociąg blisko — teraz!”.','Wait until “Train approaching — now!” appears.'),lessonText('Naciśnij Zamknij rogatki; skład bezpiecznie przejedzie.','Press Close gates; the train can pass safely.'),lessonText('Gdy tył składu zwolni przejazd, otwórz rogatki.','Once the rear of the train clears the crossing, open the gates.')]},
     {id:'station',icon:'▣',title:lessonText('Postój pasażerski','Passenger stop'),intro:lessonText('Wyznaczony skład sam zatrzyma się przy oznaczonym przystanku. Otwórz drzwi, poczekaj na pasażerów i wypuść skład dalej.','The designated train stops at the marked platform. Open the doors, wait for boarding and dispatch it.'),steps:[lessonText('Doprowadź skład do oznaczonego przystanku.','Guide the train to the marked platform.'),lessonText('Naciśnij Otwórz drzwi i poczekaj 3 s jazdy.','Press Open doors and wait 3 seconds of game time.'),lessonText('Naciśnij Wypuść skład, aby kontynuować trasę.','Press Dispatch train to continue the route.')]},
-    {id:'cargo',icon:'▤',title:lessonText('Załadunek kontenerów','Container loading'),intro:lessonText('Pociąg zatrzymuje się przy terminalu. Załaduj kontenery, zaczekaj na zakończenie pracy i ręcznie wypuść go do stacji.','The train stops at the terminal. Load containers, wait until the work finishes, then dispatch it to the station.'),steps:[lessonText('Doprowadź wyznaczony pociąg do terminalu.','Route the designated train to the terminal.'),lessonText('Naciśnij Załaduj kontenery; operacja trwa 4 s gry.','Press Load containers; the work takes 4 seconds of game time.'),lessonText('Po załadunku naciśnij Wypuść skład.','After loading, press Dispatch train.')]},
+    {id:'cargo',icon:'▤',title:lessonText('Załadunek kontenerów','Container loading'),intro:lessonText('Pociąg zatrzymuje się przy terminalu. Ułóż kontenery na wagonie i ręcznie wypuść go do stacji.','The train stops at the terminal. Fit the containers on its wagon, then dispatch it to the station.'),steps:[lessonText('Doprowadź wyznaczony pociąg do terminalu.','Route the designated train to the terminal.'),lessonText('Wybieraj kontenery, obracaj je i dopasuj wszystkie do wagonu.','Choose containers, rotate them and fit every one onto the wagon.'),lessonText('Po załadunku naciśnij Wypuść skład.','After loading, press Dispatch train.')]},
     {id:'cargo-branch',icon:'▤↻',title:lessonText('Terminal na bocznym torze','Side-track terminal'),intro:lessonText('Na tej trasie terminal znajduje się na objazdzie lub pętli. Skrót omija załadunek, więc nie kończy zadania.','On this route the terminal is on the detour or loop. The shortcut misses loading and cannot complete the operation.'),steps:[lessonText('Zaplanuj objazd albo pełną pętlę powrotną.','Plan a detour or a full return loop.'),lessonText('Zatrzymaj skład w terminalu, załaduj kontenery.','Stop at the terminal and load containers.'),lessonText('Po zakończeniu załadunku wyprowadź go do stacji.','Once loading finishes, route the train to its station.')]},
     {id:'workshop',icon:'⚒',title:lessonText('Ulepszenia na trasie','Upgrades on a route'),intro:lessonText('Wyposażenie działa w rozgrywce offline. Otwórz warsztat podczas jazdy, wybierz skład i użyj dostępnej zdolności, zgodnie z jej limitem.','Equipment works in offline play. Open the workshop during the run, select a train and use an available ability within its limit.'),steps:[lessonText('Kliknij przycisk ⚒, aby pokazać aktywne ulepszenia.','Press ⚒ to show active upgrades.'),lessonText('Wybierz pociąg i zdolność, np. hamulec, jeśli jest kupiony.','Choose the train and ability, e.g. brake if purchased.'),lessonText('Sprawdź pozostałe użycia i kontynuuj trasę.','Check remaining uses and continue the route.')]},
     {id:'speed',icon:'4×',title:lessonText('Przyspieszenie jazdy','Faster travel'),intro:lessonText('Po odjeździe poza wyzwaniami online możesz przełączyć tempo na 1×, 2× lub 4×. Przy zadaniu wymagającym reakcji gra wróci do 1×.','After departure outside online challenges, choose 1×, 2× or 4× travel speed. The game returns to 1× near time-sensitive operations.'),steps:[lessonText('1× — normalna prędkość wybranej trudności.','1× — normal speed for the selected difficulty.'),lessonText('2× — szybsza jazda, jeśli tory są gotowe.','2× — faster travel when the tracks are ready.'),lessonText('4× — bardzo szybko; uważaj na rozjazdy i operacje.','4× — much faster; watch the switches and operations.')]}
@@ -2712,7 +2791,7 @@ function drawMechanicDemo(canvas,id,step,u){
         }else if(stationStop||cargo){
             const [x,y]=pt([3,1]);box(g,'#b7ac95',x-18,y-25,36,11);box(g,'#ffef9f',x-18,y-15,36,2);
             for(let a=0;a<3;a++)if(cargo){box(g,ink,x-17+a*12,y-24,11,8);box(g,['#bd623a','#e3af49','#428bb2'][a],x-16+a*12,y-23,9,6);}else{box(g,ink,x-15+a*12,y-23,5,7);box(g,'#efd1a1',x-14+a*12,y-25,3,3);box(g,'#22638c',x-14+a*12,y-20,3,4);}
-            train(guideDirect,0,step===0?u*.5:step===1?.5:.5+u*.5);if(step===1)label((cargo?'4':'3')+' s',151,151,'#ffde87');if(step===2)label('✓',160,151,'#8efad0');
+            train(guideDirect,0,step===0?u*.5:step===1?.5:.5+u*.5);if(step===1)label(cargo?'▤':'3 s',151,151,'#ffde87');if(step===2)label('✓',160,151,'#8efad0');
         }else{
             train(guideDirect,0,id==='speed'?bounds(u*[1,2,4][step]):step===1?.5:step===0?u*.5:.5+u*.5);
             label(id==='speed'?['1×','2×','4×'][step]:step===0?'⚒':step===1?'Ⅱ':'▶',148,151,'#ffde87');

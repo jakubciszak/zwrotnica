@@ -97,7 +97,10 @@ test('Port dispatcher: safe manual releases, real PL/EN UI, all regional routes 
                                     document.querySelector('#portDispatch').click();releaseCount++;
                                     if(nextPortDispatch()&&portDispatchStatus().ready)throw Error('following train bypassed safe clearance');
                                 }
-                                if(operation&&['waiting','ready'].includes(operation.phase))document.querySelector('#operationAction').click();
+                                if(operation&&['waiting','ready'].includes(operation.phase)){
+                                    document.querySelector('#operationAction').click();
+                                    if(operation.kind==='cargo'&&operation.phase==='working'){const manifest=operation.loading.layout;for(const p of manifest.solution){document.querySelector('[data-cargo-piece="'+p.id+'"]').click();if(p.turn)document.querySelector('#cargoRotate').click();document.querySelector('[data-cargo-slot="'+(p.y*manifest.w+p.x)+'"]').click();}if(!cargoComplete(manifest,operation.loading.placed))throw Error('Cargo packing failed');requestModalClose();}
+                                }
                                 advance(.025);
                             }
                             played.push({country,stage,mode,issue,releaseCount,expected:fleet.length-1,arrived:fleet.filter(f=>f.arrived).length,required:fleet.length,points:points().total});

@@ -634,3 +634,27 @@ header{gap:clamp(8px,2vw,18px)}
 #touristControls[hidden]{display:none}
 #touristControls .tourist-train{height:44px;min-height:44px;min-width:76px;width:auto;flex:1;max-width:150px;padding:4px 8px;white-space:nowrap;font-size:clamp(12px,3.8vw,15px);font-weight:900}
 #bar.tourist span{background:#64d9b2}
+
+/* Interactive freight terminal: pixel-art manifest and accessible anchored deck. */
+.cargo-loading{display:block;width:100%;margin:auto;text-align:left;max-width:480px}
+.cargo-loading p{margin:5px 0 7px;font-size:13px;line-height:1.35}
+.cargo-crane{display:block;width:100%;max-height:105px;object-fit:contain;image-rendering:pixelated;background:#8dc6cf;border:2px solid #342c3c;border-radius:4px}
+.cargo-progress{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin:6px 0;color:#ffe9ac}
+.cargo-deck{position:relative;display:grid;grid-template-columns:repeat(var(--cargo-cols),minmax(0,1fr));grid-template-rows:repeat(var(--cargo-rows),minmax(0,1fr));aspect-ratio:var(--cargo-cols)/var(--cargo-rows);width:min(100%,calc(44px * var(--cargo-cols)));margin:0 auto;border:5px ridge #ab7851;border-radius:4px;background:#584b4b;gap:0;box-shadow:0 3px #241e2d}
+.cargo-slot{min-width:0!important;min-height:0!important;width:100%;height:100%;border:1px dashed #c9ab7f!important;background:#876e54!important;border-radius:0!important;padding:0!important;margin:0!important;box-shadow:none!important;touch-action:manipulation;cursor:pointer}
+.cargo-slot.occupied{background:#494650!important}
+.cargo-slot:focus-visible{outline:2px solid #fff4bb;outline-offset:-3px}
+.cargo-crate{width:100%;height:100%;image-rendering:pixelated;z-index:1;pointer-events:none}
+.cargo-recent{animation:cargo-settle .22s ease-out}
+@keyframes cargo-settle{from{transform:translateY(-8px);opacity:.45}to{transform:none;opacity:1}}
+.cargo-status{font-size:13px;line-height:1.3;min-height:32px;margin:7px 0;color:#ffe3a2;text-align:center}
+.cargo-yard{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:5px;margin:6px 0}
+.cargo-piece{display:flex;flex-direction:column;align-items:center;border:2px solid #79634c;border-radius:4px;background:#43364b;color:#fff4d1;min-width:0;padding:2px;font:700 11px/1.1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.cargo-piece.selected{border-color:#ffcf56;background:#68512e;outline:1px solid #fff0a8}
+.cargo-piece canvas{width:100%;max-width:72px;height:40px;object-fit:contain;image-rendering:pixelated}
+.cargo-piece span{padding:2px}
+.cargo-actions{display:flex;gap:4px;margin:5px 0}
+#cargoLoading .cargo-actions .key{flex:1;min-width:0;min-height:44px;font-size:12px;padding:4px;margin:0}
+#cargoLoading #cargoDispatch{min-height:44px;width:100%;margin-top:7px;padding:7px 5px 10px}
+@media (prefers-reduced-motion:reduce){.cargo-recent{animation:none}}
+@media (orientation:landscape) and (max-height:540px){.cargo-crane{max-height:68px}.cargo-yard{grid-template-columns:repeat(auto-fit,minmax(58px,1fr))}}

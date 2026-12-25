@@ -21,7 +21,7 @@ test('Operations use safe private straight track on every available choice, acro
     assert.deepEqual([...types].sort(),['cargo','crossing','station']);assert.ok(terminals>20,terminals);
 });
 
-test('Real mobile operations: early/late gates, safe wait, reopen, timed passenger/cargo stops, pause, fast-forward and PL/EN UI',{timeout:90000},async()=>{
+test('Real mobile operations: early/late gates, safe wait, reopen, timed passenger and spatial cargo stops, pause, fast-forward and PL/EN UI',{timeout:90000},async()=>{
     const server=http.createServer(async(req,res)=>{const f=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!/^[a-z0-9.-]+\.(js|css|html)$/.test(f)){res.writeHead(404);res.end();return}try{res.setHeader('content-type',f.endsWith('.html')?'text/html':f.endsWith('.css')?'text/css':'application/javascript');res.end(await fs.readFile(path.join(root,f)))}catch{res.writeHead(404);res.end()}});
     await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
     const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
@@ -56,13 +56,14 @@ test('Real mobile operations: early/late gates, safe wait, reopen, timed passeng
       const stops=await page.evaluate(()=>{
         function setup(id,stage){startCampaign(id,stage);}
         function align(){for(let n=0;n<300&&corrections().length;n++)document.querySelector('[data-i="'+corrections()[0][0]+'"]').click()}
+        function loadCargo(){const layout=operation.loading.layout;for(const p of layout.solution){document.querySelector('[data-cargo-piece="'+p.id+'"]').click();if(p.turn)document.querySelector('#cargoRotate').click();document.querySelector('[data-cargo-slot="'+(p.y*layout.w+p.x)+'"]').click();}if(!cargoComplete(layout,operation.loading.placed))throw Error('Cargo packing failed');requestModalClose();}
         function play(){align();document.querySelector('#go').click();let waiting=false,working=false,ready=false,held=false,pauseHeld=false;
           for(let t=0;t<16000&&mode==='run';t++){
             align();const next=nextPortDispatch();if(next&&fleet[next.id-1].arrived&&portDispatchStatus(next).ready)document.querySelector('#portDispatch').click();
             if(operation.phase==='waiting'){
                 waiting=true;const f=fleet[operation.train],pos=f.pos;advance(.2);held=pos===f.pos&&occupied.has(operation.tile);document.querySelector('#operationAction').click();
                 // Pause must not consume dwell time or move the stopped train.
-                const prior=elapsed;paused=true;syncPlayback();advance(.5);pauseHeld=elapsed===prior&&f.pos===pos&&document.querySelector('#operationAction').disabled;paused=false;syncPlayback();
+                const prior=elapsed;paused=true;syncPlayback();advance(.5);pauseHeld=elapsed===prior&&f.pos===pos&&document.querySelector('#operationAction').disabled;if(operation.kind==='cargo'){working=true;loadCargo();}else {paused=false;syncPlayback();}
             }else if(operation.phase==='working')working=true;
             else if(operation.phase==='ready'){ready=true;document.querySelector('#operationAction').click();}
             advance(.025);
@@ -77,11 +78,12 @@ test('Real mobile operations: early/late gates, safe wait, reopen, timed passeng
           for(let seed=1;seed<1000;seed++){campaignProgress.layoutSeed=seed;const b=campaignLoopBoard(campaignBoard('port',7,campaignProgress).board);if(campaignOperation(b,'port',7)?.branchRequired)break;}
           startCampaign('port',7);if(!operation?.branchRequired)throw Error('Missing side terminal');
           function to(i,want){for(let j=0;j<4&&tiles[i]!==want;j++)rotate(i);}
-          function play(kind){const d=l.optionalLoop;to(d.left,5);to(d.right,kind==='loop'?d.exit:5);
+          function loadCargo(){const layout=operation.loading.layout;for(const p of layout.solution){document.querySelector('[data-cargo-piece="'+p.id+'"]').click();if(p.turn)document.querySelector('#cargoRotate').click();document.querySelector('[data-cargo-slot="'+(p.y*layout.w+p.x)+'"]').click();}if(!cargoComplete(layout,operation.loading.placed))throw Error('Cargo packing failed');requestModalClose();}
+        function play(kind){const d=l.optionalLoop;to(d.left,5);to(d.right,kind==='loop'?d.exit:5);
             function fix(){for(const [i,{need}] of corrections()){if(kind==='direct'&&(i===d.left||i===d.right))continue;to(i,need)}}
             fix();depart();let stopped=false;for(let i=0;i<20000&&mode==='run';i++){
               fix();const next=nextPortDispatch();if(next&&fleet[next.id-1].arrived&&portDispatchStatus(next).ready)manualDispatch();
-              if(['waiting','ready'].includes(operation.phase)){stopped=true;document.querySelector('#operationAction').click();}
+              if(['waiting','ready'].includes(operation.phase)){stopped=true;document.querySelector('#operationAction').click();if(operation.kind==='cargo'&&operation.phase==='working')loadCargo();}
               advance(.025);
             }
             const f=fleet[operation.train];return {mode,issue,bonus:points().operation,stopped,loaded:!!f.missionCargo,returned:f.log.length>f.passed.size,loop:f.chosen===f.route.loopAlternative,terminal:f.passed.has(operation.tile)};

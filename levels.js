@@ -523,3 +523,44 @@ function streetCarPosition(traffic,car){
     // Right-hand traffic, following the rounded tangent through each corner.
     return {x:a[0]+(b[0]-a[0])*t-dy*5,y:a[1]+(b[1]-a[1])*t+dx*5,angle:Math.atan2(dy,dx)};
 }
+
+// Container packing is transient campaign gameplay, not part of the seeded
+// railway, workshop economy, saved progress or online replay protocol. Each
+// manifest has an exact-cover witness; pieces may be placed in any legal fit.
+const cargoDeckPatterns=[
+    {w:4,h:2,rects:[[0,0,3,1],[3,0,1,2],[0,1,3,1]]},
+    {w:4,h:3,rects:[[0,0,2,2],[2,0,2,1],[2,1,2,2],[0,2,1,1],[1,2,1,1]]},
+    {w:5,h:3,rects:[[0,0,3,2],[3,0,2,1],[3,1,1,2],[4,1,1,2],[0,2,3,1]]},
+    {w:6,h:3,rects:[[0,0,3,2],[3,0,3,1],[3,1,2,2],[5,1,1,1],[5,2,1,1],[0,2,3,1]]},
+    {w:6,h:4,rects:[[0,0,3,2],[3,0,3,1],[3,1,2,2],[5,1,1,3],[0,2,3,1],[0,3,3,1],[3,3,2,1]]},
+    {w:6,h:4,rects:[[0,0,3,2],[3,0,3,1],[3,1,2,2],[5,1,1,3],[0,2,1,2],[1,2,2,1],[1,3,2,1],[3,3,2,1]]}
+];
+function cargoLayout(board,region,stage){
+    const pattern=cargoDeckPatterns[Math.max(0,Math.min(cargoDeckPatterns.length-1,stage-2))];
+    let seed=2166136261;
+    for(const c of String(region)+':'+stage+':'+String(board.grid||''))seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;
+    const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);
+    const flipX=random()<.5,flipY=random()<.5;
+    const entries=pattern.rects.map(([x,y,w,h],i)=>{
+        const id=i+1,rotate=w!==h&&random()<.5;
+        return {piece:{id,w:rotate?h:w,h:rotate?w:h,color:i%8},solution:{id,x:flipX?pattern.w-x-w:x,y:flipY?pattern.h-y-h:y,turn:rotate?1:0}};
+    });
+    for(let i=entries.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[entries[i],entries[j]]=[entries[j],entries[i]];}
+    return {w:pattern.w,h:pattern.h,pieces:entries.map(x=>x.piece),solution:entries.map(x=>x.solution)};
+}
+function cargoDimensions(layout,id,turn=0){
+    const p=layout.pieces.find(p=>p.id===id);if(!p||![0,1].includes(turn))return null;
+    return {w:turn?p.h:p.w,h:turn?p.w:p.h};
+}
+function cargoTryPlace(layout,placements,id,x,y,turn=0){
+    const d=cargoDimensions(layout,id,turn);
+    if(!d||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x+d.w>layout.w||y+d.h>layout.h||placements.some(p=>p.id===id))return null;
+    for(const p of placements){const q=cargoDimensions(layout,p.id,p.turn);if(!q||x<p.x+q.w&&x+d.w>p.x&&y<p.y+q.h&&y+d.h>p.y)return null;}
+    return [...placements,{id,x,y,turn}];
+}
+function cargoComplete(layout,placements){
+    if(placements.length!==layout.pieces.length)return false;
+    let valid=[],area=0;
+    for(const p of placements){valid=cargoTryPlace(layout,valid,p.id,p.x,p.y,p.turn);if(!valid)return false;const d=cargoDimensions(layout,p.id,p.turn);area+=d.w*d.h;}
+    return area===layout.w*layout.h;
+}
