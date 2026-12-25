@@ -1913,7 +1913,7 @@ function choice(id,title,gold=true){
 }
 function chooseDifficulty(back=dismiss){
     if(onlineActive())return;
-    const running=mode==='count'||mode==='run';
+    const running=mode==='count'||mode==='run'||(touristMode()&&mode==='ready'&&moves>0);
     const options=Object.entries(offlineDifficulties).map(([id,settings])=>{
         const {limit}=playTimetable(level,id);
         const rate=settings.speed.toLocaleString(tr('pl-PL'),{minimumFractionDigits:2,maximumFractionDigits:2});
