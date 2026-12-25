@@ -38,10 +38,43 @@ test('Two actual mobile browsers share a private co-op board and complete a team
         const code=await a.getByLabel('Co-op code').inputValue();assert.equal(code,created.code);
         await b.getByLabel('Kod zaproszenia do kooperacji').fill(code);await b.getByRole('button',{name:'Dołącz do kooperacji'}).tap();await b.locator('#coopBoard').waitFor();
         await a.locator('#coopReady').tap();await b.locator('#coopReady').tap();await a.getByText('Departure in:',{exact:false}).waitFor();await b.getByText('Odjazd za:',{exact:false}).waitFor();
+        // Both directions use the same authoritative tile mapping. Check the
+        // board is fully within the dialog, with large portrait touch targets.
+        async function artLayout(p,orientation){
+            const geometry=await p.locator('#coopBoard').evaluate(grid=>{
+                const rect=grid.getBoundingClientRect(),dialog=document.querySelector('#switchyard-online-dialog').getBoundingClientRect();
+                const tiles=[...grid.querySelectorAll('button[data-coop-tile]')],first=tiles[0].getBoundingClientRect(),canvas=tiles[0].querySelector('canvas'),pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+                return {orientation:grid.dataset.orientation,rect:{left:rect.left,right:rect.right,width:rect.width},dialog:{left:dialog.left,right:dialog.right},tile:first.width,art:pixels.some(v=>v>0),rows:new Set(tiles.map(t=>t.style.gridRow)).size,cols:new Set(tiles.map(t=>t.style.gridColumn)).size};
+            });
+            assert.equal(geometry.orientation,orientation,JSON.stringify(geometry));assert.ok(geometry.rect.left>=geometry.dialog.left&&geometry.rect.right<=geometry.dialog.right,JSON.stringify(geometry));assert.ok(geometry.tile>=28,JSON.stringify(geometry));assert.ok(geometry.art);
+        }
+        await artLayout(a,'portrait');await artLayout(b,'portrait');
+        await a.setViewportSize({width:873,height:393});await a.waitForFunction(()=>document.querySelector('#coopBoard').dataset.orientation==='landscape');await artLayout(a,'landscape');
+        await a.setViewportSize({width:393,height:873});await a.waitForFunction(()=>document.querySelector('#coopBoard').dataset.orientation==='portrait');
+        if(process.env.COOP_SCREEN_DIR){await a.screenshot({path:join(process.env.COOP_SCREEN_DIR,'coop-en-planning.png')});await b.screenshot({path:join(process.env.COOP_SCREEN_DIR,'coop-pl-planning.png')});}
+
         const board=boardFor({seed:created.seed,level:0,difficulty:'easy'}),service=board.services[0],owner=i=>i%board.w<Math.ceil(board.w/2)?a:b;
         const left=service.path.find(i=>owner(i)===a),right=service.path.find(i=>owner(i)===b);
         const tile=(p,i)=>p.locator('[data-coop-tile="'+i+'"]');
         assert.equal(await tile(b,left).isDisabled(),true);assert.equal(await tile(a,right).isDisabled(),true);
+        // Long hold reuses the actual game gesture and must send exactly one
+        // counterclockwise rotation. A subsequent ordinary tap remains clockwise.
+        const holdIndex=created.state.tiles.findIndex((v,i)=>v>=0&&v<4&&owner(i)===a);
+        assert.ok(holdIndex>=0);
+        const heldTile=tile(a,holdIndex);await heldTile.scrollIntoViewIfNeeded();
+        const holdBefore=Number(await heldTile.getAttribute('data-value')),box=await heldTile.boundingBox();
+        const cdp=await a.context().newCDPSession(a),actionCount=network.filter(x=>x[0]==='POST'&&x[1].endsWith('/coop/action')).length;
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]});
+        await a.waitForTimeout(600);
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await a.waitForFunction(({i,v})=>Number(document.querySelector('[data-coop-tile="'+i+'"]').dataset.value)===v,{i:holdIndex,v:(holdBefore+3)%4});
+        await a.waitForTimeout(100);
+        assert.equal(network.filter(x=>x[0]==='POST'&&x[1].endsWith('/coop/action')).length,actionCount+1);
+        await b.waitForFunction(({i,v})=>Number(document.querySelector('[data-coop-tile="'+i+'"]').dataset.value)===v,{i:holdIndex,v:(holdBefore+3)%4});
+        await heldTile.tap();
+        await a.waitForFunction(({i,v})=>Number(document.querySelector('[data-coop-tile="'+i+'"]').dataset.value)===v,{i:holdIndex,v:holdBefore});
+        await b.waitForFunction(({i,v})=>Number(document.querySelector('[data-coop-tile="'+i+'"]').dataset.value)===v,{i:holdIndex,v:holdBefore});
+
         const lv=await tile(a,left).getAttribute('data-value'),rv=await tile(b,right).getAttribute('data-value');
         await Promise.all([tile(a,left).tap(),tile(b,right).tap()]);
         await a.waitForFunction(({i,v})=>document.querySelector('[data-coop-tile="'+i+'"]').dataset.value!==v,{i:right,v:rv});
@@ -59,12 +92,20 @@ test('Two actual mobile browsers share a private co-op board and complete a team
                 await p.waitForFunction(({i,previous})=>document.querySelector('[data-coop-tile="'+i+'"]').dataset.value!==previous,{i,previous});
             }
         }
+        await a.locator('#coopDepart').tap();
+        await b.getByText('Odjazd 1/2',{exact:true}).waitFor();assert.ok((await a.locator('#coopState').innerText()).includes('Departure in:'));
+        await b.locator('#coopDepart').tap();
+        await a.getByText('Trains underway!',{exact:true}).waitFor();await b.getByText('Pociągi w trasie!',{exact:true}).waitFor();
         // Server-controlled time, both clients see actual trains moving as the room advances.
+        let renderedTrain=false,priorPose=null,movedTrain=false;
         for(let i=0;i<27;i++){
             date=new Date(date.getTime()+3000);await a.waitForTimeout(1000);
+            const train=a.locator('[data-train-id="0"]:not([hidden])');
+            if(await train.count()){const pose=await train.getAttribute('data-pose');if(priorPose&&pose!==priorPose)movedTrain=true;priorPose=pose;if(!renderedTrain&&process.env.COOP_SCREEN_DIR)await a.screenshot({path:join(process.env.COOP_SCREEN_DIR,'coop-en-running.png')});renderedTrain=true;}
+
             if((await a.locator('#coopState').innerText()).includes('Team victory'))break;
         }
-        await a.getByText('Team victory!',{exact:false}).waitFor();await b.getByText('Wspólne zwycięstwo!',{exact:false}).waitFor();
+        assert.ok(renderedTrain&&movedTrain,'authoritative locomotive visibly moved');await a.getByText('Team victory!',{exact:false}).waitFor();await b.getByText('Wspólne zwycięstwo!',{exact:false}).waitFor();
         const scoreA=await a.locator('#coopResult').innerText(),scoreB=await b.locator('#coopResult').innerText();assert.equal(scoreA.match(/\d+/)[0],scoreB.match(/\d+/)[0]);
         assert.equal(await a.evaluate(code=>Object.values(localStorage).some(v=>v.includes(code)),code),false);
         assert.equal(await b.evaluate(code=>Object.values(localStorage).some(v=>v.includes(code)),code),false);
