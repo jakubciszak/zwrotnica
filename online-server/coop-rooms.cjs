@@ -10,7 +10,7 @@ function createCoopRooms({body,error,limited,clock}){
     function drop(room){clearTimeout(room.timer);rooms.delete(room.code);for(const s of room.seats)seats.delete(s.key);}
     function prune(now){for(const room of rooms.values())if(room.until<=now.getTime())drop(room);}
     function seat(room,now){
-        const token=randomBytes(32).toString('hex'),s={key:hash(token),ready:false,seen:now.getTime(),seq:0};
+        const token=randomBytes(32).toString('hex'),s={key:hash(token),ready:false,departReady:false,seen:now.getTime(),seq:0};
         room.seats.push(s);seats.set(s.key,{room,s});return token;
     }
     const current=(room,s)=>seats.get(s.key)?.room===room&&room.until>clock().getTime();
@@ -21,7 +21,7 @@ function createCoopRooms({body,error,limited,clock}){
     function anonymous(req){if(req.headers.authorization)throw error(400,'family_no_profile');}
     function pause(room,reason){
         room.phase='paused';room.reason=reason;
-        for(const s of room.seats)s.ready=false;
+        for(const s of room.seats){s.ready=false;s.departReady=false;}
     }
     function advance(room,now){
         const t=now.getTime();
@@ -37,6 +37,7 @@ function createCoopRooms({body,error,limited,clock}){
         try{
             for(let i=0;i<ticks;i++){
                 room.sim.step();room.ticks++;room.last+=TICK_MS;
+                if(room.sim.mode()!=='count'&&room.seats.some(s=>s.departReady))for(const s of room.seats)s.departReady=false;
                 if(room.sim.mode()==='won'){room.phase='won';room.result=room.sim.result();return;}
             }
         }catch{room.phase='lost';room.reason='track';return;}
@@ -50,7 +51,7 @@ function createCoopRooms({body,error,limited,clock}){
             level:room.config.level,difficulty:room.config.difficulty,seed:room.config.seed,
             phase:room.phase,reason:room.reason,board:room.board,
             state:room.sim.snapshot(),result:room.result,
-            players:room.seats.map(p=>({ready:p.ready,present:t-p.seen<=AWAY})),
+            players:room.seats.map(p=>({ready:p.ready,departReady:room.phase==='active'&&room.sim.mode()==='count'&&p.departReady,present:t-p.seen<=AWAY})),
             expiresAt:new Date(room.until).toISOString()
         };
     }
@@ -89,7 +90,7 @@ function createCoopRooms({body,error,limited,clock}){
         if(path==='/v1/family/coop/action'&&req.method==='POST'){
             const b=await body(req),at=clock();
             if(!current(room,s))throw error(404,'coop_unavailable');
-            if(!Number.isSafeInteger(b.seq)||b.seq<1||!['ready','pause','rotate'].includes(b.type)||!shape(b,b.type==='rotate'?['seq','type','tile','sign','expected']:['seq','type']))throw error(400,'invalid_action');
+            if(!Number.isSafeInteger(b.seq)||b.seq<1||!['ready','pause','depart','rotate'].includes(b.type)||!shape(b,b.type==='rotate'?['seq','type','tile','sign','expected']:['seq','type']))throw error(400,'invalid_action');
             advance(room,at);s.seen=at.getTime();
             if(b.seq===s.seq){send(200,view(room,s,at));return true;}
             if(b.seq!==s.seq+1)throw error(409,'stale_action');
@@ -100,7 +101,14 @@ function createCoopRooms({body,error,limited,clock}){
                 if(room.seats.length===2&&room.seats.every(p=>p.ready&&at.getTime()-p.seen<=AWAY)){
                     if(room.phase==='lobby')room.sim.beginPlanning();
                     room.phase='active';room.reason=null;room.last=at.getTime();
-                    for(const p of room.seats)p.ready=false;
+                    for(const p of room.seats){p.ready=false;p.departReady=false;}
+                }
+            }else if(b.type==='depart'){
+                if(room.phase!=='active'||room.sim.mode()!=='count')throw error(409,'coop_not_planning');
+                s.departReady=true;
+                if(room.seats.length===2&&room.seats.every(p=>p.departReady&&at.getTime()-p.seen<=AWAY)){
+                    room.sim.action({tick:room.ticks,depart:true});
+                    for(const p of room.seats)p.departReady=false;
                 }
             }else if(b.type==='pause'){
                 if(room.phase!=='active')throw error(409,'coop_inactive');
@@ -115,6 +123,7 @@ function createCoopRooms({body,error,limited,clock}){
                 if(room.actions>=MAX_ACTIONS)throw error(409,'coop_action_limit');
                 try{room.sim.action({tick:room.ticks,i:b.tile,sign:b.sign});}catch{throw error(409,'track_locked');}
                 room.actions++;
+                if(room.sim.mode()==='count')for(const p of room.seats)p.departReady=false;
             }
             s.seq=b.seq;send(200,view(room,s,at));return true;
         }

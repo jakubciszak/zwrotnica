@@ -12,7 +12,7 @@ function fail(){throw new Error('invalid_replay');}
 function createSimulation(config){
     const l=boardFor(config),tiles=[...l.grid].map(v=>v==='.'?-1:Number(v)),t=timetable(config.level,config.difficulty);
     const dx=[0,1,0,-1],dy=[-1,0,1,0],occupied=new Map();
-    const fleet=l.services.map((route,id)=>({id,route,release:t.spacing*id,arrived:false,exiting:false,pos:-.58,edge:0,tile:null,passed:new Set(),next:{i:l.start*l.w,from:3}}));
+    const fleet=l.services.map((route,id)=>({id,route,release:t.spacing*id,arrived:false,exiting:false,pos:-.58,edge:0,tile:null,recent:[],passed:new Set(),next:{i:l.start*l.w,from:3}}));
     let mode='ready',remaining=t.limit,departureRemaining=0,elapsed=0,moves=0,station=false,bridge=false,finished=false,ticks=0;
     function step(){
         ticks++;
@@ -31,7 +31,9 @@ function createSimulation(config){
                 const {i,from}=f.next,v=tiles[i],a=v%4,b=(a+(v>=4?2:1))%4;
                 if(i===-2||(i===l.gate?.bridge&&!bridge)||occupied.has(i)||v<0||v===undefined||(from!==a&&from!==b))fail();
                 const out=a===from?b:a;f.tile=i;
-                f.edge+=v>=4?1:Math.PI/4;
+                const length=v>=4?1:Math.PI/4;
+                f.recent.push({i,from,out,start:f.edge,length,v});if(f.recent.length>3)f.recent.shift();
+                f.edge+=length;
                 if(!f.passed.has(i)){
                     f.passed.add(i);
                     if(i===l.bonus&&f.id===l.detour.train)station=true;
@@ -71,11 +73,25 @@ function createSimulation(config){
         const score=routeScore({fields,station,bridge,moves,target:limit,remaining:departureRemaining,won:true,rules:config.rules??1});
         return {points:score.total,moves,stars:moves<=limit?3:2,fields,station,bridge,...(config.rules>=2?{efficiency:score.efficiency,seconds:score.seconds,timeBonus:score.timeBonus}:{})};
     }
+    // The same geometry as game.js locate(), in tile units. The sprite
+    // represents the locomotive centre behind its leading edge; it never
+    // guesses the next segment or advances on the client.
+    function pose(f){
+        if(mode!=='run'&&mode!=='won'||elapsed<f.release||f.arrived)return null;
+        let d=f.pos-.447;
+        if(!f.recent.length||d<0)return {x:d,y:l.start+.5,angle:0};
+        if(f.exiting&&d>=f.edge)return {x:l.w+d-f.edge,y:f.route.end+.5,angle:0};
+        const seg=f.recent.find(s=>s.start+s.length>=d)||f.recent.at(-1),{i,from,out,v}=seg;
+        const x=i%l.w+.5,y=Math.floor(i/l.w)+.5,z=Math.max(0,Math.min(seg.length,d-seg.start)),angle=((from+2)%4-1)*Math.PI/2;
+        if(v>=4)return {x:x+dx[from]*(.5-z),y:y+dy[from]*(.5-z),angle};
+        const sign=(out-(from+2)%4+4)%4===1?1:-1,a=angle+sign*z*2;
+        return {x:x+.5*(dx[from]+dx[out]+sign*Math.sin(a)),y:y+.5*(dy[from]+dy[out]-sign*Math.cos(a)),angle:a};
+    }
     return {
         step,action,result,mode:()=>mode,
         beginPlanning(){if(mode!=='ready')fail();mode='count';},
-        snapshot(){return {mode,remaining,elapsed,moves,ticks,finished,tiles:[...tiles],occupied:[...occupied.keys()],fleet:fleet.map(f=>({id:f.id,tile:f.arrived?null:f.tile,arrived:f.arrived,exiting:f.exiting,end:f.route.end,passed:f.passed.size})),station,bridge};},
-        board(){return {w:l.w,h:l.h,start:l.start,sw:Object.keys(l.sw||{}).map(Number),bonus:l.bonus??null,gate:l.gate?{key:l.gate.key,bridge:l.gate.bridge}:null};}
+        snapshot(){return {mode,remaining,elapsed,moves,ticks,finished,tiles:[...tiles],occupied:[...occupied.keys()],fleet:fleet.map(f=>({id:f.id,tile:f.arrived?null:f.tile,arrived:f.arrived,exiting:f.exiting,end:f.route.end,passed:f.passed.size,pose:pose(f)})),station,bridge};},
+        board(){return {w:l.w,h:l.h,start:l.start,sw:Object.keys(l.sw||{}).map(Number),switches:l.sw||{},bonus:l.bonus??null,gate:l.gate?{key:l.gate.key,bridge:l.gate.bridge}:null};}
     };
 }
 function replay(config,proof){

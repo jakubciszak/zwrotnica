@@ -30,6 +30,7 @@
     let pending=read(pendingKey,[]);if(!Array.isArray(pending))pending=[];
     let familySession=null,familyActive=false,familyPending=null;
     let coopSession=null,coopTimer=null,coopBusy=false,coopPollBusy=false,coopGeneration=0,coopRevision=0,coopNeedsSync=false,coopDirection=1;
+    const coopPortrait=matchMedia('(orientation: portrait)');
     let current=null,proof=null,dialog,heading,body,busy=false,flushing=null,lastStatus='',volatileProfile=false;
     const status=(pl,en)=>lastStatus=txt(pl,en);
     const modern=c=>c?.rules===3&&!(c.family&&c.kind==='daily');
@@ -615,9 +616,9 @@
             else status('Wynik czeka – odśwież pojedynek.','Score pending – refresh the duel.');
         }
     }
-    function stopCoop(){clearInterval(coopTimer);coopTimer=null;coopGeneration++;coopBusy=false;coopPollBusy=false;coopNeedsSync=false;}
+    function stopCoop(){dialog?.classList.remove('sw-coop-dialog');clearInterval(coopTimer);coopTimer=null;coopGeneration++;coopBusy=false;coopPollBusy=false;coopNeedsSync=false;}
     function coopError(e){
-        const messages={coop_unavailable:txt('Pokój wygasł lub został zamknięty.','Room expired or was closed.'),coop_full:txt('Pokój ma już dwóch graczy.','Room already has two players.'),wrong_zone:txt('Ten tor należy do drugiego gracza.','That track belongs to the other player.'),track_locked:txt('Tor jest zajęty lub zablokowany.','Track is occupied or locked.'),stale_tile:txt('Tor się zmienił. Spróbuj jeszcze raz.','Track changed. Try again.'),coop_inactive:txt('Najpierw oboje potwierdźcie gotowość.','Both players must be ready first.'),coop_finished:txt('Przejazd już się zakończył.','The journey has ended.')};
+        const messages={coop_unavailable:txt('Pokój wygasł lub został zamknięty.','Room expired or was closed.'),coop_full:txt('Pokój ma już dwóch graczy.','Room already has two players.'),wrong_zone:txt('Ten tor należy do drugiego gracza.','That track belongs to the other player.'),track_locked:txt('Tor jest zajęty lub zablokowany.','Track is occupied or locked.'),stale_tile:txt('Tor się zmienił. Spróbuj jeszcze raz.','Track changed. Try again.'),coop_inactive:txt('Najpierw oboje potwierdźcie gotowość.','Both players must be ready first.'),coop_not_planning:txt('Pociągi już ruszyły.','Trains have already departed.'),coop_finished:txt('Przejazd już się zakończył.','The journey has ended.')};
         return messages[e.message]||message(e);
     }
     function coopNotice(value){const n=document.getElementById('coopNotice');if(n)n.textContent=value;}
@@ -629,36 +630,110 @@
         if(room.phase==='lobby')return other?txt('Potwierdźcie gotowość przed odjazdem.','Both players: ready up before departure.'):txt('Oczekiwanie na drugiego gracza.','Waiting for the other player.');
         return room.state.mode==='count'?txt('Odjazd za: ','Departure in: ')+Math.ceil(room.state.remaining)+' s':txt('Pociągi w trasie!','Trains underway!');
     }
-    function trackSvg(){
-        const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 32 32');svg.setAttribute('aria-hidden','true');
-        const line=document.createElementNS(ns,'path');line.setAttribute('class','coop-track');svg.append(line);return svg;
+    const coopSprites=new Map(),coopStations=new Map();
+    function coopCanvas(w=S,h=S){
+        const c=make(w,h);c.setAttribute('aria-hidden','true');c.className='coop-pixel';return c;
     }
-    function coopPath(v){
-        const edges=[[16,0],[32,16],[16,32],[0,16]],a=edges[v%4],b=edges[(v%4+(v>=4?2:1))%4];
-        return 'M'+a.join(' ')+' '+(v>=4?'L':'Q16 16 ')+b.join(' ');
+    function coopPaintTile(cell,room,i){
+        const v=room.state.tiles[i],locked=room.state.occupied.includes(i),options=room.board.switches?.[i]||[];
+        const signature=[v,locked,coopPortrait.matches,options.join(',')].join(':');
+        if(cell.dataset.art===signature)return;cell.dataset.art=signature;
+        const canvas=cell.querySelector('canvas'),g=ctx(canvas);g.clearRect(0,0,S,S);
+        if(v<0){scenery(g,0,0,room.level,i,'fields');return;}
+        paver(g,0,0,room.level,i);
+        if(options.length){
+            box(g,locked?'#8f8c7d':'#ab6a29',0,0,S,S);
+            box(g,locked?'#d1b582':'#ffe099',2,2,S-4,S-4);
+        }
+        g.save();
+        if(coopPortrait.matches){g.translate(S,0);g.rotate(PI/2);}
+        if(options.length){g.globalAlpha=.35;for(const value of options)if(value!==v)g.drawImage(track(value),0,0);g.globalAlpha=1;}
+        g.drawImage(track(v,!!options.length),0,0);
+        if(options.length){
+            const dx=[0,1,0,-1],dy=[-1,0,1,0];
+            for(const d of [v%4,(v%4+(v>=4?2:1))%4]){
+                const x=24+dx[d]*17,y=24+dy[d]*17;
+                box(g,'#122c38',x-3,y-3,6,6);box(g,locked?'#a1a1a1':'#1cf9d5',x-2,y-2,4,4);
+            }
+        }
+        g.restore();
     }
+    function coopStation(id,start=false){
+        const c=coopCanvas(70,68),g=ctx(c);
+        if(!coopStations.has(id))coopStations.set(id,station(id));
+        if(start){g.drawImage(coopStations.get(0),0,0);box(g,'#201d30',19,43,32,12);box(g,'#ffdf75',21,45,28,8);}
+        else g.drawImage(coopStations.get(id),0,0);
+        return c;
+    }
+    function coopLayout(room,pane){
+        const grid=pane.querySelector('#coopBoard'),portrait=coopPortrait.matches,w=room.board.w,h=room.board.h,cols=portrait?h:w+2,rows=portrait?w+2:h;
+        grid.dataset.orientation=portrait?'portrait':'landscape';
+        grid.style.setProperty('--coop-cols',String(cols));grid.style.setProperty('--coop-rows',String(rows));
+        grid.style.gridTemplateColumns='repeat('+cols+', minmax(0,1fr))';
+        grid.style.gridTemplateRows='repeat('+rows+', minmax(0,1fr))';
+        grid.style.aspectRatio=cols+'/'+rows;
+        const place=(node,x,y)=>{node.style.gridColumn=String(portrait?h-y:x+2);node.style.gridRow=String(portrait?x+2:y+1);};
+        for(const node of grid.querySelectorAll('[data-coop-tile]')){const i=Number(node.dataset.coopTile);place(node,i%w,Math.floor(i/w));}
+        for(const node of grid.querySelectorAll('[data-station-x]'))place(node,Number(node.dataset.stationX),Number(node.dataset.stationY));
+        const roles=pane.querySelector('#coopRoles');roles.textContent=(portrait?txt('Gracz 1: góra (niebieska) · Gracz 2: dół (złota)','Player 1: upper (blue) · Player 2: lower (gold)'):txt('Gracz 1: lewa (niebieska) · Gracz 2: prawa (złota)','Player 1: left (blue) · Player 2: right (gold)'))+' · '+txt('Ty: gracz ','You: player ')+room.seat;
+    }
+    function coopPaintTrains(room,pane){
+        const grid=pane.querySelector('#coopBoard'),portrait=coopPortrait.matches,w=room.board.w,h=room.board.h,cols=portrait?h:w+2,rows=portrait?w+2:h;
+        for(const t of room.state.fleet){
+            const canvas=grid.querySelector('[data-train-id="'+t.id+'"]'),pose=t.pose;
+            if(!pose||!Number.isFinite(pose.x)||!Number.isFinite(pose.y)||!Number.isFinite(pose.angle)){canvas.hidden=true;continue;}
+            const actualX=Math.max(-.55,Math.min(w+.55,pose.x)),actualY=Math.max(0,Math.min(h,pose.y));
+            const x=portrait?h-actualY:actualX+1,y=portrait?actualX+1:actualY;
+            const key=t.id+':'+Math.floor(room.state.ticks/4)%18;
+            if(!coopSprites.has(key))coopSprites.set(key,trainSprite((Math.floor(room.state.ticks/4)%18)*PI/9,t.id));
+            const g=ctx(canvas);g.clearRect(0,0,canvas.width,canvas.height);g.drawImage(coopSprites.get(key),0,0);
+            canvas.style.width=(100/cols*1.12)+'%';canvas.style.left=(x/cols*100)+'%';canvas.style.top=(y/rows*100)+'%';
+            canvas.style.transform='translate(-50%,-50%) rotate('+(pose.angle+(portrait?PI/2:0))+'rad)';
+            canvas.dataset.pose=JSON.stringify(pose);canvas.hidden=false;
+        }
+    }
+    coopPortrait.addEventListener('change',()=>{if(coopSession&&document.getElementById('coopGame'))renderCoop(coopSession);});
     function renderCoop(room){
         let pane=document.getElementById('coopGame');
         if(!pane){
             pane=el('section');pane.id='coopGame';body.append(pane);
             const title=el('h3',txt('Wspólna dyspozytornia','Shared dispatch'));pane.append(title);
-            const own=el('p',txt('Gracz 1: lewa strefa · Gracz 2: prawa strefa. Sterujesz torami w swoim kolorze.','Player 1: left zone · Player 2: right zone. Control tracks in your color.'));own.className='sw-online-note';pane.append(own);
+            const own=el('p');own.id='coopRoles';own.className='sw-online-note';pane.append(own);
             const code=el('input');code.value=room.code;code.readOnly=true;code.setAttribute('aria-label',txt('Kod kooperacji','Co-op code'));code.onclick=()=>code.select();
-            const codeRow=el('div',undefined,'sw-online-actions');codeRow.append(code,button(txt('Kopiuj','Copy'),async()=>{try{await navigator.clipboard.writeText(code.value);}catch{code.select();}}));pane.append(codeRow);
+            const codeRow=el('div',undefined,'sw-online-actions');codeRow.id='coopCodeRow';codeRow.append(code,button(txt('Kopiuj','Copy'),async()=>{try{await navigator.clipboard.writeText(code.value);}catch{code.select();}}));pane.append(codeRow);
             const status=el('p');status.id='coopState';status.setAttribute('role','status');pane.append(status);
             const players=el('p');players.id='coopPlayers';pane.append(players);
             const controls=el('div',undefined,'coop-controls');
             const ready=button(txt('Gotowy','Ready'),()=>coopAct('ready'),true);ready.id='coopReady';
             const pause=button(txt('Pauza','Pause'),()=>coopAct('pause'));pause.id='coopPause';
-            const turn=button('↻',()=>{coopDirection*=-1;turn.textContent=coopDirection===1?'↻':'↺';turn.setAttribute('aria-label',coopDirection===1?txt('Obracaj w prawo','Rotate clockwise'):txt('Obracaj w lewo','Rotate counter-clockwise'));});turn.id='coopDirection';turn.setAttribute('aria-label',txt('Obracaj w prawo','Rotate clockwise'));
-            controls.append(ready,pause,turn);pane.append(controls);
-            const wrap=el('div',undefined,'coop-board-wrap'),grid=el('div',undefined,'coop-board');grid.id='coopBoard';grid.style.gridTemplateColumns='repeat('+room.board.w+', minmax(0, 1fr))';grid.style.minWidth=(room.board.w*32)+'px';grid.setAttribute('role','group');grid.setAttribute('aria-label',txt('Wspólna plansza','Shared board'));
+            const depart=button(txt('Odjazd','Depart'),()=>coopAct('depart'),true);depart.id='coopDepart';depart.setAttribute('aria-label',txt('Gotowy do odjazdu','Ready for departure'));
+            const turn=button(txt('Obrót ↻','Turn ↻'),()=>{coopDirection*=-1;updateCoopDirection();});turn.id='coopDirection';turn.setAttribute('aria-label',txt('Następny krótki obrót: w prawo','Next short turn: clockwise'));
+            function updateCoopDirection(){
+                turn.textContent=coopDirection===1?txt('Obrót ↻','Turn ↻'):txt('Następny ↺','Next ↺');
+                turn.setAttribute('aria-label',coopDirection===1?txt('Następny krótki obrót: w prawo','Next short turn: clockwise'):txt('Następny krótki obrót: w lewo','Next short turn: counter-clockwise'));
+                turn.setAttribute('aria-pressed',String(coopDirection===-1));
+            }
+            controls.append(ready,depart,pause,turn);pane.append(controls);
+            const hint=el('small',txt('Dotknij: w prawo · przytrzymaj: w lewo','Tap: clockwise · hold: counter-clockwise'),'coop-hint');pane.append(hint);
+            const wrap=el('div',undefined,'coop-board-wrap'),grid=el('div',undefined,'coop-board');grid.id='coopBoard';grid.setAttribute('role','group');grid.setAttribute('aria-label',txt('Wspólna plansza','Shared board'));
             for(let i=0;i<room.state.tiles.length;i++){
                 const v=room.state.tiles[i],owner=i%room.board.w<Math.ceil(room.board.w/2)?1:2;
-                const cell=el(v<0?'div':'button',undefined,'coop-cell zone-'+owner);cell.dataset.coopTile=String(i);
-                if(v>=0){cell.type='button';cell.append(trackSvg());cell.onclick=()=>coopAct('rotate',{tile:i,sign:coopDirection,expected:Number(cell.dataset.value)});}
+                const cell=el(v<0?'div':'button',undefined,'coop-cell zone-'+owner);cell.dataset.coopTile=String(i);cell.classList.toggle('owned',owner===room.seat);cell.append(coopCanvas());
+                if(v>=0){cell.type='button';
+                    bindTurnGesture(cell,sign=>{
+                        if(cell.disabled)return;
+                        const actual=sign===1?coopDirection:sign;coopDirection=1;updateCoopDirection();
+                        coopAct('rotate',{tile:i,sign:actual,expected:Number(cell.dataset.value)});
+                    });
+                }
                 const marker=el('span',undefined,'coop-marker');cell.append(marker);grid.append(cell);
             }
+            const addStation=(x,y,id,start=false)=>{
+                const node=el('div',undefined,'coop-station');node.dataset.stationX=String(x);node.dataset.stationY=String(y);node.append(coopStation(id,start));
+                node.append(el('span',start?txt('START','START'):String.fromCharCode(65+id),'coop-station-label'));grid.append(node);
+            };
+            addStation(-1,room.board.start,0,true);
+            for(const t of room.state.fleet){addStation(room.board.w,t.end,t.id);const canvas=coopCanvas(60,40);canvas.classList.add('coop-locomotive');canvas.dataset.trainId=String(t.id);canvas.hidden=true;grid.append(canvas);}
             wrap.append(grid);pane.append(wrap);
             const legend=el('p');legend.id='coopTrains';pane.append(legend);
             const outcome=el('p');outcome.id='coopResult';pane.append(outcome);
@@ -666,21 +741,24 @@
             pane.append(button(txt('Wróć do trybu rodzinnego','Back to family mode'),()=>work(loadFamily)));
             pane.append(button(txt('Zakończ pokój dla obu graczy','End room for both players'),()=>work(async()=>{if(coopSession){await familyRequest('/coop/room','DELETE',undefined,coopSession.token);coopSession=null;}showCoop();})));
         }
+        coopLayout(room,pane);
+        pane.querySelector('#coopCodeRow').hidden=room.players.length===2;
         const set=(id,value)=>{const node=document.getElementById(id);if(node.textContent!==value)node.textContent=value;};
         set('coopState',coopText(room));
         set('coopPlayers',[1,2].map(n=>txt('Gracz ','Player ')+n+(n===room.seat?txt(' (ty)',' (you)'):'')+': '+(room.players[n-1]?.present?(room.players[n-1]?.ready?txt('gotowy','ready'):txt('online','online')):txt('nieobecny','away'))).join(' · '));
         for(const cell of pane.querySelectorAll('[data-coop-tile]')){
             const i=Number(cell.dataset.coopTile),v=room.state.tiles[i],owner=i%room.board.w<Math.ceil(room.board.w/2)?1:2;
-            if(v>=0){cell.dataset.value=String(v);cell.querySelector('path').setAttribute('d',coopPath(v));cell.disabled=coopBusy||coopNeedsSync||room.phase!=='active'||owner!==room.seat||room.state.occupied.includes(i);cell.classList.toggle('occupied',room.state.occupied.includes(i));cell.classList.toggle('switch',room.board.sw.includes(i));cell.setAttribute('aria-label',txt('Tor ','Track ')+(i+1)+' · '+txt('strefa ','zone ')+owner);}
-            const trains=room.state.fleet.filter(t=>t.tile===i&&!t.exiting).map(t=>String.fromCharCode(65+t.id));
-            const start=i===room.board.start*room.board.w?txt('START','START'):'';
-            const ends=i%room.board.w===room.board.w-1?room.state.fleet.filter(t=>t.end===Math.floor(i/room.board.w)).map(t=>String.fromCharCode(65+t.id)+' ▶'):[];
-            const marker=cell.querySelector('.coop-marker');marker.textContent=trains.length?'🚂 '+trains.join(','):i===room.board.bonus?'★':start||ends.join(' ');
-            marker.classList.toggle('train',trains.length>0);
+            if(v>=0){cell.dataset.value=String(v);cell.disabled=coopBusy||coopNeedsSync||room.phase!=='active'||owner!==room.seat||room.state.occupied.includes(i);cell.classList.toggle('occupied',room.state.occupied.includes(i));cell.classList.toggle('switch',room.board.sw.includes(i));cell.setAttribute('aria-label',txt('Tor ','Track ')+(i+1)+' · '+txt('strefa ','zone ')+owner+(room.state.occupied.includes(i)?txt(' · zajęty',' · occupied'):'')+(room.board.sw.includes(i)?txt(' · rozjazd',' · switch'):''));}
+            coopPaintTile(cell,room,i);
+            const marker=cell.querySelector('.coop-marker');marker.textContent=i===room.board.bonus?'★':room.state.occupied.includes(i)?'▣':'';
+            marker.classList.toggle('locked',room.state.occupied.includes(i));
         }
-        const ready=document.getElementById('coopReady'),pause=document.getElementById('coopPause');
+        coopPaintTrains(room,pane);
+        const ready=document.getElementById('coopReady'),pause=document.getElementById('coopPause'),depart=document.getElementById('coopDepart');
         ready.hidden=!['lobby','paused'].includes(room.phase);ready.disabled=coopBusy||coopNeedsSync||!!room.players[room.seat-1]?.ready;
         pause.hidden=room.phase!=='active';pause.disabled=coopBusy||coopNeedsSync;
+        depart.hidden=room.phase!=='active'||room.state.mode!=='count';depart.disabled=coopBusy||coopNeedsSync||!!room.players[room.seat-1]?.departReady;
+        depart.textContent=txt('Odjazd ','Depart ')+room.players.filter(p=>p.departReady).length+'/2';
         set('coopTrains',room.state.fleet.map(t=>String.fromCharCode(65+t.id)+': '+(t.arrived?txt('na stacji','arrived'):txt('tory ','tracks ')+t.passed)).join(' · '));
         set('coopResult',room.result?txt('Wspólny wynik: ','Team score: ')+room.result.points+' '+txt('pkt','pts')+' · '+room.result.moves+' '+txt('ruchów','moves'):'');
     }
@@ -706,8 +784,8 @@
     }
     function showCoop(){
         if(!familyActive)return showFamilyIntro();
-        header(txt('Kooperacja na żywo','Live co-op'));
-        body.append(note(txt('Prywatna gra na jednej planszy, po zaproszeniu. Obie osoby rozwiązują wspólną trasę na swoich urządzeniach. Bez konta, czatu i publicznego rankingu. Pokój wygasa po 2 godzinach; nie zapisujemy go na dysku.','Private invite-only play on one shared board. Both players solve the route on their own devices. No account, chat or public rankings. Room expires after two hours and is not saved to disk.')));
+        header(txt('Kooperacja na żywo','Live co-op'));dialog.classList.add('sw-coop-dialog');
+        if(!coopSession)body.append(note(txt('Prywatna gra na jednej planszy, po zaproszeniu. Obie osoby rozwiązują wspólną trasę na swoich urządzeniach. Bez konta, czatu i publicznego rankingu. Pokój wygasa po 2 godzinach; nie zapisujemy go na dysku.','Private invite-only play on one shared board. Both players solve the route on their own devices. No account, chat or public rankings. Room expires after two hours and is not saved to disk.')));
         if(coopSession){
             coopDirection=1;renderCoop(coopSession);coopTimer=setInterval(coopPoll,800);coopPoll();return;
         }

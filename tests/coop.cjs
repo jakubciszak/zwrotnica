@@ -34,9 +34,10 @@ test('Private live co-op has one authoritative board, two zones, sequence checks
         const owner=i=>i%board.w<Math.ceil(board.w/2)?0:1;
         const service=board.services[0],left=service.path.find(i=>owner(i)===0),right=service.path.find(i=>owner(i)===1);
         await action(1,'rotate',{tile:left,sign:1,expected:state.state.tiles[left]},403);
+        state=await action(0,'depart');assert.equal(state.state.mode,'count');assert.equal(state.players[0].departReady,true);
         const [ra,rb]=await Promise.all([req('action',{seq:seq[0]+1,type:'rotate',tile:left,sign:1,expected:state.state.tiles[left]},a.token),req('action',{seq:seq[1]+1,type:'rotate',tile:right,sign:1,expected:state.state.tiles[right]},b.token)]);
         assert.equal(ra.status,200);assert.equal(rb.status,200);seq[0]++;seq[1]++;
-        const same=(await req('room',null,a.token)).body;assert.equal(same.state.moves,2);
+        const same=(await req('room',null,a.token)).body;assert.equal(same.state.moves,2);assert.ok(same.players.every(p=>!p.departReady));
         // Idempotent duplicate request does not rotate twice.
         const dupe=await req('action',{seq:seq[0],type:'rotate',tile:left,sign:1,expected:state.state.tiles[left]},a.token);assert.equal(dupe.body.state.moves,2);
         await action(0,'rotate',{tile:left,sign:1,expected:state.state.tiles[left]},409);
@@ -52,6 +53,8 @@ test('Private live co-op has one authoritative board, two zones, sequence checks
             const i=service.path[k],need=Number(service.turns[k]);let guard=0;
             while(state.state.tiles[i]!==need){assert.ok(guard++<4);state=await action(owner(i),'rotate',{tile:i,sign:1,expected:state.state.tiles[i]});}
         }
+        state=await action(0,'depart');assert.equal(state.state.mode,'count');assert.equal(state.players[0].departReady,true);
+        state=await action(1,'depart');assert.equal(state.state.mode,'run');assert.ok(state.players.every(p=>!p.departReady));
         // Advance the server clock in bounded increments with both seats connected.
         let checkedOccupied=false;
         for(let i=0;i<180&&state.phase==='active';i++){
