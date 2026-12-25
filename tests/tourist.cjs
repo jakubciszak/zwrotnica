@@ -1,0 +1,21 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const sources=['levels.js','countries.js','international-locomotives.js','locomotives.js','campaigns.js'].map(x=>fs.readFileSync(path.join(__dirname,'..',x),'utf8')).join('\n');
+test('Tourist local ledger limits stages independently per region/country, keeps best results and validates persisted records',()=>{
+    const store=new Map(),api=vm.runInNewContext(sources+'\n({createTouristProgress,awardTourist,loadTouristProgress,saveTouristProgress,selectCampaignCountry,createCampaignProgress,campaignAvailable,workshopBalance})',{localStorage:{getItem:key=>store.get(key)||null,setItem:(key,value)=>store.set(key,value)}});
+    const p=api.createTouristProgress(null),normal=api.createCampaignProgress(null);
+    assert.equal(api.awardTourist(p,'port',1,3,200),null);
+    assert.ok(api.awardTourist(p,'port',0,3,200));
+    assert.ok(api.awardTourist(p,'port',0,1,100));
+    assert.equal(p.routes.port[0].stars,3);assert.equal(p.routes.port[0].points,200);
+    assert.ok(api.awardTourist(p,'mountain',0,1,100));
+    assert.ok(api.awardTourist(p,'port',1,1,100));assert.equal(api.awardTourist(p,'port',3,2,100),null);
+    assert.equal(api.campaignAvailable(normal,'port'),false);assert.equal(api.workshopBalance(normal),0);
+    assert.ok(api.saveTouristProgress(p));
+    assert.ok(store.has('switchyard:tourist:v1:pl'));assert.ok(!store.has('zwrotnica:campaigns:v1'));
+    api.selectCampaignCountry('gb');assert.equal(api.loadTouristProgress().routes.port,undefined);
+    assert.ok(api.awardTourist(api.loadTouristProgress(),'port',0,3,200));api.selectCampaignCountry('pl');
+    assert.equal(api.loadTouristProgress().routes.port.length,2);
+    const forged=api.createTouristProgress({version:1,routes:{port:[{stars:1,points:10},null,{stars:3,points:999}]},last:{id:'port',stage:7}});
+    assert.equal(forged.routes.port.length,1);assert.equal(forged.last.stage,1);
+});
