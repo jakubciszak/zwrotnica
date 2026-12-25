@@ -12,11 +12,12 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
         const context=await browser.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:'reduce'});const page=await context.newPage();await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));
         await page.route('**/*',route=>{if(!route.request().url().startsWith(url)){external.push(route.request().url());return route.abort()}return route.continue()});
         await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
+        assert.equal(await page.evaluate(()=>Object.values(regionPostcards).reduce((sum,country)=>sum+Object.keys(country).length,0)),17);
         const art=await page.evaluate(async()=>Promise.all([...postcardScenes].map(async scene=>{
             const c=document.createElement('canvas'),success=await postcardArt(c,scene);
             return {scene,success,size:[c.width,c.height],data:c.toDataURL()};
         })));
-        assert.equal(art.length,34);assert.equal(new Set(art.map(a=>a.data)).size,34);
+        assert.equal(art.length,35);assert.equal(new Set(art.map(a=>a.data)).size,35);
         assert.ok(art.every(a=>a.success&&a.size[0]>=320&&a.size[0]/a.size[1]===16/9),JSON.stringify(art.map(({scene,success,size})=>({scene,success,size}))));
         await page.route('**/postcard-bison.webp',route=>route.abort());
         assert.deepEqual(await page.evaluate(async()=>{const c=document.createElement('canvas');return [await postcardArt(c,'bison'),c.dataset.postcardArt,c.width,c.height]}),[false,'fallback',160,92]);
@@ -67,7 +68,17 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
             await page.waitForFunction(()=>document.querySelectorAll('.postcard-figures canvas[data-postcard-art="illustrated"]').length===2);
             assert.equal(await page.locator('#modalName').innerText(),'Podlasie');
             if(process.env.POSTCARD_SCREENSHOT)await page.screenshot({path:process.env.POSTCARD_SCREENSHOT+'-podlasie.png'});
+        }else{
+            await page.evaluate(()=>showHome());await page.locator('#homeCountry').tap();await page.locator('[data-country=pl]').tap();
         }
+        await page.evaluate(()=>{for(const region of campaignList.slice(0,5))for(let i=0;i<8;i++)awardCampaign(campaignProgress,region.id,i,3,200);saveCampaignProgress(campaignProgress);showHome()});
+        await page.locator('#homeCampaigns').tap();
+        await page.locator('[data-region=wielkopolska]').tap();await page.locator('#region-postcard').tap();
+        await page.waitForFunction(()=>document.querySelectorAll('.postcard-figures canvas[data-postcard-art="illustrated"]').length===3);
+        assert.equal(await page.locator('#modalName').innerText(),locale==='pl-PL'?'Wielkopolska':'Greater Poland');
+        assert.match(await page.locator('.postcard-figures').innerText(),locale==='pl-PL'?/Parowozownia Wolsztyn/:/Wolsztyn Steam Locomotive Depot/);
+        if(process.env.POSTCARD_SCREENSHOT){await page.locator('.postcard-figures figure').last().scrollIntoViewIfNeeded();await page.screenshot({path:process.env.POSTCARD_SCREENSHOT+'-wielkopolska-'+locale+'.png'});}
+
         await context.close();
     }assert.deepEqual(external,[]);assert.deepEqual(errors,[]);}finally{await browser.close();await new Promise(r=>server.close(r));}
 });
