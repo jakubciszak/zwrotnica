@@ -38,8 +38,8 @@ const polishRegionDetails=Object.freeze({
   },
   "wielkopolska": {
     "region": "Wielkopolska",
-    "route": "Poznań → Pobiedziska → Gniezno",
-    "fact": "Gniezno było jednym z najważniejszych ośrodków pierwszych Piastów. Wielkopolska zachwyca polami i tradycją kolejową."
+    "route": "Poznań → Wolsztyn → Leszno · Poznań → Gniezno",
+    "fact": "Gniezno przypomina o pierwszych Piastach, a Wolsztyn zachowuje dziedzictwo kolei parowej w zabytkowej parowozowni."
   },
   "dolny-slask": {
     "region": "Dolny Śląsk",
@@ -536,6 +536,16 @@ function mergeCloudCampaign(country,local,remote){return withCampaignCountry(cou
 // route IDs, stages, puzzle generator and saves above remain unchanged.
 // Railway stops use their official names; these are not timetables or claims
 // of current direct passenger service. Sources describe the physical routes.
+const wolsztynRailway=Object.freeze({
+    line:['Korytarz linii 357 · Poznań–Wolsztyn','Line 357 corridor · Poznań–Wolsztyn'],
+    fact:['W Wolsztynie w 1907 r. ukończono parowozownię z czterostanowiskową halą, wieżą wodną i obrotnicą o średnicy 16,2 m. Po 1909 r. halę powiększono do ośmiu stanowisk. Parowozownia chroni dziedzictwo techniki parowej, a szlak do Poznania prowadzi przez Grodzisk Wielkopolski.','Wolsztyn’s steam depot was completed in 1907 with a four-bay engine shed, water tower and a 16.2-metre turntable. The shed was expanded to eight bays after 1909. The depot preserves steam railway heritage; the railway towards Poznań passes through Grodzisk Wielkopolski.'],
+    sources:[['Koleje Wielkopolskie — PKM 3 Poznań–Wolsztyn','https://koleje-wielkopolskie.com.pl/dla-pasazera/nasze-trasy/'],['PKP PLK — linia 357 Poznań–Wolsztyn','https://www.plk-sa.pl/o-nas/dla-mediow/informacja-prasowa/od-niedzieli-pociagi-znow-pojada-z-poznania-do-wolsztyna/'],['Parowozownia Wolsztyn — historia','https://parowozowniawolsztyn.pl/?page_id=2201']]
+});
+const wolsztynLesznoRailway=Object.freeze({
+    line:['Linia 359 · Wolsztyn–Leszno','Line 359 · Wolsztyn–Leszno'],
+    fact:['Linia 359 łączy Wolsztyn z Lesznem przez okolice jezior, m.in. Boszkowo i Włoszakowice. Dawne zaplecze techniczne Wolsztyna znajduje się na południowo-zachodnim krańcu stacji. W historii parowozowni szlak do Leszna był jednym z obsługiwanych odcinków.','Line 359 connects Wolsztyn with Leszno through the lake district, including Boszkowo and Włoszakowice. Wolsztyn’s historic steam depot is at the southwestern end of the station. The route to Leszno was one of the lines historically served by the depot.'],
+    sources:[['Koleje Wielkopolskie — Leszno–Zbąszynek','https://koleje-wielkopolskie.com.pl/dla-pasazera/nasze-trasy/'],['PKP PLK — wykaz linii kolejowych (linia 359)','https://www.plk-sa.pl/fileadmin/Menu/Nasze_otoczenie/Akty_prawne/Instrukcje/Id/Id-12/Id-12__D-29__Wykaz_Linii_09.2026.pdf#page=97'],['Parowozownia Wolsztyn — historia','https://parowozowniawolsztyn.pl/?page_id=2201']]
+});
 const realRailwayCorridors=Object.freeze({
     pl:{
         city:{
@@ -575,10 +585,13 @@ const realRailwayCorridors=Object.freeze({
         },
         wielkopolska:{
             line:['Korytarz linii 353 · Poznań–Gniezno','Line 353 corridor · Poznań–Gniezno'],
-            stations:['Poznań Główny','Poznań Garbary','Poznań Wschód','Ligowiec','Kobylnica','Biskupice Wielkopolskie','Promno','Pobiedziska Letnisko','Pobiedziska','Gniezno'],
-            routes:[[0,1],[2,4],[4,8],[0,8,4],[0,9,6],[9,0,8],[8,0,4,6],[0,7,3,5]],
+            heading:['Korytarze linii 353, 357 i 359 · Wielkopolska','Lines 353, 357 and 359 corridors · Greater Poland'],
+            summary:'Poznań → Wolsztyn → Leszno · Poznań → Gniezno',
+            stations:['Poznań Główny','Poznań Garbary','Poznań Wschód','Ligowiec','Kobylnica','Biskupice Wielkopolskie','Promno','Pobiedziska Letnisko','Pobiedziska','Gniezno','Wolsztyn','Leszno','Włoszakowice'],
+            routes:[[0,10],[2,4],[4,8],[0,8,4],[0,9,6],[10,11,12],[8,0,4,6],[0,7,3,5]],
+            routeDetails:{0:wolsztynRailway,5:wolsztynLesznoRailway},
             sources:[['Koleje Wielkopolskie — trasy i stacje','https://koleje-wielkopolskie.com.pl/dla-pasazera/nasze-trasy/'],['Koleje Wielkopolskie — Poznań–Mogilno (2026)','https://koleje-wielkopolskie.com.pl/wp-content/uploads/2026/09/Poznan-Mogilno-od-25-X-1.pdf#page=2']],
-            fact:['Poznań i Gniezno są połączone szlakiem prowadzącym przez Pobiedziska. Linia 353 wyrusza z Poznania Wschodu w kierunku północno-wschodnim.','Poznań and Gniezno are connected by a railway through Pobiedziska. Line 353 heads northeast from Poznań Wschód.'],card:5
+            fact:['Poznań i Gniezno są połączone szlakiem prowadzącym przez Pobiedziska. Linia 353 wyrusza z Poznania Wschodu w kierunku północno-wschodnim.','Poznań and Gniezno are connected by a railway through Pobiedziska. Line 353 heads northeast from Poznań Wschód.'],card:0
         },
         'dolny-slask':{
             line:['Linia 274 · Kolej Sudecka','Line 274 · Sudeten railway corridor'],
@@ -678,11 +691,17 @@ function campaignRouteInfo(country,id,stage){
     const row=corridor.routes[stage];if(!row)return null;
     const [origin,...destinations]=row.map(i=>railwayStation(country,corridor.stations[i]));
     if(destinations.length!==levels[c.tiers[stage]].trains)throw Error('Railway route must name every destination');
-    const info=Object.freeze({origin:Object.freeze(origin),destinations:Object.freeze(destinations.map(Object.freeze)),name:origin.name+' → '+destinations[0].name,line:corridor.line,fact:corridor.fact,sources:corridor.sources,card:stage===corridor.card});
+    const details=corridor.routeDetails?.[stage]||corridor;
+    const info=Object.freeze({origin:Object.freeze(origin),destinations:Object.freeze(destinations.map(Object.freeze)),name:origin.name+' → '+destinations[0].name,line:details.line,fact:details.fact,sources:details.sources,card:stage===corridor.card});
     realRailwayRouteCache.set(key,info);return info;
 }
 function campaignRailwaySummary(country,id){
     if(!Object.hasOwn(realRailwayCorridors,country)||!Object.hasOwn(realRailwayCorridors[country],id))return '';
     const corridor=realRailwayCorridors[country][id];
-    return railwayStation(country,corridor.stations[0]).name+' → '+railwayStation(country,corridor.stations.at(-1)).name;
+    return corridor.summary||railwayStation(country,corridor.stations[0]).name+' → '+railwayStation(country,corridor.stations.at(-1)).name;
+}
+
+function campaignRailwayHeading(country,id){
+    if(!Object.hasOwn(realRailwayCorridors,country)||!Object.hasOwn(realRailwayCorridors[country],id))return null;
+    const corridor=realRailwayCorridors[country][id];return corridor.heading||corridor.line;
 }
