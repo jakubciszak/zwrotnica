@@ -121,3 +121,33 @@ cover platform authorization, the Google checkpoint payload, and retention.
 Verify the exact SDK's approved use, dependencies/permissions and consent
 including cold start, decline, revocation, offline and actual second-device
 restore on an authorized test build before enabling the child path.
+
+## Legacy local handoff (same-storage upgrade fixture)
+
+If the prior game-server backup is enabled, the pilot displays a reversible
+handoff only for this installation. The local opt-in value is parked and
+verified before clearing the active setting. This is an explicit user choice.
+A player can cancel without changing storage or restore the exact previous
+setting; neither action contacts the server, edits authentication data,
+deletes the previous server copy, changes rankings, or changes any campaign
+or Tourist progress. A conflicting or changed local setting is never silently
+overwritten. The previous account-backed product and rankings are unchanged.
+
+If previous conflict recovery copies exist on this device under the exact
+old opted-in alias, the pilot shows the country and index, not the alias or
+credentials. Previewing a previous local copy and restoring after the old
+setting has been paused uses the same canonical validation and protected
+local recovery as normal Play Games restores. Restoring a legacy local copy
+changes only its chosen country's regular campaign, preserves the existing
+all-country campaign checkpoint in the local recovery list, and does not
+remove the older local copy. Tourist data and other local settings stay
+separate. No remote legacy copy is downloaded or deleted in this pilot;
+re-access to the previous server copy is a separate authenticated migration
+path, not part of this test. Fresh installations have no handoff UI.
+
+The mobile browser fixture starts from the ordinary 0.8.8 asset entry point,
+seeds a valid existing opt-in and regular/Tourist saves for PL, GB and US,
+and reloads the same origin with the pilot assets. It verifies cancel and
+confirm, reversibility, local recovery, all preserved keys, no account API
+traffic, and mocked native checkpoints. This does not substitute for a real
+Android same-signed-package upgrade or real Google authentication test.

@@ -4,10 +4,13 @@
 (() => {
     const countries=['pl','gb','us'], maxBytes=100000;
     const recoveryKey='switchyard:play-games-recovery:1';
+    // Store only the exact old opt-in value, never the old credentials. The
+    // old server is not contacted and its copy is not changed by this handoff.
+    const legacyKey='switchyard:campaign-cloud:1', parkedLegacyKey='switchyard:play-games-parked-legacy:1';
     const msg=(pl,en)=>document.documentElement.lang==='en'?en:pl;
     const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
     const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
-    let bridge=null, task=null, pending=null, opened=false, seq=0, notice='', discard=null;
+    let bridge=null, task=null, pending=null, opened=false, seq=0, notice='', discard=null, handoff=null;
     const card=document.getElementById('homePgsBackup');
     if(!card||window.SwitchyardPlayGamesPilot!==true)return;
 
@@ -57,19 +60,60 @@
     function rawStorage(){
         return Object.fromEntries(countries.map(c=>[c,localStorage.getItem(campaignStorageKey(c))]));
     }
-    function apply(save,before,recoveryIndex=null){
+    function legacyState(){return {active:localStorage.getItem(legacyKey),parked:localStorage.getItem(parkedLegacyKey)};}
+    function changeLegacy(action,expected){
+        const state=legacyState();
+        if(!equal(state,expected))throw Error('legacy_changed');
+        if(action==='pause'){
+            if(state.active===null||(state.parked!==null&&state.parked!==state.active))throw Error('legacy_changed');
+            // Write and verify the reversible local copy FIRST. A quota error
+            // or interruption leaves the original opt-in intact.
+            localStorage.setItem(parkedLegacyKey,state.active);
+            if(localStorage.getItem(parkedLegacyKey)!==state.active||localStorage.getItem(legacyKey)!==state.active)throw Error('legacy_changed');
+            localStorage.removeItem(legacyKey);
+            if(localStorage.getItem(legacyKey)!==null)throw Error('legacy_changed');
+        }else if(action==='resume'){
+            if(state.active!==null||state.parked===null)throw Error('legacy_changed');
+            localStorage.setItem(legacyKey,state.parked);
+            if(localStorage.getItem(legacyKey)!==state.parked||localStorage.getItem(parkedLegacyKey)!==state.parked)throw Error('legacy_changed');
+            localStorage.removeItem(parkedLegacyKey);
+        }else throw Error('legacy_changed');
+    }
+    function previousCopies(state){
+        // The old product kept local conflict copies by exact opt-in alias
+        // and country. Read only those local copies; never enumerate account
+        // storage or call the old API. The alias is not displayed or sent.
+        let alias;try{alias=JSON.parse(state.active??state.parked);}catch{return [];}
+        if(typeof alias!=='string'||!/^Rail-[0-9A-F]{12}$/.test(alias))return [];
+        const copies=[];
+        for(const country of countries){
+            const key='switchyard:campaign-cloud-recovery:1:'+alias+':'+country;
+            const raw=localStorage.getItem(key);
+            let records;try{records=JSON.parse(raw);}catch{continue;}
+            if(!Array.isArray(records))continue;
+            for(const [index,entry] of records.slice(0,4).entries()){
+                try{
+                    const save=parse(JSON.stringify({format:'switchyard-campaign-backup',version:1,countries:{[country]:entry}}));
+                    copies.push({country,index,key,raw,save});
+                }catch{}
+            }
+        }
+        return copies;
+    }
+    function apply(save,before,recoveryIndex=null,previousSource=null){
         if(!window.SwitchyardGame?.cloudSafe?.())throw Error('return_to_menu');
-        if(localStorage.getItem('switchyard:campaign-cloud:1')!==null)throw Error('pause_old_backup');
+        if(legacyState().active!==null)throw Error('pause_old_backup');
+        if(previousSource&&localStorage.getItem(previousSource.key)!==previousSource.raw)throw Error('recovery_changed');
         if(!equal(rawStorage(),before))throw Error('local_changed');
         const existing=current(), recovery=JSON.parse(localStorage.getItem(recoveryKey)||'[]');
         if(!Array.isArray(recovery))throw Error('recovery_storage');
-        if(recoveryIndex!==null&&!equal(recovery[recoveryIndex],save))throw Error('recovery_changed');
+        if(recoveryIndex!==null&&!equal(parse(JSON.stringify(recovery[recoveryIndex])),save))throw Error('recovery_changed');
         // Validate and archive first. Never auto-merge unrelated worlds,
         // overwrite remote snapshots, or evict local recovery copies.
         const merged={...existing.countries};
         for(const [c,remote] of Object.entries(save.countries)){
             const local=existing.countries[c];
-            merged[c]=recoveryIndex===null&&local?mergeCloudCampaign(c,local,remote)||remote:remote;
+            merged[c]=recoveryIndex===null&&!previousSource&&local?mergeCloudCampaign(c,local,remote)||remote:remote;
         }
         if(equal(existing.countries,merged))return;
         if(recovery.length>=4&&recoveryIndex===null)throw Error('recovery_storage');
@@ -88,29 +132,92 @@
         }
         window.SwitchyardGame.cloudReload();
     }
+    function renderLegacyHandoff(status,state){
+        if(state.active===null&&state.parked===null)return;
+        const panel=document.createElement('section');
+        panel.id='pgsLegacyHandoff';
+        const title=document.createElement('h3');
+        title.textContent=msg('Przeniesienie starej kopii','Previous backup handoff');
+        const detail=document.createElement('p');
+        detail.textContent=state.active!==null?
+            msg('Na tym urządzeniu jest włączona starsza kopia na serwerze gry. W pilotażu można ją wstrzymać lokalnie przed przywróceniem postępów. Dotychczasowe kampanie, Turysta, konto, ranking i kopia na serwerze pozostają nienaruszone.',
+                'The previous game-server backup is enabled on this device. Pause its local setting before restoring in this pilot. Existing campaigns, Tourist progress, account, rankings and server backup stay intact.'):
+            msg('Stara kopia jest wstrzymana tylko na tym urządzeniu. Możesz przywrócić poprzednie ustawienie dla starszej wersji gry. Pilotaż nie nawiązuje połączenia ze starym kontem.',
+                'The previous backup is paused on this device only. You can restore the old setting for the earlier game version. This pilot does not connect to the old account.');
+        if(state.active!==null&&state.parked!==null&&state.active!==state.parked)detail.textContent=msg('Są dwa różne starsze ustawienia. Nie nadpiszemy żadnego. Zarządzaj aktywną kopią w starszej wersji gry.', 'Two different previous settings exist. Neither will be overwritten. Manage the active backup in the earlier game version.');
+        panel.append(title,detail);
+        if(handoff){
+            const explanation=document.createElement('p');
+            explanation.textContent=handoff.action==='pause'?
+                msg('Wstrzymać tylko ustawienie starej kopii? Nie usuwamy danych ani konta; można je później wznowić.',
+                    'Pause only the previous backup setting? No progress or account data will be deleted; you can resume it later.'):
+                msg('Przywrócić poprzednie ustawienie? W pilotażu nie uruchomi to żadnej synchronizacji; starsza wersja gry będzie mogła z niego skorzystać.',
+                    'Restore the previous setting? This starts no sync in the pilot; the earlier game version can use it.');
+            const yes=document.createElement('button');yes.className='key';
+            yes.textContent=handoff.action==='pause'?msg('Tak, wstrzymaj lokalnie','Yes, pause on this device'):msg('Tak, przywróć ustawienie','Yes, restore setting');
+            const cancel=document.createElement('button');cancel.className='key gold';cancel.textContent=msg('Anuluj zmianę','Cancel handoff');
+            yes.onclick=()=>{
+                try{
+                    changeLegacy(handoff.action,handoff.before);
+                    notice=handoff.action==='pause'?msg('Wstrzymano starą kopię lokalnie. Dane i konto są zachowane.','Previous backup paused locally. Data and account are preserved.'):
+                        msg('Przywrócono stare ustawienie. Pilotaż nie synchronizuje starej kopii.','Previous setting restored. The pilot does not sync the old backup.');
+                }catch{notice=msg('Nie udało się dokończyć zmiany. Sprawdź ustawienia i spróbuj ponownie.','Could not finish the handoff. Check the setting and try again.');}
+                handoff=null;render();
+            };
+            cancel.onclick=()=>{handoff=null;render();};
+            panel.append(explanation,yes,cancel);
+        }else{
+            const toggle=document.createElement('button');toggle.className='key';
+            const action=state.active!==null?'pause':'resume';
+            toggle.textContent=action==='pause'?msg('Wstrzymaj starą kopię lokalnie','Pause previous backup on this device'):
+                msg('Przywróć stare ustawienie','Restore previous backup setting');
+            toggle.disabled=!!task||!!discard||(state.active!==null&&state.parked!==null&&state.active!==state.parked);
+            toggle.onclick=()=>{handoff={action,before:state};render();};
+            panel.append(toggle);
+        }
+        status.after(panel);
+        const copies=previousCopies(state);
+        if(copies.length){
+            const heading=document.createElement('h3');heading.textContent=msg('Starsze lokalne kopie odzyskiwania','Previous local recovery copies');
+            const note=document.createElement('p');
+            note.textContent=msg('Możesz przywrócić lokalną kopię wybranego kraju. Obecną kampanię zachowamy w lokalnych kopiach pilotażu. Starsza kopia i Turysta pozostaną bez zmian.',
+                'Restore a previous local copy of one country. Your current campaigns will be preserved in the pilot recovery copies. The old copy and Tourist progress will not change.');
+            document.getElementById('content').append(heading,note);
+            for(const source of copies){
+                const btn=document.createElement('button');btn.className='key';
+                btn.textContent=msg('Podgląd starszej kopii ','Preview previous copy ')+source.country.toUpperCase()+' #'+(source.index+1);
+                btn.disabled=!!task||!!discard||!!handoff;
+                btn.onclick=()=>{pending={save:source.save,before:rawStorage(),previousSource:{key:source.key,raw:source.raw}};render();};
+                document.getElementById('content').append(btn);
+            }
+        }
+    }
     function render(){
         const buttons='<p>'+msg('Opcjonalny zapis postępów w usługach Google Play Games. Google może poprosić o zalogowanie lub zatwierdzenie profilu przez rodzica. Google obsługuje uwierzytelnianie i zapis kopii kampanii. Nie tworzymy profilu rankingowego na serwerze gry.','Optional backup with Google Play Games. Google may ask for sign-in or parent approval. Google handles platform authentication and stores campaign checkpoints. No ranked profile is created on the game server.')+'</p>'+
-        '<p>'+msg('Wersja pilotażowa: ręczne kopie, nie automatyczna synchronizacja. Możesz nadal grać bez konta.','Pilot: manual copies, not automatic sync. You can still play without an account.')+'</p>'+
+        '<p>'+msg('Wersja pilotażowa: ręczne kopie, nie automatyczna synchronizacja. Możesz nadal grać bez konta. W tym pilotażu publiczny ranking i stare konta są wyłączone; anonimowy tryb rodzinny działa.','Pilot: manual copies, not automatic sync. You can still play without an account. Public rankings and old server accounts are disabled in this pilot; anonymous family play remains.')+'</p>'+
         '<p id="pgsNotice" role="status"></p>'+
         choice('pgsConnect',msg('Zaloguj się do Play Games','Sign in to Play Games'))+
         choice('pgsSave',msg('Utwórz kopię w Google','Create Google backup'))+
         choice('pgsLoad',msg('Wybierz kopię z Google','Choose Google backup'),false);
-        if(!opened){opened=true;show(msg('Google Play Games – kopia kampanii','Google Play Games – campaign backup'),buttons,()=>{opened=false;pending=null;discard=null;dismiss();});}
+        if(!opened){opened=true;show(msg('Google Play Games – kopia kampanii','Google Play Games – campaign backup'),buttons,()=>{opened=false;pending=null;discard=null;handoff=null;dismiss();});}
         else document.getElementById('content').innerHTML=buttons;
         const status=document.getElementById('pgsNotice');
         status.textContent=notice;
-        document.getElementById('pgsConnect').disabled=!bridge||!!task||!!discard;
+        const state=legacyState();
+        if(handoff&&!equal(handoff.before,state)){handoff=null;notice=msg('Ustawienie zmieniło się. Spróbuj ponownie.','The setting changed. Try again.');status.textContent=notice;}
+        renderLegacyHandoff(status,state);
+        document.getElementById('pgsConnect').disabled=!bridge||!!task||!!discard||!!handoff;
         document.getElementById('pgsConnect').onclick=()=>start('connect');
-        document.getElementById('pgsSave').disabled=!bridge||!!task||!!discard;
-        document.getElementById('pgsLoad').disabled=!bridge||!!task||!!discard;
+        document.getElementById('pgsSave').disabled=!bridge||!!task||!!discard||!!handoff;
+        document.getElementById('pgsLoad').disabled=!bridge||!!task||!!discard||!!handoff;
         document.getElementById('pgsSave').onclick=()=>start('save');
         document.getElementById('pgsLoad').onclick=()=>start('load');
         if(pending){
             const label=document.createElement('p');
             label.textContent=msg('Kopia: ','Backup: ')+summary(pending.save)+'. '+msg('Zgodne zapisy połączymy. Jeśli różnią się plansze, wybierzemy wskazaną kopię. Obecny zapis zachowamy lokalnie. Brakujące kraje pozostaną bez zmian.','Compatible saves merge. If board layouts differ, the selected backup is used. The current save is preserved locally. Missing countries remain unchanged.');
             status.after(label);
-            const restore=document.createElement('button');restore.className='key gold';restore.disabled=!!discard;restore.textContent=msg('Przywróć wybraną kopię','Restore chosen backup');
-            restore.onclick=()=>{try{apply(pending.save,pending.before,pending.recoveryIndex??null);pending=null;notice=msg('Przywrócono postępy.','Progress restored.');opened=false;dismiss();render();}catch(e){notice=e.message==='pause_old_backup'?msg('Najpierw wstrzymaj kopię na serwerze gry.','Pause the game server backup first.'):msg('Nie zmieniono kopii. Sprawdź bieżący zapis i miejsce na urządzeniu.','Backup unchanged. Check current progress and device storage.');if(e.message==='recovery_storage'){notice=msg('Cztery kopie lokalne zajęte. Wybierz kopię do usunięcia przed przywróceniem.','Four local recovery copies are stored. Choose one to discard before restoring.');}else pending=null;render();}};
+            const restore=document.createElement('button');restore.className='key gold';restore.disabled=!!discard||!!handoff||state.active!==null;restore.textContent=msg('Przywróć wybraną kopię','Restore chosen backup');
+            restore.onclick=()=>{try{apply(pending.save,pending.before,pending.recoveryIndex??null,pending.previousSource??null);pending=null;notice=msg('Przywrócono postępy.','Progress restored.');opened=false;dismiss();render();}catch(e){notice=e.message==='pause_old_backup'?msg('Najpierw wstrzymaj kopię na serwerze gry.','Pause the game server backup first.'):msg('Nie zmieniono kopii. Sprawdź bieżący zapis i miejsce na urządzeniu.','Backup unchanged. Check current progress and device storage.');if(e.message==='recovery_storage'){notice=msg('Cztery kopie lokalne zajęte. Wybierz kopię do usunięcia przed przywróceniem.','Four local recovery copies are stored. Choose one to discard before restoring.');}else pending=null;render();}};
             label.after(restore);
         }
         let recovery=[];
@@ -135,11 +242,11 @@
         if(Array.isArray(recovery)&&recovery.length){
             const node=document.createElement('p');node.textContent=msg('Lokalne kopie odzyskiwania','Local recovery copies');document.getElementById('content').append(node);
             recovery.forEach((v,i)=>{
-                const btn=document.createElement('button');btn.className='key';btn.textContent=msg('Podgląd kopii #','Preview copy #')+(i+1);btn.disabled=!!task||!!discard;
+                const btn=document.createElement('button');btn.className='key';btn.textContent=msg('Podgląd kopii #','Preview copy #')+(i+1);btn.disabled=!!task||!!discard||!!handoff;
                 btn.onclick=()=>{try{pending={save:parse(JSON.stringify(v)),before:rawStorage(),recoveryIndex:i};render()}catch{notice=msg('Nieprawidłowa kopia','Invalid backup');render()}};
                 document.getElementById('content').append(btn);
                 const remove=document.createElement('button');remove.className='key';
-                remove.textContent=msg('Usuń kopię #','Discard copy #')+(i+1);remove.disabled=!!task||!!discard;
+                remove.textContent=msg('Usuń kopię #','Discard copy #')+(i+1);remove.disabled=!!task||!!discard||!!handoff;
                 remove.onclick=()=>{discard={index:i,copies:recovery};render();};
                 document.getElementById('content').append(remove);
             });
@@ -147,7 +254,7 @@
     }
     function open(){if(!window.SwitchyardGame?.cloudSafe?.()||opened)return;pending=null;notice=bridge?'':msg('Pilot bez konfiguracji Google. Możesz grać bez konta.','Pilot without Google configuration. You can play without an account.');render();}
     function start(op){
-        if(!bridge||!opened||task||!window.SwitchyardGame?.cloudSafe?.())return;
+        if(!bridge||!opened||task||discard||handoff||!window.SwitchyardGame?.cloudSafe?.())return;
         try{
             const payload=op==='save'?JSON.stringify(current()):null;
             if(payload)parse(payload);
