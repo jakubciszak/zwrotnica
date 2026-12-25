@@ -41,6 +41,62 @@ function routeScore({fields,station,bridge,moves,target,remaining,won,rules=2}) 
     return {trackPoints,stationBonus,bridgeBonus,efficiency,seconds,timeBonus,total:trackPoints+stationBonus+bridgeBonus+efficiency+timeBonus};
 }
 
+// Ideal score among authored routes on this exact board. Decoy rails and
+// player-created paths are not exhaustively searched, so this is deliberately
+// a reference rather than a proof of the absolute mathematical maximum.
+// Assume optimal bidirectional turns, immediate departure and correct task
+// timing, not workshop powers. Repeated visits award no additional tile points.
+function campaignScoreReference(board,planningSeconds,{mountain=false,operation=null}={}){
+    const choices=board.services.map(s=>[s,s.alternative,s.loopAlternative].filter(Boolean));
+    let best=null;
+    const turnCost=(i,from,to)=>{
+        if(from===to)return 0;
+        if(i===board.gate?.bridge)return Infinity;
+        const options=board.sw?.[i];
+        if(options){
+            const a=options.indexOf(from),b=options.indexOf(to);
+            if(a<0||b<0)return Infinity;
+            const distance=Math.abs(a-b);return Math.min(distance,options.length-distance);
+        }
+        if(from<0||to<0||(from<4)!==(to<4))return Infinity;
+        const distance=Math.abs(from-to);
+        return from<4?Math.min(distance,4-distance):1;
+    };
+    function evaluate(routes){
+        const detour=board.detour,branch=detour&&routes[detour.train];
+        const marker=!!branch&&branch.path.includes(detour.marker);
+        if(mountain&&detour&&!marker)return;
+        if(board.gate&&!routes[board.gate.from].path.includes(board.gate.key))return;
+        if(operation&&!routes[operation.train].path.includes(operation.tile))return;
+        const rails=Array.from(board.grid,v=>v==='.'?-1:Number(v));
+        let moves=0,fields=0;
+        for(const route of routes){
+            fields+=new Set(route.path).size;
+            for(let k=0;k<route.path.length;k++){
+                const i=route.path[k],need=Number(route.turns[k]),cost=turnCost(i,rails[i],need);
+                if(!Number.isFinite(cost))return;
+                moves+=cost;rails[i]=need;
+            }
+        }
+        const target=board.m+(marker?(branch===board.services[detour.train].loopAlternative?3:2):0);
+        const station=board.bonus!==null&&!!branch&&branch.path.includes(board.bonus);
+        const score=routeScore({fields,station,bridge:!!board.gate,moves,target,remaining:planningSeconds,won:true});
+        const task=operation?(operation.kind==='cargo'?150:operation.kind==='station'?100:120):0;
+        const total=score.total+task;
+        if(!best||total>best.total)best={total,fields,moves,target,station,bridge:!!board.gate,operation:task,timeBonus:score.timeBonus,efficiency:score.efficiency};
+    }
+    function enumerate(routes){
+        if(routes.length===choices.length){evaluate(routes);return}
+        for(const route of choices[routes.length])enumerate([...routes,route]);
+    }
+    enumerate([]);
+    return best;
+}
+function campaignScoreGrade(score,reference){
+    if(!Number.isFinite(reference)||reference<=0)return 1;
+    return score*100>=reference*90?3:score*100>=reference*75?2:1;
+}
+
 function generateLevel(n, random = Math.random) {
     const {w, h, trains, m} = levels[n];
     const int = max => Math.floor(random() * max);

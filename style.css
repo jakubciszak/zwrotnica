@@ -616,3 +616,7 @@ header{gap:clamp(8px,2vw,18px)}
 #content .mechanic-library .mechanic-card{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;padding:7px 10px 10px;font-size:14px;min-height:44px;text-align:left}
 .mechanic-card>span:first-child{min-width:34px;text-align:center;color:#ffda61;font-size:16px}.mechanic-card strong{flex:1}
 @media (max-width:350px){.mechanic-demo-steps li{font-size:12px}#content .mechanic-intro{font-size:14px}.mechanic-intro-kicker{font-size:11px}}
+
+.score-grade{display:grid;gap:6px;margin:12px 0;padding:12px;background:#203449;border:1px solid #718a91;border-radius:8px;color:#e7f2f4;text-align:left;font-size:13px;line-height:1.4}
+.score-grade strong{color:#ffdd88;font-size:15px}
+.score-grade small{color:#bbced4;font-size:12px}

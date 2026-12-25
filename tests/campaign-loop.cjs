@@ -41,13 +41,55 @@ test('Actual campaign board: shortcut, forward detour and full loop are playable
             if(operation&&['waiting','ready'].includes(operation.phase))document.querySelector('#operationAction').click();
             advance(.025);
           }
-          const f=fleet[d.train];return {mode,issue,fields:f.passed.size,points:points().total,chosen:f.chosen===f.route.loopAlternative?'loop':f.chosen===f.route.alternative?'detour':'direct',expected:f.route.loopAlternative.path.length,visited:f.log.length};
+          const f=fleet[d.train];return {mode,issue,fields:f.passed.size,points:points().total,grade:rating(),reference:scoreReference.total,base:basePoints().total,chosen:f.chosen===f.route.loopAlternative?'loop':f.chosen===f.route.alternative?'detour':'direct',expected:f.route.loopAlternative.path.length,visited:f.log.length};
         }
         // Play all three options on exactly the same geometry.
         for(let i=0;i<4;i++)awardCampaign(campaignProgress,'city',i,1,100);startCampaign('city',4);const direct=solve('direct');retry();const detour=solve('detour');retry();const loop=solve('loop');retry();const twice=solve('loop',true);
         for(let i=4;i<8;i++)awardCampaign(campaignProgress,'city',i,1,100);for(let i=0;i<8;i++)awardCampaign(campaignProgress,'mountain',i,1,100);startCampaign('port',0);const port=solve('loop');for(let i=1;i<7;i++)awardCampaign(campaignProgress,'port',i,1,100);startCampaign('port',7);const threeTrains=solve('loop');
         startTraining(10);return {direct,detour,loop,twice,port,threeTrains,classicUnchanged:!l.optionalLoop};
       });
-      for(const key of ['direct','detour','loop','twice','port','threeTrains'])assert.equal(outcomes[key].mode,'won',key+': '+JSON.stringify(outcomes[key]));assert.equal(outcomes.loop.chosen,'loop');assert.equal(outcomes.port.chosen,'loop');assert.ok(outcomes.direct.fields<outcomes.detour.fields&&outcomes.detour.fields<outcomes.loop.fields,JSON.stringify(outcomes));assert.ok(outcomes.loop.visited>outcomes.loop.fields);assert.equal(outcomes.twice.fields,outcomes.loop.fields);assert.ok(outcomes.twice.visited>outcomes.loop.visited);assert.ok(outcomes.classicUnchanged);assert.deepEqual(errors,[]);
+      for(const key of ['direct','detour','loop','twice','port','threeTrains'])assert.equal(outcomes[key].mode,'won',key+': '+JSON.stringify(outcomes[key]));assert.equal(outcomes.loop.chosen,'loop');assert.equal(outcomes.port.chosen,'loop');assert.ok(outcomes.direct.fields<outcomes.detour.fields&&outcomes.detour.fields<outcomes.loop.fields,JSON.stringify(outcomes));assert.ok(outcomes.loop.visited>outcomes.loop.fields);assert.equal(outcomes.twice.fields,outcomes.loop.fields);assert.ok(outcomes.twice.visited>outcomes.loop.visited);assert.equal(outcomes.direct.reference,outcomes.loop.reference);assert.equal(outcomes.detour.reference,outcomes.loop.reference);assert.equal(outcomes.twice.reference,outcomes.loop.reference);assert.ok(outcomes.loop.base>outcomes.direct.base);assert.ok(outcomes.twice.base<=outcomes.loop.base);assert.ok(outcomes.loop.grade>=outcomes.direct.grade);assert.equal(outcomes.loop.grade,3);assert.equal(outcomes.port.grade,3);assert.equal(outcomes.threeTrains.grade,3);assert.ok(outcomes.classicUnchanged);assert.deepEqual(errors,[]);
+    }finally{await browser.close();await new Promise(r=>server.close(r))}
+});
+
+test('campaign score UI is localized and old stars survive weaker replay; bonuses do not change star thresholds',{timeout:90000},async()=>{
+    const server=http.createServer(async(req,res)=>{const f=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!/^[a-z0-9.-]+\.(js|css|html)$/.test(f)){res.writeHead(404);res.end();return}try{res.setHeader('content-type',f.endsWith('.html')?'text/html':f.endsWith('.css')?'text/css':'application/javascript');res.end(await fs.readFile(path.join(root,f)))}catch{res.end()}});
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+    try{
+      for(const locale of ['pl-PL','en-GB']){
+        const page=await browser.newPage({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+        await experiencedMechanics(page);await page.addInitScript(()=>localStorage.setItem('zwrotnica:country:v1','pl'));
+        await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
+        const results=await page.evaluate(()=>{
+            difficulty='hard';
+            awardCampaign(campaignProgress,'city',0,3,2000,2000);
+            startCampaign('city',0);
+            const firstReference=scoreReference.total,oldStars=campaignProgress.routes.city[0].stars;
+            function solve(){for(let j=0;j<100&&corrections().length;j++){const [i,{need}]=corrections()[0],t=tiles[i],left=t<4&&(t-need+4)%4===1;rotate(i,left?-1:1)}}
+            function finish(){depart();for(let j=0;j<5000&&mode==='run';j++)advance(.025);if(mode!=='won')throw Error('not won');}
+            hint();solve();finish();
+            const good={grade:rating(),base:basePoints().total,reference:scoreReference.total,hints,points:points().total};
+            runWorkshop.owned.perfect=3;
+            const improved={grade:rating(),base:basePoints().total,points:points().total};
+            retry();solve();const i=l.services[0].path[0];
+            for(let j=0;j<160;j++){rotate(i,1);rotate(i,-1)}
+            remaining=.1;finish();
+            const poor={grade:rating(),base:basePoints().total,reference:scoreReference.total,stored:campaignProgress.routes.city[0].stars,gain:runWorkshop.goldGain};
+            return {firstReference,oldStars,good,improved,poor};
+        });
+        assert.equal(results.good.grade,3);assert.equal(results.good.hints,2);
+        assert.equal(results.improved.grade,results.good.grade);
+        assert.equal(results.improved.base,results.good.base);
+        assert.ok(results.improved.points>results.good.points);
+        assert.equal(results.poor.grade,1);assert.equal(results.poor.stored,results.oldStars);
+        assert.equal(results.poor.reference,results.firstReference);assert.equal(results.poor.gain,0);
+        const box=page.locator('.score-grade');
+        assert.match(await box.innerText(),locale==='pl-PL'?/Idealny wynik tras wzorcowych/:/Ideal designed-route score/);
+        assert.match(await box.innerText(),locale==='pl-PL'?/Wynik do oceny \(bez premii warsztatu\)/:/Grading score \(before workshop bonuses\)/);
+        assert.match(await box.innerText(),new RegExp(results.poor.base+' / '+results.poor.reference));
+        assert.match(await box.innerText(),/75%.*90%/);
+        await page.close();
+      }
     }finally{await browser.close();await new Promise(r=>server.close(r))}
 });
