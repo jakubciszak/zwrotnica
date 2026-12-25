@@ -87,9 +87,17 @@ jobs:
           apk="$RUNNER_TEMP/switchyard-release/Switchyard-$version.apk"
           curl -fsSL --retry 2 -o "$apk" "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$archive/artifacts/Switchyard-$version.apk"
           echo "$digest  $apk" | sha256sum -c
-          for file in index.html style.css campaign-map.css i18n.js levels.js land.js art.js icons.js game.js campaigns.js locomotives.js locomotive-art.js countries.js international-locomotives.js international-locomotive-art.js country-map.js international-map.css driver.js driver-art.js online.js online.css postcard-*.webp; do
+          for file in style.css campaign-map.css i18n.js levels.js land.js art.js icons.js game.js campaigns.js locomotives.js locomotive-art.js countries.js international-locomotives.js international-locomotive-art.js country-map.js international-map.css driver.js driver-art.js online.js online.css postcard-*.webp; do
             unzip -p "$apk" "assets/$file" | cmp - "$file"
           done
+          if [ "$(jq -r '.variant // "legacy"' release-manifest.json)" = 'play-games' ]; then
+            unzip -p "$apk" assets/index.html | sed '/<script src="play-games-pilot-mode.js"><\/script>/d; /<script src="play-games-backup.js"><\/script>/d' | cmp - index.html
+            for asset in play-games-pilot-mode.js play-games-backup.js; do
+              unzip -p "$apk" "assets/$asset" | cmp - "android/play-games-pilot/src/main/assets/$asset"
+            done
+          else
+            unzip -p "$apk" assets/index.html | cmp - index.html
+          fi
           (cd "$(dirname "$apk")" && sha256sum "$(basename "$apk")" > "Switchyard-$version.apk.sha256")
           gh release create "$tag" "$apk" "$apk.sha256" --target "$GITHUB_SHA" \
             --title "Switchyard / Zwrotnica $version (Android)" --prerelease \
