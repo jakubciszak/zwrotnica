@@ -27,13 +27,19 @@ function driverAvatarSprite(options={}){
         'gb-modern':['#383f56','#686d92','#283042','#f2ca56','#4a526b','#8b92b2','vest'],
         'us-steam':['#4d6c86','#809bb5','#354e64','#f0d7b0','#537b9e','#abc2d7','overalls'],
         'us-diesel':['#7b624a','#ab8c68','#584532','#d8b27b','#76644f','#bca183','engineer'],
-        'us-modern':['#445468','#8293a5','#334453','#ef833c','#3d5060','#8098a5','highvis']
+        'us-modern':['#445468','#8293a5','#334453','#ef833c','#3d5060','#8098a5','highvis'],
+        'tourist-casual':['#3f827a','#78b2a1','#2c625e','#d7b17c',null,null,'civil-casual'],
+        'tourist-hiker':['#94714f','#c6a575','#674e3d','#365b58',null,null,'civil-hiker'],
+        'tourist-hoodie':['#8565a1','#b99ac9','#594779','#e1bf8d',null,null,'civil-hoodie'],
+        'tourist-summer':['#d4a756','#f1cb85','#a67b45','#466e8c',null,null,'civil-summer'],
+        'tourist-city':['#9e5760','#d58885','#683d4c','#e4c69e',null,null,'civil-city']
     };
     const own=(object,key,fallback)=>Object.prototype.hasOwnProperty.call(object,key)?key:fallback;
     const face=['round','square','oval','heart'].includes(options?.face)?options.face:'round';
     const hair=own(legacyDriverHairColors,options?.hair,'short'),skin=own(skinPalettes,options?.skin,'warm');
     const uniform=own(uniforms,options?.uniform,'classic');
     const [sk,shade,deep,lit]=skinPalettes[skin],[body,hi,lo,trim,hat,hatHi,cut]=uniforms[uniform];
+    const civilian=cut.startsWith('civil-');
     const hairColor=hairPalettes[own(hairPalettes,options?.hairColor,legacyDriverHairColors[hair])];
     const hp=hair==='bald'?null:hairColor;
     const facialHair=options?.facialHair??(options?.accessory==='beard'?'beard':'none');
@@ -54,7 +60,22 @@ function driverAvatarSprite(options={}){
     const neck=feminine?26:24;
     B(ink,neck,37,64-neck*2,10);B(sk,neck+2,38,60-neck*2,10);B(shade,neck+2,38,60-neck*2,4);
     B(lit,neck+3,42,feminine?4:6,2);B(lo,16,46,5,4);B(lo,43,46,5,4);
-    if(cut==='steam'||cut==='heritage'||cut==='formal'||cut==='classic'||cut==='work'){
+    if(civilian){
+        if(cut==='civil-casual'||cut==='civil-summer'){
+            B(ink,23,44,18,4);B(body,23,46,18,4);B(hi,25,45,14,2);
+            if(cut==='civil-summer')for(let y of [51,57,63])B(trim,10,y,44,2);
+            else { // Backpack straps and a small cross-body day bag, not a railway uniform.
+                B(ink,15,46,6,18);B(trim,16,47,4,17);B(ink,43,46,6,18);B(trim,44,47,4,17);B(lo,28,54,10,7);B(hi,29,54,8,2);
+            }
+        }else if(cut==='civil-hiker'){
+            B(ink,15,46,6,18);B(trim,16,47,4,17);B(ink,43,46,6,18);B(trim,44,47,4,17);
+            B(lo,23,46,18,5);B(hi,25,45,14,3);B(ink,31,49,2,15);B(hi,32,49,1,13);B(hi,23,56,7,2);B(hi,35,56,7,2);
+        }else if(cut==='civil-hoodie'){
+            B(ink,18,42,28,9);B(lo,20,43,24,7);B(hi,22,44,20,3);B(body,25,46,14,5);B(trim,26,49,1,7);B(trim,37,49,1,7);B(lo,24,57,16,7);B(hi,25,57,14,1);
+        }else{ // A scarf over an open civilian coat.
+            B(ink,25,49,14,15);B('#e2d9c8',27,49,10,15);B(lo,18,46,10,17);B(hi,19,46,2,11);B(lo,36,46,10,17);B(hi,44,46,2,11);B(trim,22,43,20,5);B(trim,32,47,5,12);B('#a98f72',32,57,5,2);
+        }
+    }else if(cut==='steam'||cut==='heritage'||cut==='formal'||cut==='classic'||cut==='work'){
         B(ink,25,48,14,16);B('#e6dcc3',27,47,10,17);
         B(ink,30,49,4,14);B(cut==='formal'?'#9b453d':trim,31,49,2,12);
         // Lapels from collar to shoulders.
@@ -128,6 +149,20 @@ function driverAvatarSprite(options={}){
             B(hp[0],15,22,3,5);B(hp[0],46,22,3,5);
         }
     }
+    // Uncovered civilian hairstyles are drawn explicitly above the forehead,
+    // rather than exposing the head that would normally be hidden by a cap.
+    if(civilian&&hp){
+        if(hair==='curly'){
+            for(const [x,y] of [[15,13],[20,9],[26,7],[32,7],[38,8],[44,12],[48,17]]){B(ink,x,y,7,10);B(hp[0],x+1,y+1,5,8);B(hp[1],x+1,y+2,3,2);}
+        }else if(hair==='swept'){
+            for(let i=0;i<8;i++){const x=17+i,y=15-Math.floor(i/2);B(ink,x,y-2,30-i,5);B(hp[0],x+1,y-1,28-i,4);B(hp[1],x+1,y-1,Math.max(1,11-i),1);}
+            for(let i=0;i<6;i++)B(hp[0],17+i,16+i,18-i,1);B(hp[1],19,16,13,2);
+        }else{
+            B(ink,20,10,24,9);B(ink,16,14,32,10);B(hp[0],21,11,22,8);B(hp[0],17,15,30,7);B(hp[1],22,11,18,2);B(hp[1],19,15,8,2);
+            if(hair==='short'){B(hp[0],15,19,4,6);B(hp[0],45,19,4,6);}
+            if(hair==='braids'||hair==='ponytail'){B(hp[1],31,12,2,8);B(hp[0],14,18,6,10);B(hp[0],44,18,6,10);}
+        }
+    }
     // Eyes, brow, nose and relaxed neutral expression.
     const eyebrow=hp?hp[0]:deep;
     if(feminine){
@@ -175,7 +210,8 @@ function driverAvatarSprite(options={}){
         for(const x of [21,24,27,36,39,42])B(shade,x,34+(x%2),1,1);
     }
     // Distinct headwear; the cap provides the strongest at-a-glance era silhouette.
-    if(cut==='steam'||cut==='heritage'||cut==='formal'){
+    if(civilian){/* No uniform cap: the chosen hairstyle stays visible. */}
+    else if(cut==='steam'||cut==='heritage'||cut==='formal'){
         const brim=cut==='heritage'?'#19282a':'#26313e';
         B(ink,14,8,36,12);B(ink,17,5,30,4);B(ink,11,12,42,8);
         B(hat,15,9,34,7);B(hatHi,18,6,28,2);B(hat,18,8,28,3);

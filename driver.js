@@ -1,5 +1,5 @@
 'use strict';
-const driverKey='zwrotnica:driver:v1';
+const driverKey='zwrotnica:driver:v1',touristProfileKey='zwrotnica:tourist-profile:v1';
 const driverAppearance=Object.freeze({
     title:Object.freeze(['neutral','female','male']),
     face:Object.freeze(['round','square','oval','heart']),
@@ -18,6 +18,15 @@ const driverUniforms=Object.freeze([
         {id:country.id+'-diesel',name:'Epoka spalinowa',country:country.id,goal:8},
         {id:country.id+'-modern',name:'Współczesna kolej',country:country.id,goal:24}
     ])
+].map(Object.freeze));
+// All civilian outfits are available at once; no campaign rewards, currencies or
+// railway uniforms apply to this independent, device-local tourist profile.
+const touristOutfits=Object.freeze([
+    {id:'tourist-casual',name:'Koszulka i plecak'},
+    {id:'tourist-hiker',name:'Kurtka wyprawowa'},
+    {id:'tourist-hoodie',name:'Bluza z kapturem'},
+    {id:'tourist-summer',name:'Letnia koszulka'},
+    {id:'tourist-city',name:'Płaszcz miejski'}
 ].map(Object.freeze));
 function driverCompleted(country){
     if(country===gameCountry)return campaignTotals(campaignProgress).completed;
@@ -39,11 +48,15 @@ function driverUniformProgress(uniform){
 function normalizedDriverName(value){
     return typeof value==='string'?Array.from(value.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,'').trim().replace(/\s+/g,' ')).slice(0,24).join(''):'';
 }
-function normalizeDriver(saved){
-    const profile={version:1,name:normalizedDriverName(saved?.name),title:'neutral',face:'round',skin:'warm',hair:'short',hairColor:'brown',facialHair:'none',accessory:'none',uniform:'classic'};
+function normalizeProfileAppearance(saved){
+    const profile={version:1,name:normalizedDriverName(saved?.name),title:'neutral',face:'round',skin:'warm',hair:'short',hairColor:'brown',facialHair:'none',accessory:'none'};
     for(const [key,allowed] of Object.entries(driverAppearance))if(allowed.includes(saved?.[key]))profile[key]=saved[key];
     if(!driverAppearance.hairColor.includes(saved?.hairColor))profile.hairColor=legacyDriverHairColors[profile.hair];
     if(!driverAppearance.facialHair.includes(saved?.facialHair)&&saved?.accessory==='beard')profile.facialHair='beard';
+    return profile;
+}
+function normalizeDriver(saved){
+    const profile={...normalizeProfileAppearance(saved),uniform:'classic'};
     const uniform=driverUniforms.find(u=>u.id===saved?.uniform);
     if(uniform&&driverUniformProgress(uniform).unlocked)profile.uniform=uniform.id;
     return profile;
@@ -58,3 +71,17 @@ function saveDriver(profile){
 }
 function driverTitle(profile){return tr(profile.title==='female'?'Maszynistka':profile.title==='male'?'Maszynista':'Twój profil')}
 function driverName(profile){return profile.name||driverTitle(profile)}
+
+function normalizeTouristProfile(saved){
+    const profile=normalizeProfileAppearance(saved);
+    if(!saved)Object.assign(profile,{hair:'swept',hairColor:'chestnut'});
+    return {...profile,uniform:touristOutfits.some(outfit=>outfit.id===saved?.uniform)?saved.uniform:touristOutfits[0].id};
+}
+function loadTouristProfile(){
+    try{return normalizeTouristProfile(JSON.parse(localStorage.getItem(touristProfileKey)))}catch{return normalizeTouristProfile(null)}
+}
+function saveTouristProfile(profile){
+    const clean=normalizeTouristProfile(profile);try{localStorage.setItem(touristProfileKey,JSON.stringify(clean))}catch{}return clean;
+}
+function touristTitle(profile){return tr(profile.title==='female'?'Turystka':profile.title==='male'?'Turysta':'Twój profil')}
+function touristName(profile){return profile.name||touristTitle(profile)}

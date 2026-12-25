@@ -29,7 +29,11 @@ test('female portrait silhouette is distinct, customization stays unrestricted, 
     assert.equal(get("driverName(normalizeDriver({title:'female'}))"),'Maszynistka');
     assert.equal(get("driverName(normalizeDriver({title:'male'}))"),'Maszynista');
     assert.equal(get('driverName(normalizeDriver({}))'),'Twój profil');
-    for(const uniform of ['classic','pl-steam','pl-diesel','pl-modern','gb-steam','gb-diesel','gb-modern','us-steam','us-diesel','us-modern']){
+    assert.equal(get("normalizeTouristProfile({uniform:'pl-steam'}).uniform"),'tourist-casual');
+    assert.equal(get("normalizeDriver({uniform:'tourist-casual'}).uniform"),'classic');
+    assert.equal(get("normalizeTouristProfile({uniform:'tourist-hoodie',hair:'long',facialHair:'beard',accessory:'glasses'}).uniform"),'tourist-hoodie');
+    assert.equal(get('touristOutfits.length'),5);
+    for(const uniform of ['classic','pl-steam','pl-diesel','pl-modern','gb-steam','gb-diesel','gb-modern','us-steam','us-diesel','us-modern','tourist-casual','tourist-hiker','tourist-hoodie','tourist-summer','tourist-city']){
         const render=(title,hair,accessory,hairColor,facialHair)=>{
             pixels.length=0;
             vm.runInContext('driverAvatarSprite('+JSON.stringify({title,hair,accessory,uniform,hairColor,facialHair})+')',context);
