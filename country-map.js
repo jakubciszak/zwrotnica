@@ -388,9 +388,34 @@ const regionPostcards=Object.freeze({
 });
 function postcardFor(country,id){return regionPostcards[country]?.[id]||null}
 
-// A deliberately low-resolution painting kit. All compositions are authored
-// locally, with no image downloads, fonts, location or network dependencies.
+// Detailed original WebP postcard assets are bundled with the web game and the
+// Android application. Load only the requested scene; the procedural artwork
+// remains a synchronous offline fallback for missing/corrupt assets.
+const postcardScenes=new Set(Object.values(regionPostcards).flatMap(regions=>
+    Object.values(regions).flatMap(region=>region.places.map(place=>place[0]))));
 function postcardArt(canvas,scene){
+    const fallback=()=>{fallbackPostcardArt(canvas,scene);canvas.dataset.postcardArt='fallback';return false;};
+    if(!postcardScenes.has(scene))return Promise.resolve(fallback());
+    // Reserve the final aspect ratio immediately without flashing the obsolete
+    // illustration while the packaged asset is decoded.
+    canvas.width=480;canvas.height=270;canvas.dataset.postcardArt='loading';
+    const loading=canvas.getContext('2d');loading.fillStyle='#243c44';loading.fillRect(0,0,480,270);
+    return new Promise(resolve=>{
+        const art=new Image();
+        art.onload=()=>{
+            canvas.width=art.naturalWidth;
+            canvas.height=art.naturalHeight;
+            const g=canvas.getContext('2d');g.imageSmoothingEnabled=false;
+            g.drawImage(art,0,0);
+            canvas.dataset.postcardArt='illustrated';
+            resolve(true);
+        };
+        art.onerror=()=>resolve(fallback());
+        art.src='postcard-'+scene+'.webp';
+    });
+}
+// Legacy drawing used exclusively if a packaged illustration is unavailable.
+function fallbackPostcardArt(canvas,scene){
     const W=160,H=92,g=canvas.getContext('2d');canvas.width=W;canvas.height=H;
     const ink='#29333d',cream='#fff0c8';
     const r=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};

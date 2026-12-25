@@ -9,7 +9,7 @@ const root=join(__dirname,'..');
 const tokenGuest='a'.repeat(64),tokenGoogle='b'.repeat(64),tokenOther='c'.repeat(64),pollSecret='p'.repeat(43),launch='l'.repeat(43);
 const guest={token:tokenGuest,alias:'Rail-AAAAAAAAAAAA'},google={token:tokenGoogle,alias:guest.alias},other={token:tokenOther,alias:'Rail-BBBBBBBBBBBB'};
 const api='https://switchyard.srv1201847.hstgr.cloud/api';
-const assetTypes={html:'text/html',css:'text/css',js:'application/javascript'};
+const assetTypes={html:'text/html',css:'text/css',js:'application/javascript',webp:'image/webp'};
 const keys={profile:'switchyard:online:profile:1',pending:'switchyard:online:pending:1'};
 async function declareAdult(page){await page.getByLabel('Day',{exact:true}).fill('10');await page.getByLabel('Month',{exact:true}).fill('4');await page.getByLabel('Year',{exact:true}).fill('1980');await page.getByRole('button',{name:'Continue',exact:true}).click();}
 const daily={date:'2026-12-01',season:'2026-12',config:{kind:'daily',id:'d:2026-12-01',level:0,seed:1,difficulty:'normal'},rows:[],standings:[]};
@@ -17,7 +17,7 @@ const daily={date:'2026-12-01',season:'2026-12',config:{kind:'daily',id:'d:2026-
 test('Google sign-in is explicit, retains guest scores, supports safe conflict, logout, disabled and invalid URL', {timeout:90000},async()=>{
     const frontend=http.createServer(async(req,res)=>{
         const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
-        if(!/^[a-z0-9-]+\.(js|css|html)$/.test(name)){res.writeHead(404);res.end();return;}
+        if(!/^[a-z0-9-]+\.(js|css|html|webp)$/.test(name)){res.writeHead(404);res.end();return;}
         try{res.writeHead(200,{'Content-Type':assetTypes[name.split('.').pop()]+'; charset=utf-8'});res.end(await readFile(join(root,name)));}catch{res.end();}
     });await new Promise(r=>frontend.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+frontend.address().port;
     let browser;
@@ -122,7 +122,7 @@ test('Android message-port entry point opens one trusted URL and automatically c
         const context=await browser.newContext({locale:'en',viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});
         await context.route(nativeOrigin+'/**',async route=>{
             const name=new URL(route.request().url()).pathname.split('/').pop()||'index.html';
-            if(!/^[a-z0-9-]+\.(js|css|html)$/.test(name))return route.abort();
+            if(!/^[a-z0-9-]+\.(js|css|html|webp)$/.test(name))return route.abort();
             return route.fulfill({status:200,contentType:assetTypes[name.split('.').pop()],body:await readFile(join(root,name))});
         });
         await context.route(api+'/**',async route=>{
@@ -176,7 +176,7 @@ test('Unknown and underage users make zero API or third-party requests, even wit
             const url=new URL(route.request().url());
             if(url.origin!==nativeOrigin){external.push(url.href);return route.abort();}
             const name=url.pathname.split('/').pop()||'index.html';
-            if(!/^[a-z0-9-]+\.(js|css|html)$/.test(name))return route.abort();
+            if(!/^[a-z0-9-]+\.(js|css|html|webp)$/.test(name))return route.abort();
             return route.fulfill({status:200,contentType:assetTypes[name.split('.').pop()],body:await readFile(join(root,name))});
         });
         await context.addInitScript(({keys,guest,nativeKey,pollSecret})=>{
