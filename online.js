@@ -7,18 +7,19 @@
     function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
     function write(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
     const restrictionKey='switchyard:online:restriction:1';
+    const familyOnlyPilot=window.SwitchyardPlayGamesPilot===true&&location.origin==='https://appassets.androidplatform.net';
     // Adult is a self-declaration for this running page only; no birth date is persisted.
-    let ageMode=read(restrictionKey,false)===true?'restricted':'unknown',heldReturn=null;
+    let ageMode=familyOnlyPilot||read(restrictionKey,false)===true?'restricted':'unknown',heldReturn=null;
     const adult=()=>ageMode==='adult';
     const validProfile=p=>!!p&&/^Rail-[0-9A-F]{12}$/.test(p.alias)&&/^[0-9a-f]{64}$/.test(p.token);
-    let profile=read(profileKey,null);
+    let profile=familyOnlyPilot?null:read(profileKey,null);
     if(!validProfile(profile))profile=null;
     if(profile&&!validProfile(profile.previousGuest))delete profile.previousGuest;
     let googleFlow=null,googleGeneration=0,nativePort=null;
     const nativeKey='switchyard:online:google-native:1';
     const secretOK=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s);
     window.addEventListener('message',event=>{
-        if(location.hostname!=='appassets.androidplatform.net'||event.data!=='switchyard-native-google'||event.ports.length!==1)return;
+        if(familyOnlyPilot||location.hostname!=='appassets.androidplatform.net'||event.data!=='switchyard-native-google'||event.ports.length!==1)return;
         if(nativePort)nativePort.close();
         nativePort=event.ports[0];
         nativePort.onmessage=({data})=>{
@@ -583,6 +584,13 @@
     }
     function showLocalPrivacy(){
         header(txt('Prywatność i usunięcie danych','Privacy and deleting data'));
+        if(familyOnlyPilot){
+            body.append(note(txt('To pilotażowa wersja Play Games. Nie pytamy o datę urodzenia i nie tworzymy konta na serwerze gry. Kampanie, trening i tryb rodzinny działają bez logowania.','This is the Play Games pilot. We do not ask for your birth date or create a game-server account. Campaigns, practice and family play do not require sign-in.')));
+            body.append(note(txt('Google obsługuje logowanie do Play Games i profil zarządzany przez rodzica. Usługi Google mogą uwierzytelnić istniejący profil przy uruchomieniu. Kopie kampanii przesyłane są do Google wyłącznie po wybraniu zapisu. Nie obejmują imienia, awatara, wieku ani tokenów gry.','Google handles Play Games authentication and parent-managed profiles. Google services may authenticate an existing profile at launch. Campaign checkpoints are sent to Google only when you choose to save. They contain no driver name, avatar, age or game tokens.')));
+            body.append(note(txt('Rodzic może zarządzać profilem Play Games przez Family Link. Kopie w Google można wybrać lub usunąć w selektorze zapisu Google. Kopie lokalne usuwa się osobno w grze; zmiana zgody nie usuwa automatycznie lokalnych postępów.','Parents can manage the Play Games profile through Family Link. Google checkpoints can be selected or deleted in Google’s save picker. Local copies are managed separately in the game; changing permission does not automatically erase local progress.')));
+            body.append(note(txt('Anonimowy tryb rodzinny wykorzystuje serwer gry: sesja i wyniki wygasają po 2 godzinach, a adres IP służy chwilowo do ograniczenia nadużyć. Brak reklam i publicznych profili. Kontakt: j.ciszak@gmail.com.','Anonymous family mode uses the game server: session and results expire after 2 hours and IP addresses are used temporarily for abuse prevention. No ads or public profiles. Contact: j.ciszak@gmail.com.')));
+            body.append(button(txt('Wróć do gry','Return to game'),()=>close(),true));return;
+        }
         body.append(note(txt('Twórca: Jakub Ciszak, j.ciszak@gmail.com. Gra lokalna nie wymaga konta. Postępy są lokalne, chyba że dorosły użytkownik zaloguje się przez Google i włączy kopię kampanii. Imię i wygląd maszynisty oraz ustawienia pozostają na urządzeniu. Nie ma reklam ani śledzenia reklamowego.','Developer: Jakub Ciszak, j.ciszak@gmail.com. Local play needs no account. Progress stays local unless an adult signs in with Google and enables campaign backup. Driver name and appearance and settings stay on your device. There are no ads or advertising tracking.')));
         body.append(note(txt('Datę urodzenia wykorzystujemy tylko na urządzeniu, aby dobrać funkcje. Nie zapisujemy ani nie wysyłamy daty. Nieznany wiek oznacza grę lokalną. Tryb rodzinny online jest dostępny bez konta, a wyniki pojedynków wygasają po 2 godzinach.','Birth date is used only on the device to choose appropriate features. We do not save or send the date. Unknown age means local play. Family online mode needs no account and duel scores expire after 2 hours.')));
         body.append(note(txt('Jeśli masz już konto online, możesz poprosić o jego usunięcie bez logowania lub tworzenia nowego konta. Poproś rodzica lub opiekuna o kontakt z twórcą: j.ciszak@gmail.com. Podaj publiczny pseudonim, jeżeli go znasz. Nigdy nie wysyłaj hasła, tokenu ani kodu logowania. Twórca może poprosić o potwierdzenie własności.','If you already have an online account, you can request deletion without signing in or creating another account. Ask a parent or guardian to contact the developer at j.ciszak@gmail.com. Provide your public alias if known. Never send passwords, tokens or login codes. The developer may request ownership confirmation.')));

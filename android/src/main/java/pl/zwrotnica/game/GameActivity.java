@@ -30,7 +30,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** Bundled offline game; explicit online mode can contact only the Switchyard API. */
-public final class GameActivity extends Activity {
+public class GameActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String API_HOST = "switchyard.srv1201847.hstgr.cloud";
     private static final String URL = "https://" + HOST + "/assets/index.html";
@@ -46,7 +46,7 @@ public final class GameActivity extends Activity {
             p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(p);
         }
-        acceptReturn(getIntent());
+        if (!isPlayGamesPilot()) acceptReturn(getIntent());
         game = new WebView(this);
         game.setBackgroundColor(Color.rgb(120, 207, 220));
         WebSettings settings = game.getSettings();
@@ -73,7 +73,7 @@ public final class GameActivity extends Activity {
                     }
                     return true;
                 }
-                if (request.isForMainFrame() && request.hasGesture() && "GET".equals(request.getMethod()) && isGoogleLaunch(uri)) {
+                if (request.isForMainFrame() && request.hasGesture() && "GET".equals(request.getMethod()) && !isPlayGamesPilot() && isGoogleLaunch(uri)) {
                     // Google rejects embedded webviews. A direct user click may open
                     // only our one-time HTTPS sign-in launch page in the system browser.
                     try {
@@ -88,13 +88,19 @@ public final class GameActivity extends Activity {
                 return !isLocal(uri) || !"/assets/index.html".equals(uri.getPath());
             }
             @Override public void onPageFinished(WebView view, String url) {
-                if (URL.equals(url)) connectGoogleChannel();
+                if (URL.equals(url)) {
+                    if (!isPlayGamesPilot()) connectGoogleChannel();
+                    onGamePageReady(view);
+                }
                 Uri page = Uri.parse(url);
                 if (isLocal(page) && "/assets/index.html".equals(page.getPath())) publishReleaseFacts();
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (isApi(uri) && !request.isForMainFrame()) return null;
+                if (isApi(uri) && !request.isForMainFrame()) {
+                    if (isPlayGamesPilot() && !uri.getPath().matches("/api/v1/family/(daily|create|join|room|result|attempt|live|coop/(create|join|action|room))")) return missing();
+                    return null;
+                }
                 if (!isLocal(uri) || !"GET".equals(request.getMethod())) return missing();
                 final String path = uri.getPath();
                 final String mime;
@@ -105,6 +111,7 @@ public final class GameActivity extends Activity {
                     || "/assets/icons.js".equals(path) || "/assets/game.js".equals(path)
                     || "/assets/campaigns.js".equals(path) || "/assets/locomotives.js".equals(path)
                     || "/assets/locomotive-art.js".equals(path) || "/assets/countries.js".equals(path) || "/assets/international-locomotives.js".equals(path) || "/assets/international-locomotive-art.js".equals(path) || "/assets/country-map.js".equals(path) || "/assets/driver.js".equals(path) || "/assets/driver-art.js".equals(path) || "/assets/online.js".equals(path)) mime = "application/javascript";
+                else if (isPlayGamesPilot() && ("/assets/play-games-backup.js".equals(path) || "/assets/play-games-pilot-mode.js".equals(path))) mime = "application/javascript";
                 else if (path != null && path.matches("/assets/postcard-[a-z-]+\\.webp")) mime = "image/webp";
                 else return missing();
                 try {
@@ -131,6 +138,10 @@ public final class GameActivity extends Activity {
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         game.loadUrl(URL);
     }
+
+    // The production Activity deliberately supplies no Play Games bridge.
+    protected boolean isPlayGamesPilot() { return false; }
+    protected void onGamePageReady(WebView view) {}
 
     // A message port is delivered only to the bundled game's origin. Unlike a global
     // JavaScript interface, no public Java methods are exposed to WebView frames.
@@ -199,7 +210,7 @@ public final class GameActivity extends Activity {
     }
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        acceptReturn(intent);
+        if (!isPlayGamesPilot()) acceptReturn(intent);
     }
     private static boolean isLocal(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) &&
