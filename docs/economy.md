@@ -40,3 +40,24 @@ mathematical maximum. Scores above it still earn three stars. Workshop point
 bonuses are excluded from both the reference and grading score; classic and practice use the
 same score grade, but practice never saves progress. Online star rules and score replay stay unchanged. Historic
 stars, unlocks and rewards are never reduced.
+
+## Tourist mode (offline)
+Tourist is a separate, local sightseeing itinerary in each country. All
+regions are available immediately, but stages within each region (and
+classic levels) unlock sequentially. Tourist records and stars are personal
+and never enter standard campaign achievements, the wallet, collection or
+cloud backups. Existing locomotive selection is cosmetic; workshop powers
+are disabled in Tourist. The first visit stores the same normal campaign
+layout identity in a separate ledger, preserving deterministic Tourist
+replays even if a normal cloud recovery changes its seed. Training still
+writes no records. No countdown or time bonus applies; the designed-route
+reference also has zero time points. Correct track changes, operation
+completion, station/bridge bonuses and first-visit scoring remain unchanged.
+Each train is launched manually with safe entrance clearance and spacing.
+Independent unlimited stop/resume controls retain track occupancy, so other
+trains may still collide if released into a blocked route. Correct operation
+procedures remain required; crossing deadlines do not punish deliberate
+stops, although closing gates at an incorrect position still loses that
+bonus. Switching modes preserves both saved itineraries and restarts the
+current route or returns to a valid frontier. The online catalog and
+replay protocol do not include Tourist.

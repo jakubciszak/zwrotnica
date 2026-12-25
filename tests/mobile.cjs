@@ -57,11 +57,12 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             // in a narrow portrait and landscape, without opening settings.
             for(const [width,height] of [[320,720],[393,873],[873,393],[640,360]]){
                 await page.setViewportSize({width,height});
-                await page.waitForTimeout(30);
-                assert.ok(await page.locator('#gameHome').evaluate(b=>{
-                    const r=b.getBoundingClientRect(),at=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+                // Responsive layout is recalculated by requestAnimationFrame; under CI load
+                // a fixed 30ms sleep can observe a previous viewport's geometry.
+                await page.waitForFunction(()=>{
+                    const b=document.querySelector('#gameHome'),r=b.getBoundingClientRect(),at=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
                     return r.height>=44&&r.width>=44&&r.x>=0&&r.right<=innerWidth&&r.y>=0&&r.bottom<=innerHeight&&b.contains(at);
-                }),width+'×'+height);
+                },null,{timeout:5000});
             }
             await page.setViewportSize({width:393,height:873});
             await page.locator('#mobileMenu').tap();await page.locator('#difficulty').tap();

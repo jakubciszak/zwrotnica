@@ -408,6 +408,50 @@ function saveCampaignProgress(data){
     try{localStorage.setItem(campaignStorageKey(),JSON.stringify(data));if(typeof window!=='undefined')window.SwitchyardOnline?.campaignChanged?.();return true}catch{return false}
 }
 
+// Tourist is intentionally local-only. It neither owns rewards nor participates
+// in canonical campaign saves/cloud sync; only contiguous completed stages
+// and best personal sightseeing scores are persisted, per country.
+function createTouristProgress(raw){
+    const data={version:1,routes:{},classic:[],last:null,layout:null};
+    if(raw?.version!==1)return data;
+    function validRecords(entries,max){
+        const result=[];
+        for(const v of (Array.isArray(entries)?entries:[]).slice(0,max)){
+            if(!v||!Number.isInteger(v.stars)||v.stars<1||v.stars>3)break;
+            result.push({stars:v.stars,points:Number.isSafeInteger(v.points)&&v.points>=0?v.points:0});
+        }
+        return result;
+    }
+    for(const c of campaignList)data.routes[c.id]=validRecords(raw.routes?.[c.id],c.tiers.length);
+    data.classic=validRecords(raw.classic,levels.length);
+    if(validLayoutSeed(raw.layout?.layoutSeed)){
+        const layout=raw.layout,counts=key=>Object.fromEntries(campaignList.filter(c=>Number.isInteger(layout[key]?.[c.id])&&layout[key][c.id]>0&&layout[key][c.id]<=c.tiers.length).map(c=>[c.id,layout[key][c.id]]));
+        data.layout={layoutSeed:layout.layoutSeed,legacyRouteCounts:counts('legacyRouteCounts'),geometryVersion:layout.geometryVersion===2?2:1,legacyGeometryCounts:counts('legacyGeometryCounts')};
+    }
+    const last=raw.last,c=campaignById(last?.id);
+    if(last?.id==='classic'||c){
+        const max=last.id==='classic'?Math.min(levels.length-1,data.classic.length):Math.min(c.tiers.length-1,data.routes[c.id].length);
+        data.last={id:last.id,stage:Number.isInteger(last.stage)?Math.max(0,Math.min(max,last.stage)):0};
+    }
+    return data;
+}
+const touristStorageKey=()=> 'switchyard:tourist:v1:'+gameCountry;
+function loadTouristProgress(){
+    try{return createTouristProgress(JSON.parse(localStorage.getItem(touristStorageKey())))}catch{return createTouristProgress(null)}
+}
+function saveTouristProgress(data){
+    try{localStorage.setItem(touristStorageKey(),JSON.stringify(data));return true}catch{return false}
+}
+function awardTourist(data,id,stage,stars,points){
+    const c=campaignById(id),max=id==='classic'?levels.length:c?.tiers.length;
+    if(!max)return null;
+    const routes=id==='classic'?data.classic:(data.routes[id]??=[]);
+    if(!max||!Number.isInteger(stage)||stage<0||stage>=max||stage>routes.length||!Number.isInteger(stars)||stars<1||stars>3||!Number.isSafeInteger(points)||points<0)return null;
+    const previous=routes[stage],newRecord=!previous||points>previous.points;
+    routes[stage]={stars:Math.max(previous?.stars||0,stars),points:Math.max(previous?.points||0,points)};
+    data.last={id,stage:Math.min(max-1,Math.max(stage,routes.length))};
+    return {newRecord};
+}
 // Currency is earned from best route achievements, not replayable score events.
 // Purchases and bounded route rewards live in the same versioned country save.
 const workshopUpgrades=Object.freeze([
