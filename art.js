@@ -446,7 +446,7 @@ function streetCars(g,board,road,traffic,below){
 // independent colored flag/arrival badge continues to identify each train.
 const stationArchitecture=Object.freeze({
     'pl-warszawa-centralna':'centralna','pl-warszawa-wschodnia':'wschodnia','pl-gdynia-glowna':'gdynia',
-    'pl-wroclaw-glowny':'wroclaw','pl-zakopane':'zakopane','pl-wolsztyn':'wolsztyn','gb-london-st-pancras':'pancras',
+    'pl-wroclaw-glowny':'wroclaw','pl-zakopane':'zakopane','pl-wolsztyn':'wolsztyn','pl-leszno':'leszno','pl-leszno-historic':'leszno-historic','gb-london-st-pancras':'pancras',
     'gb-glasgow-queen-street':'glasgow','gb-liverpool-lime-street':'liverpool',
     'us-chicago-union':'chicago','us-denver-union':'denver','us-seattle-king-street':'seattle','us-portland-union':'portland'
 });
@@ -506,6 +506,39 @@ function stationFacade(id){
             for(let x of [11,33,72,97,131]){B(edge,x,85,4,17);B('#777984',x+1,86,1,15);}
             wall(7,22,12,80,black,'#6e717b','#262835');B(edge,5,19,16,6);B(black,6,20,14,4);clock(13,30,5);B(red,10,42,6,2);
             B(edge,37,65,39,5);B('#4c5158',39,66,35,3);B(whiteHi,44,67,25,1);B(whiteLo,21,99,75,3);break;
+        }
+        case 'leszno': { // Current modernist station after 2010–2012 modernization; orange upper facade and dark glazed base.
+            const orange='#dc783d',orangeHi='#f4a052',orangeLo='#ad592f';
+            wall(8,56,124,47,'#43474b','#6b7779','#303238');wall(11,31,118,36,orange,orangeHi,orangeLo);
+            P(edge,129,31,137,37,137,67,129,67);P(orangeLo,130,34,136,39,136,65,130,65);B(orangeHi,12,32,115,2);
+            B(edge,34,40,67,18);B(glass,36,42,63,14);for(let x=37;x<99;x+=4)B('#9ba8a6',x,42,1,14);for(let y=45;y<56;y+=4)B('#bab9a6',36,y,63,1);
+            B(edge,8,66,125,4);B('#4f555c',9,66,123,2);for(let x=14;x<126;x+=10)window(x,72,8,26,'#959e9b');
+            B(edge,53,75,31,26);B(glass,55,77,27,22);for(let x=56;x<82;x+=8)B('#b8c5bd',x,77,1,22);
+            B('#aaa99e',38,99,61,3);B(edge,57,27,28,5);B('#7399ad',59,28,24,2);break;
+        }
+        case 'leszno-historic': { // Original interpretation of documented castle-like front: square corner turrets, parapets, tall central arch and entrance canopy.
+            const masonry='#be9b72',light='#e8ca9e',shadow='#927557';
+            wall(7,50,126,54,masonry,light,shadow);wall(36,39,68,65,masonry,light,shadow);
+            // Low wings, stone cornice, repeated crenellations; paired projecting towers have their own tiny corner turrets.
+            for(let x=8;x<133;x+=8){B(edge,x,45,4,7);B(light,x+1,46,2,5);}band(7,52,126,light);
+            for(let x of [30,89]){
+                wall(x,20,20,84,masonry,light,shadow);band(x-1,31,22,light);band(x-1,61,22,light);
+                for(let tx of [x-2,x+17]){wall(tx,13,6,17,masonry,light,shadow);B(edge,tx-1,11,8,4);B(light,tx,12,6,2);}
+                window(x+6,37,8,15,light);window(x+6,68,8,16,light);B(shadow,x+2,91,16,2);
+            }
+            for(let x=51;x<89;x+=7){B(edge,x,34,4,8);B(light,x+1,35,2,6);}band(50,42,39,light);
+            // Centre: broad round-headed window arch, then the documented low entrance canopy.
+            for(let yy=0;yy<18;yy++){
+                const d=18-Math.floor(Math.sqrt(18*18-(17-yy)*(17-yy)));
+                B(edge,52+d,51+yy,36-d*2,1);if(36-d*2>4)B(light,54+d,52+yy,32-d*2,1);
+                if(yy>=4){const inner=15-Math.floor(Math.sqrt(15*15-(17-yy)*(17-yy)));B(glass,55+inner,51+yy,30-inner*2,1);}
+            }
+            B(edge,52,68,36,12);B(light,54,68,32,12);B(glass,56,68,28,12);B(light,56,68,28,1);B(light,69,56,2,23);
+            P(edge,49,78,91,78,97,86,43,86);P(roof,50,80,90,80,93,84,47,84);B(light,47,85,46,1);
+            B(edge,51,86,38,18);B(glassLo,53,88,34,14);for(let x of [54,65,76,87])B(light,x,87,2,16);
+            for(let x of [9,20,112,123]){window(x,62,8,15,light);arch(x,83,8,19,light);}
+            // Narrow ornamental band below western and eastern parapets; relief rather than an invented exact coat of arms.
+            for(let x of [10,17,24,111,118,125])B(shadow,x,56,3,4);B(light,9,100,122,2);break;
         }
         case 'wroclaw': { // Castle-like neo-Gothic ochre facade, crenellated parapets and paired turrets.
             const gold='#c78a4c',goldHi='#edc17a',goldLo='#a36446';
@@ -594,6 +627,8 @@ function drawStationPortrait(stationId){
         centralna:['#83aabf','#b9d1cf','#dcd8bb','#a3acaa','#738990','#5f777d','city'],
         wschodnia:['#dfa98a','#e8c2a0','#f4e0b0','#9e9690','#867b86','#685c69','brick'],
         gdynia:['#6d9db3','#a9c8d0','#d3ded0','#a2b3a5','#6a99a2','#5e7882','coast'],
+        leszno:['#94b6c8','#c4d6d4','#e7dfc8','#aeb0a6','#9aabb1','#6b808a','city'],
+        'leszno-historic':['#d0b490','#e3c9a1','#f2ddb5','#b6a48b','#9c907a','#776d5f','old-town'],
         wolsztyn:['#9abccc','#c4d8cb','#e3dfbb','#a6b0a1','#7f9e87','#5a7d6a','river'],
         wroclaw:['#a8b8c2','#c9cebf','#e7d8b0','#aa9e8d','#978e85','#776d70','old-town'],
         zakopane:['#85b9cb','#b4d7d4','#dfede3','#a6b0a2','#78998e','#557968','tatras'],

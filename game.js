@@ -1991,9 +1991,10 @@ function routeSources(info){
     return '<details class="route-sources"><summary>'+tr('Źródła kolejowe')+' ('+info.sources.length+')</summary>'+info.sources.map(([label,url])=>'<p>'+(allow?'<a href="'+routeEscape(url)+'" target="_blank" rel="noopener noreferrer">'+routeEscape(label)+'</a>':routeEscape(label))+'<small>'+routeEscape(new URL(url).hostname)+'</small></p>').join('')+'</details>';
 }
 function routeFact(info,{play=null,back=dismiss}={}){
-    const withPortrait=typeof drawStationPortrait==='function'?[...info.destinations,info.origin].map(station=>({station,art:drawStationPortrait(station.id)})).find(x=>x.art):null;
+    const historical=info.illustration&&typeof drawStationPortrait==='function'?drawStationPortrait(info.illustration.id):null;
+    const withPortrait=historical?{art:historical,caption:info.illustration.caption[routeLanguage()]}:typeof drawStationPortrait==='function'?[...info.destinations,info.origin].map(station=>({caption:station.name+' · '+tr('Ilustracja inspirowana dworcem'),art:drawStationPortrait(station.id)})).find(x=>x.art):null;
     show(info.name,'<div class="real-route-fact"><div class="route-line">'+routeEscape(info.line[routeLanguage()])+'</div>'+
-        (withPortrait?'<figure class="route-portrait"><canvas id="routePortrait" aria-hidden="true"></canvas><figcaption>'+routeEscape(withPortrait.station.name)+' · '+tr('Ilustracja inspirowana dworcem')+'</figcaption></figure>':'')+
+        (withPortrait?'<figure class="route-portrait"><canvas id="routePortrait" aria-hidden="true"></canvas><figcaption>'+routeEscape(withPortrait.caption)+'</figcaption></figure>':'')+
         routeManifest(info)+'<p class="route-fact-text">'+routeEscape(info.fact[routeLanguage()])+'</p><p class="route-disclaimer">'+routeDisclaimer()+'</p>'+routeSources(info)+'</div>'+
         (play?choice('route-play',tr('Ruszaj na trasę')):'')+choice('route-back',tr('Wróć'),false),back);
     if(withPortrait){const canvas=$('#routePortrait');canvas.width=withPortrait.art.width;canvas.height=withPortrait.art.height;ctx(canvas).drawImage(withPortrait.art,0,0)}

@@ -20,7 +20,7 @@ test('Distinct local station art, real route destination lookup, fleet identific
                 fallback:stationSprite('unknown',2).toDataURL()===station(2).toDataURL()&&drawStationPortrait('unknown')===null,
                 cache:stationSprite(ids[0],0)===sprites[0]&&drawStationPortrait(ids[0])===portraits[0]};
         });
-        assert.equal(result.ids.length,13);assert.equal(result.count,13);assert.equal(result.portraits,13);assert.ok(result.sizes&&result.flag&&result.sameArchitecture&&result.fallback&&result.cache);
+        assert.equal(result.ids.length,15);assert.equal(result.count,15);assert.equal(result.portraits,15);assert.ok(result.sizes&&result.flag&&result.sameArchitecture&&result.fallback&&result.cache);
         if(process.env.STATION_SHOTS){
             // Raw game-generated pixel illustrations (no external image downloads).
             const contact=await page.evaluate(()=>{const ids=Object.keys(stationArchitecture),sheet=make(660,Math.ceil(ids.length/3)*172),g=ctx(sheet);g.fillStyle='#19283c';g.fillRect(0,0,sheet.width,sheet.height);

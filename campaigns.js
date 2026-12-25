@@ -575,8 +575,10 @@ const wolsztynRailway=Object.freeze({
 });
 const wolsztynLesznoRailway=Object.freeze({
     line:['Linia 359 · Wolsztyn–Leszno','Line 359 · Wolsztyn–Leszno'],
-    fact:['Linia 359 łączy Wolsztyn z Lesznem przez okolice jezior, m.in. Boszkowo i Włoszakowice. Dawne zaplecze techniczne Wolsztyna znajduje się na południowo-zachodnim krańcu stacji. W historii parowozowni szlak do Leszna był jednym z obsługiwanych odcinków.','Line 359 connects Wolsztyn with Leszno through the lake district, including Boszkowo and Włoszakowice. Wolsztyn’s historic steam depot is at the southwestern end of the station. The route to Leszno was one of the lines historically served by the depot.'],
-    sources:[['Koleje Wielkopolskie — Leszno–Zbąszynek','https://koleje-wielkopolskie.com.pl/dla-pasazera/nasze-trasy/'],['PKP PLK — wykaz linii kolejowych (linia 359)','https://www.plk-sa.pl/fileadmin/Menu/Nasze_otoczenie/Akty_prawne/Instrukcje/Id/Id-12/Id-12__D-29__Wykaz_Linii_09.2026.pdf#page=97'],['Parowozownia Wolsztyn — historia','https://parowozowniawolsztyn.pl/?page_id=2201']]
+    fact:['Dawny dworzec w Lesznie uruchomiono w 1856 r. Przypominał zamek w stylu angielskiego neogotyku, z wieżyczkami i krenelażem. Jego projekt przypisuje się Wilhelmowi Grapowowi, twórcy dworca we Wrocławiu. Rozbudowa z lat 1904–1906 zachowała ten charakter, lecz w trakcie przebudowy w latach 1969–1971 dworzec utracił historyczną fasadę i zamkową bryłę. Nowy, modernistyczny dworzec otwarto 30 października 1971 r. Koleje Wielkopolskie podają, że zachowany dawny herb Leszna umieszczono na budynku z okazji 150-lecia kolei.','The old Leszno railway station opened in 1856. Its turrets and crenellations gave it the look of an English Gothic Revival castle. Its design is attributed to Wilhelm Grapow, architect of Wrocław’s main station. The 1904–1906 expansion retained this character, but reconstruction in 1969–1971 erased the historic facade and castle-like silhouette. The modernist station was inaugurated on 30 October 1971. According to Koleje Wielkopolskie, the surviving city coat of arms from the old station was mounted on the building for the railway’s 150th anniversary.'],
+    sources:[['Koleje Wielkopolskie — Leszno–Zbąszynek','https://koleje-wielkopolskie.com.pl/dla-pasazera/nasze-trasy/'],['PKP PLK — wykaz linii kolejowych (linia 359)','https://www.plk-sa.pl/fileadmin/Menu/Nasze_otoczenie/Akty_prawne/Instrukcje/Id/Id-12/Id-12__D-29__Wykaz_Linii_09.2026.pdf#page=97'],['Miasto Leszno — Palcem po Lesznie (s. 3)','https://ngo.leszno.pl/files/53816/Palcem_po_Lesznie_broszura.pdf#page=3'],['Archiwum Państwowe w Lesznie — Rocznik Leszczyński, t. 17 (s. 31)','https://www.archiwum.leszno.pl/new/container/RoczLeszcz-17-v5%201.06.pdf#page=31'],['Koleje Wielkopolskie — historia dworca i herb (s. 15)','https://koleje-wielkopolskie.com.pl/wp-content/uploads/2025/05/593061.pdf#page=15']],
+    card:true,
+    illustration:Object.freeze({id:'pl-leszno-historic',caption:['Leszno · dawny dworzec przed przebudową 1969–1971 · ilustracja historyczna','Leszno · former station before the 1969–1971 reconstruction · historical illustration']})
 });
 const realRailwayCorridors=Object.freeze({
     pl:{
@@ -724,7 +726,7 @@ function campaignRouteInfo(country,id,stage){
     const [origin,...destinations]=row.map(i=>railwayStation(country,corridor.stations[i]));
     if(destinations.length!==levels[c.tiers[stage]].trains)throw Error('Railway route must name every destination');
     const details=corridor.routeDetails?.[stage]||corridor;
-    const info=Object.freeze({origin:Object.freeze(origin),destinations:Object.freeze(destinations.map(Object.freeze)),name:origin.name+' → '+destinations[0].name,line:details.line,fact:details.fact,sources:details.sources,card:stage===corridor.card});
+    const info=Object.freeze({origin:Object.freeze(origin),destinations:Object.freeze(destinations.map(Object.freeze)),name:origin.name+' → '+destinations[0].name,line:details.line,fact:details.fact,sources:details.sources,card:stage===corridor.card||details.card===true,illustration:details.illustration||null});
     realRailwayRouteCache.set(key,info);return info;
 }
 function campaignRailwaySummary(country,id){
