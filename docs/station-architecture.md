@@ -1,0 +1,20 @@
+# Railway station architecture illustrations
+
+These are original, hand-drawn canvas pixel-art interpretations, not photographs, maps, architectural plans, or exact-scale reconstructions. The board sprites retain the gameplay train colors separately from building colors. The larger route-card illustrations use schematic city/mountain backdrops. Ordinary stations without a verified distinctive illustration keep the neutral generic station sprite. No third-party image is included. Architectural reference sources:
+
+| Station | Distinguishing form shown | Primary source |
+| --- | --- | --- |
+| Warszawa Centralna | Float-like broad modernist canopy and glass hall | [PKP Foundation architectural walk](https://www.pkp.pl/pl/aktualnosci/1856-fundacja-grupy-pkp-zaprasza-na-spacer-po-dworcu-warszawa-centralna) |
+| Warszawa Wschodnia | Glazed Lubelska suburban hall and folded modernist canopy | [PKP station complex](https://www.pkp.pl/pl/pkp-aktualnosci/2822-roman-dmowski-patronem-warszawy-wschodniej), [Museum of Modern Art exhibition on the cross-city line, pp. 24–29](https://misc.services.tvn.pl/_m/TVN/tvnwarszawa/wystawa.pdf) |
+| Gdynia Główna | Postwar monumental central hall, low wings and repeated vertical facade | [PKP station architecture](https://www.pkp.pl/pl/dworce/gdynia-glowna-informacje-dla-podroznych) |
+| Wrocław Główny | Ochre neo-Gothic crenellated parapets and pointed arches | [PKP station history](https://www.pkp.pl/pl/pkp-aktualnosci/3639-wroclaw-glowny-na-czele-rankingu-najlepszych-dworcow-w-europie-duzy-sukces-pkp-s-a) |
+| Zakopane | Two-storey historic masonry block, lower side wing and pitched roof | [Municipality heritage report, p. 28](https://www.zakopane.pl/assets/zakopane25/media/files/5aaebaa4-cf8e-4c7d-92ab-39da3658c5f8/zalacznik-1-do-uchwal-sprawozdanie-z-gponz-2018-200.pdf) |
+| London St Pancras | Red-brick Gothic Revival hotel facade, gables and striking clock tower | [Historic England listed building record](https://historicengland.org.uk/listing/the-list/list-entry/1342037?section=official-list-entry) |
+| Glasgow Queen Street | Modern angular glazing and Victorian barrel shed | [Network Rail architectural history](https://www.networkrail.co.uk/stories/happy-birthday-glasgow-queen-street-seven-things-you-didnt-know/?cat_name=railway-heritage) |
+| Liverpool Lime Street | Château-like hotel front and monumental train shed | [Network Rail station history](https://www.networkrail.co.uk/rail-travel/our-stations/liverpool-lime-street/) and [shed details](https://filming.networkrail.co.uk/filming-locations/liv/) |
+| Chicago Union Station | Canal Street headhouse Beaux-Arts stone colonnade | [Station operator fact sheet](https://chicagounionstation.com/uploads/documents/CUS-Fact-Sheet-2019.pdf) |
+| Denver Union Station | 1914 Beaux-Arts granite front with raised central parapet (not the older clock tower) | [Station operator history](https://www.denverunionstation.com/about/our-history/) |
+| Seattle King Street | Red brick and granite trim; campanile with clock and pointed roof inspired by Venice | [Seattle Department of Transportation](https://itservicehub.seattle.gov/transportation/projects-and-programs/programs/transit-program/king-street-station), [Seattle historic property record](https://web.seattle.gov/dpd/historicalsite/QueryResult.aspx?ID=1657836700) |
+| Portland Union Station | Romanesque brick station and pale masonry clock tower with reddish trim | [City of Portland River District design guidelines, p. 24](https://www.portland.gov/sites/default/files/2019-07/river_district_dg_2008sm.pdf), [City historic designation](https://www.portland.gov/bps/planning/historic-resources/news/2026/9/24/national-park-service-recognizes-portlands-union) |
+
+Assets live in the already bundled `art.js`, render to local canvases, and never fetch anything at runtime. `stationSprite(id, fleetIndex)` returns a cached 70×68 sprite for recognized stations. `drawStationPortrait(id)` returns a 220×138 original illustration or `null` for an unillustrated station. Browser and Android use the same local game code.
