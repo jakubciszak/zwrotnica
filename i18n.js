@@ -1,5 +1,6 @@
 'use strict';
 const english = Object.freeze({
+    "Nie udało się rozpocząć próby": "Could not start the attempt",
     "Terminal jest na bocznym torze. Wybierz objazd albo pętlę powrotną. Załaduj kontenery i wypuść skład do stacji.": "The terminal is on the side track. Choose the detour or return loop, load containers and dispatch the train to the station.",
     "Terminal na objazdzie lub pętli. Załaduj kontenery.": "Load containers on the detour or return loop.",
     "Zamknij rogatki, gdy pociąg się zbliży.": "Close the gates as the train approaches.",

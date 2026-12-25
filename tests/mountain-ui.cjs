@@ -1,4 +1,5 @@
 'use strict';
+const {experiencedMechanics}=require('./helpers/experienced-mechanics.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
@@ -17,7 +18,7 @@ test('Mountain mission: a valid shortcut fails; alternative wins and earns the r
     const errors=[];
     try{
         const context=await browser.newContext({locale:'pl-PL',viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});
-        const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
+        const page=await context.newPage();await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));
         await page.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
         await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
         await page.evaluate(()=>{

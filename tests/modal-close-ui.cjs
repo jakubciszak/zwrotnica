@@ -1,4 +1,5 @@
 'use strict';
+const {experiencedMechanics}=require('./helpers/experienced-mechanics.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const http=require('node:http');
@@ -21,7 +22,7 @@ test('all modal close controls stay reachable; nested panels return safely and k
         browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
         for(const [locale,closeName] of [['pl-PL','Zamknij'],['en','Close']]){
             const context=await browser.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:'reduce'});
-            const page=await context.newPage(),errors=[],network=[];
+            const page=await context.newPage(),errors=[],network=[];await experiencedMechanics(page);
             page.on('pageerror',err=>errors.push(String(err)));
             await page.route('**/*',route=>{
                 if(!route.request().url().startsWith(url)){network.push(route.request().url());return route.abort()}

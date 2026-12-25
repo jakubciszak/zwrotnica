@@ -44,6 +44,8 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             assert.equal(await page.locator('#tutorialDepart').isEnabled(),true);
             await page.locator('#tutorialDepart').tap();
             await page.locator('#tutorialStart').tap();
+            // Continue this existing gameplay regression as an experienced player; fresh mechanic cards have their own UI test.
+            await page.evaluate(()=>rememberMechanics(mechanicLessons.map(x=>x.id)));
             await page.locator('#grid button').first().waitFor();
             assert.equal(await page.locator('#home').isHidden(),true);
             assert.equal(await page.locator('html').getAttribute('lang'),language);

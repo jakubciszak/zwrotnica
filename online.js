@@ -31,27 +31,60 @@
     let familySession=null,familyActive=false,familyPending=null;
     let current=null,proof=null,dialog,heading,body,busy=false,flushing=null,lastStatus='',volatileProfile=false;
     const status=(pl,en)=>lastStatus=txt(pl,en);
-    function configOK(c){return c&&['daily','duel'].includes(c.kind)&&/^[df]2?:[\w-]+$/.test(c.id)&&((c.rules===2)===/^[df]2:/.test(c.id))&&Number.isInteger(c.level)&&c.level>=0&&c.level<20&&Number.isInteger(c.seed)&&c.seed>=0&&c.seed<=0xffffffff&&['easy','normal','hard'].includes(c.difficulty);}
+    const modern=c=>c?.rules===3&&!(c.family&&c.kind==='daily');
+    let ticket=null,offered=null,issueNonce=null,raceTimer=null,raceBusy=false,raceGeneration=0;
+    function configOK(c){return c&&['daily','duel'].includes(c.kind)&&/^[df][23]?:[\w-]+$/.test(c.id)&&Number(c.id.match(/^[df]([23])?:/)?.[1]||1)===(c.rules??1)&&Number.isInteger(c.level)&&c.level>=0&&c.level<20&&Number.isInteger(c.seed)&&c.seed>=0&&c.seed<=0xffffffff&&['easy','normal','hard'].includes(c.difficulty);}
     function board(config){
         if(!allowedChallenge(config)||!configOK(config))throw new Error('Invalid challenge');
         let seed=config.seed;
         return generateLevel(config.level,()=> (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);
     }
     function allowedChallenge(c){return c?.family===true?familyActive&&(c.kind==='daily'||familySession?.config.id===c.id):adult()&&!!profile;}
-    function begin(config){if(!allowedChallenge(config)||!configOK(config))throw new Error('Invalid online profile');current={...config};proof={ticks:0,actions:[]};lastStatus='';}
-    function leave(){current=null;proof=null;}
+    function begin(config){if(!allowedChallenge(config)||!configOK(config))throw new Error('Invalid online profile');current={...config};proof={ticks:0,actions:[]};lastStatus='';
+        ticket=modern(config)?offered:null;offered=null;
+        if(modern(config)&&!ticket)throw Error('Missing attempt');
+        if(ticket)setRaceStatus(null);
+        if(modern(config)&&config.kind==='duel'){raceTimer=setInterval(()=>racePulse(),3000);racePulse();}
+    }
+    function leave(){current=null;proof=null;ticket=null;clearInterval(raceTimer);raceTimer=null;raceGeneration++;raceBusy=false;const node=document.getElementById('raceStatus');if(node)node.hidden=true;}
+    function setRaceStatus(view){
+        const node=document.getElementById('raceStatus');if(!node)return;
+        node.hidden=!ticket;
+        if(!ticket)return;
+        const live=view?.duel?.players?.find(p=>p.alias!==profile?.alias)?.live||view?.live?.find((p,i)=>i!==view.seat-1);
+        const names={waiting:txt('Czeka','Waiting'),planning:txt('Układa trasę','Planning'),running:txt('W trasie','Running'),paused:txt('Pauza','Paused'),failed:txt('Nieudana próba','Failed attempt'),finished:txt('Na stacji','Finished'),away:txt('Brak aktualizacji','No recent update')};
+        node.textContent=(current?.kind==='duel'?txt('Rywal: ','Rival: ')+(live?names[live.phase]||'—':txt('Oczekiwanie','Waiting'))+(Number.isInteger(live?.progress)?' · '+(live.phase==='finished'?'':'~')+live.progress+'%':'')+'  |  ':'')+txt('Nieukończone wcześniejsze próby: ','Earlier unsuccessful attempts: ')+Math.max(0,ticket.failures-(ticket.status==='open'?1:0));
+    }
+    function resultStatus(result){
+        status('Wynik zapisany: '+result.points+' pkt.'+(result.failures? ' Kara: −'+result.penalty+' pkt ('+result.failures+' prób).':''),'Score submitted: '+result.points+' pts.'+(result.failures?' Penalty: −'+result.penalty+' pts ('+result.failures+' attempts).':''));
+        const node=document.getElementById('rankedResult');if(node)node.textContent=lastStatus;
+    }
+    async function racePulse(failed=false){
+        if(!ticket||!modern(current)||raceBusy&&!failed)return;
+        const snapshot=window.SwitchyardGame?.raceSnapshot?.();
+        if(!failed&&(!snapshot?.visible||current.kind!=='duel'||ticket.status!=='open'))return;
+        const id=current.id,t= ticket,generation=raceGeneration,phase=failed?'failed':snapshot.phase,progress=failed?0:snapshot.progress;
+        if(failed)t.status='failed';
+        raceBusy=true;
+        try{
+            const r=current.family?await familyRequest('/live','POST',{attempt:t.attempt,phase,progress},familySession.token):await request('/v1/attempts/live','POST',{id,attempt:t.attempt,phase,progress});
+            if(raceGeneration!==generation||ticket!==t||!current||current.id!==id)return;
+            ticket.failures=r.failures;ticket.status=r.status;setRaceStatus(r);
+        }catch(e){if(raceGeneration===generation&&ticket===t&&!failed){const node=document.getElementById('raceStatus');if(node&&current?.kind==='duel')node.textContent=txt('Rywal: brak aktualizacji','Rival: no recent update');}}
+        finally{if(raceGeneration===generation)raceBusy=false;}
+    }
     function action(event){if(proof&&proof.actions.length<2049)proof.actions.push({tick:proof.ticks,...event});}
     function tick(){if(proof)proof.ticks++;}
     async function request(path,method='GET',data,token=profile?.token){
         // Account-backed APIs are reserved for adult mode.
         if(!adult())throw Object.assign(new Error('offline_only'),{status:403});
-        if(/^\/v1\/(daily|duels|results)(?:\/|$)/.test(path))path+='?rules=2';
+        if(/^\/v1\/(daily|duels|results|attempts)(?:\/|$)/.test(path))path+='?rules=3';
         return transport(path,method,data,token);
     }
     function familyRequest(path,method='GET',data,token=null){
-        if(!familyActive||!['/daily','/create','/join','/room','/result'].includes(path))throw Error('offline_only');
+        if(!familyActive||!['/daily','/create','/join','/room','/result','/attempt','/live'].includes(path))throw Error('offline_only');
         // Explicit null prevents accidental use of the adult profile's token.
-        return transport('/v1/family'+path+'?rules=2',method,data,token);
+        return transport('/v1/family'+path+'?rules=3',method,data,token);
     }
     async function transport(path,method,data,token){
         const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9000);
@@ -210,12 +243,12 @@
                 if(!item||!item.proof){pending=pending.filter(p=>p!==item);queue();continue;}
                 if(item.token!==owner)continue;
                 try{
-                    const response=await request('/v1/results','POST',{id:item.id,proof:item.proof});
+                    const response=await request('/v1/results','POST',{id:item.id,proof:item.proof,...(item.attempt?{attempt:item.attempt}:{})});
                     if(!profile||profile.token!==owner)break;
                     pending=pending.filter(p=>p!==item);queue();
-                    status('Wynik zapisany: '+response.result.points+' pkt.','Score submitted: '+response.result.points+' pts.');
+                    if(ticket?.attempt&&ticket.attempt===item.attempt){ticket.status='won';ticket.failures=response.result.failures;setRaceStatus(null);}resultStatus(response.result);
                 }catch(e){
-                    if([400,404,422].includes(e.status)){
+                    if([400,404,409,422].includes(e.status)){
                         pending=pending.filter(p=>p!==item);queue();
                         status('Wynik wygasł lub nie można go potwierdzić.','Score expired or could not be verified.');
                         continue;
@@ -227,16 +260,17 @@
         })().finally(()=>{flushing=null;});
         return flushing;
     }
-    function finish(){
+    function finish(won=true){
+        if(!won){proof=null;if(ticket){status('Nieudana próba: −100 pkt do wyniku rankingowego.','Failed attempt: −100 pts to ranked score.');racePulse(true);}return Promise.resolve();}
         if(current?.family===true&&allowedChallenge(current)&&proof){
             if(current.kind==='daily'){status('Wynik tylko na tym urządzeniu.','Score stays on this device.');proof=null;return Promise.resolve();}
             if(proof.ticks>24000||proof.actions.length>2048){status('Zbyt długa próba.','Attempt too long.');proof=null;return Promise.resolve();}
-            familyPending={token:familySession.token,proof};proof=null;
+            familyPending={token:familySession.token,proof,...(ticket?{attempt:ticket.attempt}:{})};proof=null;
             status('Weryfikuję wynik…','Verifying score…');return submitFamily();
         }
         if(!adult()||!current||!proof||!profile)return Promise.resolve();
         if(proof.ticks>24000||proof.actions.length>2048){status('Zbyt długa próba rankingowa.','Ranked attempt too long.');proof=null;return Promise.resolve()}
-        pending.push({id:current.id,proof,token:profile.token});
+        pending.push({id:current.id,proof,token:profile.token,...(ticket?{attempt:ticket.attempt}:{})});
         // Bound stored replay size even if the device stays offline.
         pending=[...pending.filter(p=>p?.token!==profile.token),...pending.filter(p=>p?.token===profile.token).slice(-8)].slice(-16);queue();proof=null;
         status('Weryfikuję wynik…','Verifying score…');
@@ -257,11 +291,13 @@
         dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
     }
     function message(e){
+        if(e.message==='pending_result')return txt('Najpierw potwierdź oczekujący wynik. Połącz się i spróbuj ponownie.','Verify the pending result first. Reconnect and try again.');
         if(e.message==='return_to_menu')return txt('Wróć do menu głównego, aby wybrać zapis.','Return to the main menu to choose a save.');
         if(e.message==='recovery_storage')return txt('Nie udało się zachować drugiego zapisu lokalnie. Żaden zapis nie został nadpisany.','Could not save the second version locally. Neither save was overwritten.');
         if(e.message==='local_changed'||e.message==='campaign_conflict')return txt('Zapis zmienił się. Odśwież i spróbuj ponownie.','The save changed. Refresh and retry.');
         if(e.status===426||e.message==='scoring_update_required')return txt('Zaktualizuj Zwrotnicę, aby dołączyć do pojedynku z nową punktacją.','Update Switchyard to join a duel using the new scoring rules.');
         if(e.status===429)return txt('Za dużo prób. Odczekaj chwilę.','Too many requests. Try again shortly.');
+        if(e.message==='stale_attempt')return txt('Ta próba nie jest już aktualna. Rozpocznij nową.','This attempt is no longer current. Start a new one.');
         if(e.status===409)return txt('Ten pojedynek ma już dwóch uczestników.','This duel already has two players.');
         if(e.status===404)return txt('Nie ma takiego pojedynku lub zaproszenie wygasło.','Duel not found or invitation expired.');
         if(e.status===401)return txt('Profil wygasł.','Profile expired.');
@@ -272,7 +308,26 @@
         if(busy)return;busy=true;
         try{await fn()}catch(e){displayError(e)}finally{busy=false;}
     }
-    function start(config){if(!allowedChallenge(config)||!configOK(config))return;close(true);window.SwitchyardGame?.startChallenge(config);}
+    async function reserve(config){
+        if(!modern(config))return;
+        if(config.family){await submitFamily();if(familyPending)throw Error('pending_result');}
+        else {await flush();if(pending.some(p=>p.id===config.id&&p.token===profile?.token))throw Error('pending_result');}
+        const owner=config.family?familySession?.token:profile?.token;
+        if(issueNonce?.id!==config.id||issueNonce?.owner!==owner)issueNonce={id:config.id,owner,value:Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')};
+        const attempt=issueNonce.value;
+        const r=config.family?await familyRequest('/attempt','POST',{attempt},familySession.token):await request('/v1/attempts','POST',{id:config.id,attempt});
+        if((config.family?familySession?.token:profile?.token)!==owner||!allowedChallenge(config))throw Error('offline_only');
+        if(r.attempt!==attempt||r.status!=='open'||!Number.isInteger(r.failures))throw Error('invalid_attempt');
+        issueNonce=null;offered={attempt,status:r.status,failures:r.failures};
+    }
+    function start(config){if(!allowedChallenge(config)||!configOK(config))return;work(async()=>{await reserve(config);if(!dialog?.open||!allowedChallenge(config)){offered=null;return;}close(true);window.SwitchyardGame?.startChallenge(config);});}
+    async function restart(){
+        if(busy||!modern(current))return;
+        busy=true;const config={...current};window.SwitchyardGame?.pause();
+        try{await reserve(config);window.SwitchyardGame?.startChallenge(config);}
+        catch(e){window.SwitchyardGame?.onlineError?.(message(e));}
+        finally{busy=false;}
+    }
     function showOptIn(){
         if(!adult()){showAccess();return;}
         header();body.append(note(txt('Utwórz losowy pseudonim, aby zapisywać wyniki i grać ze znajomymi. Nie podajesz nazwiska, e-maila ani numeru telefonu. Wyniki dzienne i miesięczne są publiczne dla graczy. Pojedynki są dostępne tylko uczestnikom; kod zaproszenia udostępniasz samodzielnie.','Create a random alias to save scores and challenge friends. No name, email or phone number required. Daily and monthly standings are public to players. Duels are visible to participants only; you share the invitation code yourself.')));
@@ -452,13 +507,14 @@
         const cfg=duel.config;if(!configOK(cfg))return;
         const card=el('div',undefined,'sw-online-duel');
         card.append(el('strong',txt('Pojedynek · poziom ','Duel · level ')+(cfg.level+1)+' · '+txt({easy:'łatwy',normal:'normalny',hard:'trudny'}[cfg.difficulty],cfg.difficulty)));
-        if(cfg.rules!==2)card.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
+        if((cfg.rules??1)<2)card.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
         for(const player of duel.players)card.append(el('div',player.alias+' · '+(player.result?player.result.points+' '+txt('pkt','pts')+' / '+player.result.moves+' '+txt('ruchów','moves'):txt('Jeszcze nie zagrano','Not played yet'))));
         if(duel.players.length===2&&duel.players.every(p=>p.result)){
             const [a,b]=duel.players;
             const compare=(a.result.points-b.result.points)||(b.result.moves-a.result.moves);
             card.append(el('strong',compare===0?txt('Remis','Draw'):txt('Wygrywa: ','Winner: ')+(compare>0?a.alias:b.alias),'sw-online-winner'));
         }else if(duel.players.length===1){card.append(note(txt('Udostępnij kod drugiemu graczowi.','Share the code with the other player.')));share(cfg.code,card);}
+        if(cfg.rules===3)card.append(note(txt('Każda nieukończona próba: −100 pkt. Podczas gry zobaczysz postęp rywala.','Each unsuccessful attempt: −100 pts. See your rival’s progress during play.')));
         card.append(button(txt('Graj / popraw wynik','Play / improve score'),()=>start(cfg),true));
         if(duel.players.length===2&&duel.players.every(p=>p.result))card.append(button(txt('Rewanż (nowy kod)','Rematch (new code)'),()=>work(async()=>{await request('/v1/duels','POST',{level:cfg.level,difficulty:cfg.difficulty});await load();})));
         target.append(card);
@@ -495,13 +551,15 @@
         else {if(profile.googleLinked)body.append(note(txt('Profil połączony z Google','Profile linked to Google'),'sw-online-status'));body.append(googleButton());}
         const d=section(txt('Wyzwanie dnia','Daily challenge'));
         d.append(note(daily.date+' UTC · '+txt('plansza ','board ')+(daily.config.level+1)+txt(' · normalny',' · normal')));
-        if(daily.config.rules!==2)d.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
+        if((daily.config.rules??1)<2)d.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
         d.append(button(txt('Zagraj wyzwanie dnia','Play daily challenge'),()=>start(daily.config),true));
-        if(daily.own)d.append(note(txt('Twój najlepszy wynik: ','Your best score: ')+daily.own.points+' '+txt('pkt','pts')));
+        if(daily.config.rules===3)d.append(note(txt('Każda nieukończona próba (także porzucenie lub restart): −100 pkt od najlepszego wyniku dnia. Udany przejazd nie ma kary.','Each unsuccessful attempt (including leaving or restarting): −100 pts from your best daily score. Completed attempts have no penalty.')));
+        if(daily.config.rules===3&&daily.attemptFailures)d.append(note(txt('Zarejestrowane nieukończone próby: ','Recorded unsuccessful attempts: ')+daily.attemptFailures));
+        if(daily.own)d.append(note(txt('Twój najlepszy wynik: ','Your best score: ')+daily.own.points+' '+txt('pkt','pts')+(daily.own.penalty?' · '+txt('kara: ','penalty: ')+daily.own.penalty:'')));
         d.append(el('h4',txt('Ranking dnia','Daily standings')));scoreRows(d,daily.rows);
         const s=section(txt('Ranking miesiąca','Monthly standings')+' · '+daily.season);scoreRows(s,daily.standings,true);
         s.append(note(txt('Suma najlepszych wyników każdego dnia w danym miesiącu (UTC). Wyższy wynik wygrywa, przy remisie mniej ruchów.','Sum of daily best scores in the UTC month. Highest score wins; fewer moves breaks ties.')));
-        if(daily.config.rules===2)s.append(note(txt('Ranking nowej punktacji jest oddzielony od poprzednich wyników.','The new scoring leaderboard is separate from previous scores.')));
+        if(daily.config.rules>=2)s.append(note(txt('Ranking nowej punktacji jest oddzielony od poprzednich wyników.','The new scoring leaderboard is separate from previous scores.')));
         const f=section(txt('Pojedynki ze znajomymi','Friend duels'));
         f.append(note(txt('Ta sama plansza, trudność i zasady. Każdy gra w swoim czasie i może poprawić wynik. Sprawdź rezultat po powrocie do panelu.','Same board, difficulty and rules. Each player plays in their own time and can improve their score. Return here to check the result.')));
         const level=el('select');level.setAttribute('aria-label',txt('Poziom pojedynku','Duel level'));
@@ -549,10 +607,10 @@
     async function submitFamily(){
         const entry=familyPending;if(!entry||!familyActive||entry.token!==familySession?.token)return;
         try{
-            const r=await familyRequest('/result','POST',{proof:entry.proof},entry.token);
-            if(familySession?.token===entry.token){familySession={...r,token:entry.token};familyPending=null;status('Wynik zapisany: '+r.result.points+' pkt.','Score submitted: '+r.result.points+' pts.');}
+            const r=await familyRequest('/result','POST',{proof:entry.proof,...(entry.attempt?{attempt:entry.attempt}:{})},entry.token);
+            if(familySession?.token===entry.token){familySession={...r,token:entry.token};familyPending=null;if(ticket?.attempt&&ticket.attempt===entry.attempt){ticket.status='won';ticket.failures=r.result.failures;setRaceStatus(r);}resultStatus(r.result);}
         }catch(e){
-            if([400,404,422].includes(e.status)){familyPending=null;status('Pojedynek wygasł lub wynik jest nieprawidłowy.','Duel expired or invalid score.');}
+            if([400,404,409,422].includes(e.status)){familyPending=null;status('Pojedynek wygasł lub wynik jest nieprawidłowy.','Duel expired or invalid score.');}
             else status('Wynik czeka – odśwież pojedynek.','Score pending – refresh the duel.');
         }
     }
@@ -576,17 +634,18 @@
         const d=section(txt('Wyzwanie dnia','Daily challenge'));
         d.append(note(daily.date+' UTC · '+txt('plansza ','board ')+(daily.config.level+1)));
         d.append(note(txt('Ta sama plansza dla wszystkich. Wynik nie jest wysyłany.','Same board for everyone. Your score is not uploaded.')));
-        if(daily.config.rules!==2)d.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
+        if((daily.config.rules??1)<2)d.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
         d.append(button(txt('Zagraj wyzwanie dnia','Play daily challenge'),()=>start(daily.config),true));
         const f=section(txt('Prywatny pojedynek','Private duel'));
         if(familySession){
             const room=familySession,cfg=room.config,card=el('div',undefined,'sw-online-duel');
             card.append(note(txt('Poziom ','Level ')+(cfg.level+1)+' · '+txt('Gracz ','Player ')+room.seat));
-            if(cfg.rules!==2)card.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
+            if((cfg.rules??1)<2)card.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
             room.results.forEach((result,i)=>card.append(el('div',txt('Gracz ','Player ')+(i+1)+' · '+(result?result.points+' '+txt('pkt','pts')+' / '+result.moves+' '+txt('ruchów','moves'):txt('Jeszcze nie zagrano','Not played yet')))));
             if(room.results.length===1){card.append(note(txt('Przekaż kod znajomej osobie:','Share this code with someone you know:')));share(cfg.code,card,false);}
             if(room.results.length===2&&room.results.every(Boolean)){const [a,b]=room.results,cmp=(a.points-b.points)||(b.moves-a.moves);card.append(el('strong',cmp===0?txt('Remis','Draw'):txt('Wygrywa gracz ','Winner: player ')+(cmp>0?1:2),'sw-online-winner'));}
-            card.append(button(txt('Graj / popraw wynik','Play / improve score'),()=>start(cfg),true));
+            if(cfg.rules===3)card.append(note(txt('Każda nieukończona próba: −100 pkt. Podczas gry zobaczysz postęp rywala.','Each unsuccessful attempt: −100 pts. See your rival’s progress during play.')));
+        card.append(button(txt('Graj / popraw wynik','Play / improve score'),()=>start(cfg),true));
             card.append(button(txt('Odśwież wyniki','Refresh scores'),()=>work(loadFamily)));
             card.append(button(txt('Zakończ pojedynek','End duel'),()=>work(async()=>{await familyRequest('/room','DELETE',undefined,room.token);familySession=null;familyPending=null;lastStatus='';await loadFamily();})));
             f.append(card);
@@ -651,5 +710,5 @@
     }
     window.addEventListener('online',cloudSchedule);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)cloudSchedule();});
-    window.SwitchyardOnline={open,openGoogle:()=>open(true),openPrivacy,cloudLabel,campaignChanged:cloudSchedule,externalAllowed:adult,closeIfOpen:()=>{if(!dialog?.open)return false;close();return true;},board,begin,leave,active:()=>current!==null,config:()=>current?{...current}:null,rotate:(i,sign)=>action({i,sign}),depart:()=>action({depart:true}),tick,finish,status:()=>lastStatus};
+    window.SwitchyardOnline={open,openGoogle:()=>open(true),openPrivacy,cloudLabel,campaignChanged:cloudSchedule,externalAllowed:adult,closeIfOpen:()=>{if(!dialog?.open)return false;close();return true;},board,begin,leave,restart,racePulse,active:()=>current!==null,config:()=>current?{...current}:null,rotate:(i,sign)=>action({i,sign}),depart:()=>action({depart:true}),tick,finish,status:()=>lastStatus};
 })();

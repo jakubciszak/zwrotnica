@@ -31,3 +31,5 @@
 .sw-online-dialog>.sw-online-heading{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;background:#fff3d3;padding:10px 0;margin:0 0 8px;border-bottom:1px solid #d5bd98}
 .sw-online-dialog .sw-online-heading h2{margin:0;line-height:1.15;font-size:clamp(21px,5vw,26px)}
 .sw-online-dialog .sw-online-close{position:relative;inset:auto;width:44px;height:44px;min-width:44px;margin:0}
+
+#raceStatus:not([hidden]){display:block;color:#ffdf91;background:#252b3c;border:1px solid #53677d;border-radius:4px;padding:4px 8px;text-align:center;font-size:12px;line-height:1.35}

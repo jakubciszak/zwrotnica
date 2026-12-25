@@ -1,4 +1,5 @@
 'use strict';
+const {experiencedMechanics}=require('./helpers/experienced-mechanics.cjs');
 const {test}=require('node:test');const assert=require('node:assert/strict');const http=require('node:http');const fs=require('node:fs/promises');const path=require('node:path');const {chromium}=require('playwright');
 const assets=new Map([['index.html','text/html'],['style.css','text/css'],['online.css','text/css'],['campaign-map.css','text/css'],['international-map.css','text/css'],...['i18n.js','levels.js','countries.js','international-locomotives.js','locomotives.js','campaigns.js','international-locomotive-art.js','country-map.js','land.js','art.js','locomotive-art.js','icons.js','online.js','driver.js','driver-art.js','game.js'].map(x=>[x,'application/javascript'])]);
 test('Offline regional postcards: mobile victory, revisit and reload in Polish and English',{timeout:90000},async()=>{
@@ -7,7 +8,7 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
     const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
     const errors=[],external=[];
     try{for(const [locale,city,mountain] of [['pl-PL','Mazowsze','Podhale i Tatry'],['en-GB','London & the Thames','Scottish Highlands']]){
-        const context=await browser.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:'reduce'});const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
+        const context=await browser.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:'reduce'});const page=await context.newPage();await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));
         await page.route('**/*',route=>{if(!route.request().url().startsWith(url)){external.push(route.request().url());return route.abort()}return route.continue()});
         await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
         const art=await page.evaluate(()=>Object.entries(regionPostcards).flatMap(([country,regions])=>Object.keys(regions).flatMap(id=>postcardFor(country,id).places.map(([scene])=>{const c=document.createElement('canvas');postcardArt(c,scene);return c.toDataURL()}))));

@@ -1,4 +1,5 @@
 'use strict';
+const {experiencedMechanics}=require('./helpers/experienced-mechanics.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
 const {chromium}=require('playwright');
 const assets=new Map([['index.html','text/html'],...['style.css','online.css','campaign-map.css','international-map.css'].map(x=>[x,'text/css']),...['i18n.js','levels.js','countries.js','international-locomotives.js','locomotives.js','campaigns.js','international-locomotive-art.js','country-map.js','land.js','art.js','locomotive-art.js','icons.js','online.js','driver.js','driver-art.js','game.js'].map(x=>[x,'application/javascript'])]);
@@ -9,7 +10,7 @@ test('mobile campaign maps are private to each save, fixed through retry, reload
     const errors=[],external=[];
     async function open(saved){
         const context=await browser.newContext({locale:'pl-PL',viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});
-        const page=await context.newPage();page.on('pageerror',err=>errors.push(String(err)));
+        const page=await context.newPage();await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));
         await page.route('**/*',route=>{if(route.request().url().startsWith(url))return route.continue();external.push(route.request().url());return route.abort()});
         if(saved)await context.addInitScript(saved=>{if(!localStorage.getItem('zwrotnica:campaigns:v1'))localStorage.setItem('zwrotnica:campaigns:v1',JSON.stringify(saved))},saved);
         await page.goto(url);await page.locator('#home:not([hidden])').waitFor();return {context,page};

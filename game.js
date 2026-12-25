@@ -15,7 +15,7 @@ let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null
 let campaignProgress=loadCampaignProgress();
 let driverProfile=loadDriver();
 let onlineAccumulator=0;
-let playbackRate=1,operation=null;
+let playbackRate=1,operation=null,streetTraffic=null,streetArt=null;
 const playbackRates=[1,2,4];
 let runWorkshop={owned:{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,routeGain:0,starGain:0,skin:'classic'};
 const workshopManual=['switchman','brake','warning','undo'];
@@ -97,6 +97,7 @@ function animateHomeTrain(){
 // entry against the Android manifest. The remote feed only carries a published
 // Play version, never code, URLs, account information or installation IDs.
 const releaseHistory=Object.freeze([
+    {code:21,version:'0.8.0',pl:['Animowane instruktaże przy pierwszym napotkaniu nowych mechanik.','Pojedynki: podgląd statusu i przybliżonego postępu rywala na żywo.','Nowa punktacja rankingowa: −100 pkt za każdą nieudaną lub porzuconą próbę.','Ciągłe drogi i żywy ruch samochodów reagujący na rogatki.'],en:['Animated tutorials when you first encounter new mechanics.','Duels: live opponent status and approximate progress.','New ranked scoring: −100 points for each unsuccessful or abandoned attempt.','Continuous roads with traffic that responds to crossing gates.']},
     {code:20,version:'0.7.9',pl:['Rogatki: zamknij w odpowiednim momencie, otwórz po przejeździe.','Postoje pasażerskie z otwieraniem drzwi i odjazdem.','Terminale kontenerowe, załadunek i boczne trasy powrotne.','Dotychczasowe plansze, punkty i zakupy zachowane.'],en:['Crossing gates: close at the right moment and reopen after passage.','Passenger stops with boarding and departure.','Container terminals, loading and optional return routes.','Existing boards, points and purchases are preserved.']},
     {code:19,version:'0.7.8',pl:['Trzy możliwe drogi na trasach kampanii z objazdem: skrót, objazd i pełna pętla.','Trzydrożne rozjazdy i dodatkowe punkty za nowe pola pętli.','Plansze, zapisy i reguły gry online pozostają bez zmian.'],en:['Three viable routes on campaign boards with detours: shortcut, detour and full loop.','Three-way switches and extra points for new tiles on a loop.','Board layouts, saved progress and online rules are unchanged.']},
     {code:18,version:'0.7.7',pl:['Informacja o nowej wersji w menu głównym.','Ekran „Co nowego?” po aktualizacji oraz historia zmian.','Opcjonalne sprawdzanie aktualizacji bez logowania.'],en:['New release notice in the main menu.','A “What’s new?” screen after updating and a release history.','Optional update checks without signing in.']},
@@ -232,7 +233,7 @@ function resumeCurrent(){
 function openTutorial(){
     show(tr('Pierwszy odjazd'),'<div class="tutorial-steps">1 / 2</div><p id="tutorialHint" aria-live="polite">'+tr('Doprowadź pociąg do stacji. Dotknij środkowego toru, aby go obrócić.')+'</p>'+
         '<div class="tutorial-demo" id="tutorialDemo"><div class="tutorial-tile"><span class="tutorial-track"></span></div><button id="tutorialRotate" class="tutorial-tile tutorial-button tutorial-wrong" aria-label="'+tr('Obróć tor')+'"><span class="tutorial-track"></span></button><div class="tutorial-tile"><span class="tutorial-track"></span></div><div class="tutorial-station" aria-hidden="true">★</div><div class="tutorial-loco" aria-hidden="true"><canvas id="tutorialTrain"></canvas></div></div>'+
-        '<p>'+tr(touchControls?'Dotknij krótko, aby obrócić w prawo. Przytrzymaj tor, aby obrócić w lewo.':'Kliknij lewym przyciskiem, aby obrócić w prawo, prawym w lewo.')+'</p><p>'+tr('Uwaga, w normalnej grze pierwszy obrót uruchamia zegar.')+'</p><button id="tutorialDepart" class="key gold" disabled>'+tr('Odjazd')+'</button><button id="tutorialStart" class="key gold" hidden>'+tr('Ruszajmy!')+'</button>'+choice('tutorialSkip',tr('Pomiń samouczek'),false)+choice('tutorialRules',tr('Szczegółowe zasady'),false));
+        '<p>'+tr(touchControls?'Dotknij krótko, aby obrócić w prawo. Przytrzymaj tor, aby obrócić w lewo.':'Kliknij lewym przyciskiem, aby obrócić w prawo, prawym w lewo.')+'</p><p>'+tr('Uwaga, w normalnej grze pierwszy obrót uruchamia zegar.')+'</p><button id="tutorialDepart" class="key gold" disabled>'+tr('Odjazd')+'</button><button id="tutorialStart" class="key gold" hidden>'+tr('Ruszajmy!')+'</button>'+choice('tutorialSkip',tr('Pomiń samouczek'),false)+choice('tutorialRules',tr('Szczegółowe zasady'),false)+choice('tutorialMechanics',guideLang(lessonText('Instruktaże mechanik','Mechanic guides')),false));
     const art=$('#tutorialTrain');art.width=60;art.height=40;ctx(art).drawImage(trainSprite(0,0,campaignProgress.skin),0,0);
     let aligned=false;
     bindTurnGesture($('#tutorialRotate'),()=>{
@@ -250,6 +251,7 @@ function openTutorial(){
     $('#tutorialStart').onclick=()=>{rememberTutorial();resumeCurrent()};
     $('#tutorialSkip').onclick=()=>{rememberTutorial();resumeCurrent()};
     $('#tutorialRules').onclick=()=>help(openTutorial);
+    $('#tutorialMechanics').onclick=()=>mechanicLibrary(undefined,openTutorial);
 }
 function campaignCity(id){return internationalCountryMaps[gameCountry].places[campaignList.findIndex(c=>c.id===id)]?.city||''}
 function countryPicker(back=showHome){
@@ -398,6 +400,8 @@ window.SwitchyardGame={
     },
     pause:()=>{paused=true;syncPlayback()},
     resume:()=>{if(homeVisible())dismiss();else if(mode==='won'||mode==='lost')result();else dismiss()},
+    raceSnapshot:()=>({visible:!homeVisible()&&!document.hidden&&!paused&&['count','ready','run'].includes(mode),phase:mode==='run'?'running':'planning',progress:Math.min(99,Math.floor(fleet.reduce((sum,f)=>sum+(f.arrived?1:Math.max(0,Math.min(.99,(f.pos+.58)/Math.max(1,f.total)))),0)/Math.max(1,fleet.length)*100))}),
+    onlineError:message=>{show(tr('Nie udało się rozpocząć próby'),'<p id="onlineAttemptError"></p>'+choice('again',tr('Spróbuj ponownie')),showHome);$('#onlineAttemptError').textContent=message;$('#again').onclick=retry;},
     getRun:()=>onlineActive()?{...challengeConfig}:campaignId?{campaign:campaignId,stage:campaignStage}:null
 };
 
@@ -466,7 +470,7 @@ function tally(){
     const p=points();
     const row=(name,value)=>'<div><span>'+name+'</span><b>'+value+tr(' pkt</b></div>');
     return '<div class="tally">'+row(tr('Pola (')+p.fields+' × '+fieldPoints+')',p.fields*fieldPoints)+
-        ((!onlineActive()||challengeConfig.rules===2)&&mode==='won'?row(tr('Oszczędność ruchów (')+moves+')',p.efficiency)+row(tr('Czas na liczniku (')+p.seconds+' s × 4)',p.timeBonus):'')+
+        ((!onlineActive()||challengeConfig.rules>=2)&&mode==='won'?row(tr('Oszczędność ruchów (')+moves+')',p.efficiency)+row(tr('Czas na liczniku (')+p.seconds+' s × 4)',p.timeBonus):'')+
         (l.bonus!==null?row(tr('Stacja premiowa'),p.station):'')+
         (operation?row(tr('Zadanie kolejowe'),p.operation):'')+(l.gate?row(tr('Otwarcie mostu'),p.bridge):'')+(p.precision?row(tr('Precyzyjny rozjazd'),p.precision):'')+(p.cargo?row(tr('Premia towarowa'),p.cargo):'')+(p.perfect?row(tr('Mistrz przejazdu'),p.perfect):'')+row(tr('Suma'),p.total)+'</div>';
 }
@@ -492,12 +496,13 @@ function missionDetails(){
             (l.bonus!==null?tr(' i <strong>150 pkt</strong> za stację ze złotą gwiazdą.'):'.')+tr(' Na trzy gwiazdki masz wtedy o dwa ruchy więcej.'));
     }
     details.push(tr('Każdy skład zdobywa 10 pkt za każde nowe pole. Kolejne okrążenia nie powiększają wyniku. Rekord zapisuje się po ukończeniu poziomu w kampanii.'));
-    if(!onlineActive()||challengeConfig.rules===2)details.push(tr('Po ukończeniu trasy otrzymasz do 600 pkt premii za małą liczbę ruchów oraz 4 pkt za każdą pełną sekundę z pierwotnego licznika pozostałą w chwili odjazdu. Dodatkowy czas z warsztatu nie zwiększa tej premii.'));
+    if(!onlineActive()||challengeConfig.rules>=2)details.push(tr('Po ukończeniu trasy otrzymasz do 600 pkt premii za małą liczbę ruchów oraz 4 pkt za każdą pełną sekundę z pierwotnego licznika pozostałą w chwili odjazdu. Dodatkowy czas z warsztatu nie zwiększa tej premii.'));
     else details.push(tr('Ten pojedynek korzysta ze starszej punktacji: przy remisie wygrywa gracz z mniejszą liczbą ruchów.'));
     show(tr('Cele trasy'),tally()+'<div class="rules">'+details.map(t=>'<p>'+t+'</p>').join('')+'</div>'+
         (onlineActive()?'<p>'+tr('Wynik wyzwania trafia do rankingu online.')+'</p>':practice?tr('<p>Trening bez zapisu</p>'):tr('<p>Rekord poziomu <strong>')+stageBest()+tr(' pkt</strong></p>'))+
-        choice('back',tr('Wróć do gry')));
+        (!onlineActive()&&mechanicsForRun().length?choice('missionMechanics',guideLang(lessonText('Pokaż instruktaże','Show mechanic guides')),false):'')+choice('back',tr('Wróć do gry')));
     $('#back').onclick=dismiss;
+    if($('#missionMechanics'))$('#missionMechanics').onclick=()=>mechanicLibrary(mechanicsForRun(),missionDetails);
 }
 const storeKey='zwrotnica:1';
 try{
@@ -605,6 +610,8 @@ function reset(n=level,training=practice,boardData=null){
     fleet=makeFleet(settings.spacing);occupied=new Map();finished=false;
     const task=campaignId&&!practice&&!onlineActive()?campaignOperation(l,campaignId,campaignStage):null;
     operation=task?{...task,phase:task.kind==='crossing'?'open':'approach',penalty:false,deadline:0,stopAt:0}:null;
+    streetTraffic=operation?.road?createStreetTraffic(l,operation.road,S):null;
+    streetArt=streetTraffic?streetSurface(l,streetTraffic):null;
     culprit=0;issue='';
     bridgeOpen=false;stationVisited=false;newRecord=false;
     updateMission();syncOperation();
@@ -622,8 +629,10 @@ function reset(n=level,training=practice,boardData=null){
     $('#levels').setAttribute('aria-label',stageName()+' '+(stageIndex()+1)+' / '+stageCount()+'. '+$('#levels').title);
     updateNumbers();
     syncPlayback();layout();defaultTip();action();timer();paint();
+    maybeMechanicIntro();
 }
 function retry(){
+    if(onlineActive()&&challengeConfig.rules===3&&!(challengeConfig.family&&challengeConfig.kind==='daily')){window.SwitchyardOnline.restart();return;}
     reset(level,practice,l);
 }
 function updateNumbers(){
@@ -724,7 +733,8 @@ function layout(){
     const chrome=compact?4*parseFloat(style.rowGap)+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom):80*u+(portrait?7:18);
     const toolsSpace=!compact&&w<=h?settings.offsetHeight+17*u:0;
     const operationSpace=operation?$('#operationBar').offsetHeight+(compact?parseFloat(style.rowGap):6*u):0;
-    const spare=Math.max(1,h-toolsSpace-$('#controls').offsetHeight-hud.offsetHeight-header.offsetHeight-$('.tip').offsetHeight-chrome-operationSpace);
+    const raceSpace=$('#raceStatus').hidden?0:$('#raceStatus').offsetHeight+(compact?parseFloat(style.rowGap):6*u);
+    const spare=Math.max(1,h-raceSpace-toolsSpace-$('#controls').offsetHeight-hud.offsetHeight-header.offsetHeight-$('.tip').offsetHeight-chrome-operationSpace);
     const x=l.w*S,y=l.h*S;
     const fitScale=portrait?Math.min(w*.95/(y+26),spare/(x+148)):Math.min(w*.99/(x+159),spare/(y+26));
     const a=portrait?y:x,b=portrait?x:y;
@@ -1162,6 +1172,7 @@ function depart(){
     if(zoomed)setZoom(false);
     departureRemaining=Math.max(0,Math.min(originalPlanningLimit,remaining-(limit-originalPlanningLimit)));
     remaining=0;mode='run';whistle();action();defaultTip();timer();updateQueue();
+    if(onlineActive())window.SwitchyardOnline?.racePulse();
 }
 function drive(){
     if(paused)return;
@@ -1262,12 +1273,14 @@ function syncOperation(){
     panel.dataset.state=operation.phase==='done'?'done':operationUrgent()?'urgent':'waiting';
     panel.setAttribute('aria-label',tr('Zadanie kolejowe'));
 }
+function crossingGatesClosed(){return operation?.kind==='crossing'&&['closed','passing','clear'].includes(operation.phase);}
 function operationTerrain(g,x,y){
     g.save();g.translate(x+24,y+24);if(operation.track===4)g.rotate(PI/2);g.translate(-24,-24);
     if(operation.kind==='crossing'){
-        box(g,'#ded1aa',12,0,24,48);box(g,'#505866',15,0,18,48);
-        for(const y of [0,8,32,40])box(g,'#e5e5bb',23,y,2,5);
-        box(g,'#9b7958',12,18,24,12);
+        // Continuous road already sits beneath this railway. Only add the
+        // level-crossing deck, so there is no isolated road fragment.
+        box(g,'#aa8d68',11,11,26,26);box(g,'#bea580',13,13,22,22);
+        for(const x of [13,20,27,34])box(g,'#886e53',x,13,1,22);
     }else{
         box(g,'#775f4c',1,1,46,12);box(g,'#c7b5a0',2,2,44,10);box(g,'#fff0aa',2,11,44,2);
     }
@@ -1278,7 +1291,7 @@ function drawOperation(g,x,y){
     g.strokeStyle=done?'#65f4c7':'#6ce1ff';g.lineWidth=2;g.strokeRect(2,2,44,44);
     g.translate(24,24);if(operation.track===4)g.rotate(PI/2);g.translate(-24,-24);
     if(operation.kind==='crossing'){
-        const closed=['closed','passing','clear'].includes(operation.phase);
+        const closed=crossingGatesClosed();
         // Both approaches have a barrier and a signal; the road is drawn
         // perpendicular to the intended straight, beneath the rails.
         for(const [a,b,dir] of [[13,11,1],[35,37,-1]]){
@@ -1287,7 +1300,7 @@ function drawOperation(g,x,y){
             for(let j=3;j<arm;j+=6)box(g,'#ed4b3b',dir*j-(dir<0?2:0),-1,2,2);g.restore();
             oval(g,ink,a+dir*2,b-dir*5,3);oval(g,closed?'#ff4334':'#78f58b',a+dir*2,b-dir*5,2);
         }
-        if(closed){for(const [a,b,col] of [[18,2,'#d7ad36'],[25,39,'#4280b6']]){box(g,ink,a,b,6,8);box(g,col,a+1,b+1,4,6);box(g,'#a8ddf1',a+1,b+2,4,2);}}
+
     }else if(operation.kind==='cargo'){
         for(const [a,c] of [[5,'#c36f40'],[17,'#e2af45'],[29,'#548dbb']]){bevel(g,a,3,11,8,c,'#eee0a1','#61412d',ink,1);line(g,'#5e3a34',a+4,4,a+4,9,1);}
         if(['working','ready','done'].includes(operation.phase)){line(g,ink,40,1,40,13,3);line(g,'#f3c55f',40,1,40,10,2);line(g,'#f3c55f',32,2,40,2,2);}
@@ -1428,6 +1441,7 @@ function updateQueue(){
 function advance(dt){
     if(paused)return;
     stageT+=dt;
+    if(mode!=='run'&&streetTraffic)advanceStreetTraffic(streetTraffic,dt,crossingGatesClosed());
     if(mode==='count'){
         let prev=Math.ceil(remaining);
         remaining=Math.max(0,remaining-dt);
@@ -1439,6 +1453,7 @@ function advance(dt){
         while(dt>0&&mode==='run'){
             const slice=Math.min(.025,dt);
             progress(slice);
+            if(streetTraffic)advanceStreetTraffic(streetTraffic,slice,crossingGatesClosed());
             dt-=slice;
         }
     }else if((mode==='won'||mode==='lost')&&stageT-effect>.96)result();
@@ -1496,6 +1511,7 @@ function endGame(win){
             save();
         }
     }else{
+        if(onlineActive())window.SwitchyardOnline?.finish(false);
         tone(155,.48,.06,'sawtooth',0,49);
         tone(80,.4,.1,'triangle',.12,35);
     }
@@ -1528,6 +1544,7 @@ function drawPoint(g,x,y,i,t,attention){
     box(g,keyRoute?'#073954':'#834020',x,y,S,S);
     box(g,col,x+1,y+1,S-2,S-2);
     box(g,locked?'#d1b582':keyRoute?'#94f4e4':'#ffe099',x+3,y+3,S-6,S-6);
+    if(operation?.road?.underpasses.includes(i))streetTunnelPortal(g,x,y,operation.road,i,l.w);
     g.globalAlpha=.32;
     for(const option of others)g.drawImage(track(option),x,y);
     g.globalAlpha=1;
@@ -1653,11 +1670,14 @@ function paint(){
     if(portrait){g.translate(h+83,87);g.rotate(PI/2)}
     else g.translate(87,83);
     g.drawImage(terrain,-10,-10);
+    if(streetArt){g.drawImage(streetArt,-streetMargin,-streetMargin);streetCars(g,l,operation.road,streetTraffic,true);}
     const expected=plan();
     for(let i=0;i<tiles.length;i++){
         const t=tiles[i];if(t<0)continue;
         const x=i%l.w*S,y=floor(i/l.w)*S;
         if(i===operation?.tile)operationTerrain(g,x,y);
+        const underpass=operation?.road?.underpasses.includes(i);
+        if(underpass&&!l.sw?.[i])streetTunnelPortal(g,x,y,operation.road,i,l.w);
         let motion=rotated.get(i),time=motion?stageT-motion.time:10;
         if(l.sw?.[i]){
             const alert=mode==='run'&&fleet.some(f=>f.passed.has(i))&&expected.has(i)&&expected.get(i).need!==t;
@@ -1665,8 +1685,12 @@ function paint(){
         }else if(motion&&time<.12&&!quiet){
             g.save();g.translate(x+half,y+half);
             g.rotate(-motion.sign*(1-time/.12)**2*PI/2);
+            if(underpass)g.drawImage(streetRailDeck(t),-half,-half);
             g.drawImage(track(t),-half,-half);g.restore();
-        }else g.drawImage(track(t,occupied.has(i)),x,y);
+        }else{
+            if(underpass)g.drawImage(streetRailDeck(t),x,y);
+            g.drawImage(track(t,occupied.has(i)),x,y);
+        }
         if(mountainMission()&&i===l.detour.marker)landmark(g,x,y,false,mountainDetourDone());
         else if(i===l.bonus)landmark(g,x,y,false,stationVisited);
         if(i===l.gate?.key)landmark(g,x,y,true,bridgeOpen);
@@ -1681,6 +1705,7 @@ function paint(){
             g.strokeRect(x+1,y+1,S-2,S-2);
         }
     }
+    if(streetTraffic)streetCars(g,l,operation.road,streetTraffic,false);
     trestle(g,-73,ay,73);
     for(const f of fleet){
         const by=(f.route.end+.5)*S;
@@ -2143,6 +2168,7 @@ function result(){
         const message=runWorkshop.goldGain?'Nagroda za nowe postępy kampanii.':maxed?'Odebrano maksymalną nagrodę za tę trasę.':'Popraw swój wynik lub liczbę gwiazdek, aby zdobyć więcej waluty.';
         body+='<div class="workshop-reward"><strong>+'+formatGameCurrency(runWorkshop.goldGain)+'</strong><small>'+tr(message)+'</small><small>'+tr('Trasa i wynik: ')+'+'+formatGameCurrency(runWorkshop.routeGain)+' · '+tr('Nowe gwiazdki: ')+'+'+formatGameCurrency(runWorkshop.starGain)+'</small><small>'+tr('Najlepsza nagroda za trasę: ')+formatGameCurrency(campaignRouteReward(record))+' / '+formatGameCurrency(25)+'</small><small>'+currencyBalanceLabel()+'</small>'+choice('reward-workshop',tr('Otwórz warsztat'),false)+'</div>';
     }
+    if(onlineActive()&&challengeConfig.rules===3&&!(challengeConfig.family&&challengeConfig.kind==='daily'))body+='<p id="rankedResult"></p>';
     if(onlineActive())body+='<p>'+tr(win?'Wynik wyzwania jest rozliczany online.':'Powtórz tę samą trasę, aby poprawić wynik.')+'</p>';
     if(win&&ratingNow<3)body+=tr('<p>Zdobądź 3 gwiazdki w maksymalnie ')+starLimit()+tr(' ruchach bez podpowiedzi.</p>');
     if(practice)body+=tr('<p>Trening nie zmienia wyniku kampanii.</p>');
@@ -2151,6 +2177,7 @@ function result(){
         (onlineActive()?choice('online-done',tr('Ranking i pojedynki')):win&&practice?choice('browse',tr('Wróć do kampanii')):nextRegionAvailable?choice('next-campaign',tr('Następna kampania: ')+tr(nextRegion.name)):final||win&&!nextAllowed?choice('browse',tr('Kampanie i trening')):win?choice('next',tr('Następny poziom')):choice('again',tr('Spróbuj ponownie')))+
         (win||onlineActive()?choice('again',tr('Powtórz trasę'),false):choice('browse',tr('Kampanie i trening'),false))+
         (onlineActive()?choice('browse',tr('Kampanie i trening'),false):campaignId?(win&&(!final&&nextAllowed||nextRegionAvailable)?choice('hub-end',tr('Mapa kampanii'),false):''):choice('roll',tr('Losuj nową trasę'),false)),showHome);
+    if($('#rankedResult'))$('#rankedResult').textContent=window.SwitchyardOnline.status();
     if($('#reward-workshop'))$('#reward-workshop').onclick=()=>workshopPicker(result);
     bindRewardCards();
     if($('#roll'))$('#roll').onclick=newBoard;
@@ -2187,8 +2214,9 @@ function help(back=dismiss){
         row('star',tr('Jedną gwiazdkę daje ukończenie trasy, dwie jazda bez podpowiedzi, a trzy dodatkowo zmieszczenie się w limicie ruchów. Teraz masz na to <strong>')+starLimit()+'</strong>.')+
         row('star',currencyHelpText())+
         (touchControls?'':tr('<p>Spacja - odjazd lub pauza<br>P - pauza &nbsp; R - od nowa &nbsp; H - podpowiedź</p>'))+
-        choice('understood',tr('Gram!')),back);
+        (!onlineActive()?choice('helpMechanics',guideLang(lessonText('Instruktaże mechanik','Mechanic guides')),false):'')+choice('understood',tr('Gram!')),back);
     $('#understood').onclick=dismiss;
+    if($('#helpMechanics'))$('#helpMechanics').onclick=()=>mechanicLibrary(undefined,()=>help(back));
     modal.scrollTop=0;
 }
 function soundState(){
@@ -2334,17 +2362,167 @@ drawIcons();soundState();landscape();
 lettering($('#homeLogo'),gameLanguage==='pl'?'ZWROTNICA':'SWITCHYARD','#fff3d3',true);
 const homeEngine=$('#homeTrain');homeEngine.width=60;homeEngine.height=40;ctx(homeEngine).drawImage(trainSprite(0,0,campaignProgress.skin),0,0);
 
+// A local, replayable field guide. A lesson is introduced from actual board
+// capabilities, not a fragile tier table. Nothing here changes the run, score,
+// saved campaign state, or server protocol. Ranked and family games never
+// get an automatic interruption.
+const mechanicGuideKey='zwrotnica:mechanics:seen:v1';
+const lessonText=(pl,en)=>({pl,en});
+const guideLang=value=>gameLanguage==='pl'?value.pl:value.en;
+const mechanicLessons=Object.freeze([
+    {id:'switch',icon:'↔',title:lessonText('Rozjazdy i objazdy','Switches and detours'),intro:lessonText('Żółty rozjazd pozwala wybrać drogę. Turkusowe kropki wskazują aktualne połączenie.','A yellow switch lets you choose a route. The turquoise dots show its current connection.'),steps:[lessonText('Rozjazd ustawiony na skrót.','The switch is aligned for the shortcut.'),lessonText('Dotknij rozjazdu, aby połączyć boczny tor.','Tap the switch to connect the side track.'),lessonText('Ustaw drugi rozjazd i poprowadź skład do stacji.','Align the second switch and route the train to the station.')]},
+    {id:'bonus',icon:'★',title:lessonText('Stacja premiowa','Bonus station'),intro:lessonText('Objazd z gwiazdą daje 150 pkt za odwiedzenie stacji przez odpowiedni skład, a nowe tory dają po 10 pkt.','The starred detour gives 150 points when the designated train visits it; each new tile earns 10 points.'),steps:[lessonText('Skrót pozwala wygrać bez tej premii.','The shortcut can win without the bonus.'),lessonText('Wybierz objazd przez złotą gwiazdę.','Choose the detour through the golden star.'),lessonText('Odbierz premię i dojedź do stacji docelowej.','Collect the bonus and reach the destination.')]},
+    {id:'loop',icon:'↻',title:lessonText('Pętla powrotna','Return loop'),intro:lessonText('Rozjazdy z oznaczeniem 3 mają trzy pozycje. Pełna pętla daje więcej unikalnych torów; następne okrążenie nie nabija punktów.','Switches marked 3 have three positions. A full loop visits more unique tracks; repeated laps do not earn more points.'),steps:[lessonText('Pierwszy rozjazd prosto, drugi w stronę pętli.','Set the first switch straight and the second toward the loop.'),lessonText('Gdy pociąg zwolni pierwszy rozjazd, ustaw go na powrót.','After the train clears the first switch, align it for the return.'),lessonText('Po zwolnieniu drugiego przełącz go na wprost do stacji.','Once the second switch clears, set it straight for the station.')]},
+    {id:'multi',icon:'AB',title:lessonText('Dwa pociągi','Two trains'),intro:lessonText('Każdy skład ma własną stację z tą samą literą i kolorem. Zajętego toru nie można obrócić.','Each train has a destination with the same letter and colour. Occupied tracks cannot be turned.'),steps:[lessonText('A rusza jako pierwszy; B czeka na odstęp.','A leaves first; B waits for its departure interval.'),lessonText('Gdy A zwolni rozjazd, przestaw go dla B.','Once A clears the switch, align it for B.'),lessonText('Doprowadź każdy skład do jego własnej stacji.','Guide each train to its own station.')]},
+    {id:'three',icon:'ABC',title:lessonText('Trzy pociągi','Three trains'),intro:lessonText('Teraz zarządzasz trzema składami. Zaplanuj kolejność rozjazdów i pilnuj, który pociąg następny ich potrzebuje.','You are now managing three trains. Plan the switch sequence and watch which train needs each switch next.'),steps:[lessonText('Ustaw przejazd dla A.','Align the route for A.'),lessonText('Po zwolnieniu toru przełącz rozjazd dla B.','After the track clears, align the switch for B.'),lessonText('Przygotuj dalszy rozjazd dla C.','Prepare the next switch for C.')]},
+    {id:'mountain',icon:'▲',title:lessonText('Obowiązkowy objazd','Mandatory detour'),intro:lessonText('W kampanii górskiej wskazany skład musi przejechać przez oznaczoną stację. Sam dojazd do końca skrótem nie wystarczy.','In the mountain campaign, the designated train must visit the marked stop. Taking the shortcut to the destination is not enough.'),steps:[lessonText('Złoty znacznik wyznacza obowiązkowy objazd.','The golden marker identifies the required detour.'),lessonText('Ustaw oba rozjazdy na boczny tor.','Set both switches toward the side track.'),lessonText('Odwiedź oznaczone miejsce i dopiero jedź do celu.','Visit the marked location, then continue to the destination.')]},
+    {id:'bridge',icon:'▰',title:lessonText('Klucz i most','Key and bridge'),intro:lessonText('Klucz ma literę i kolor stacji, którą odblokowuje. Wskaźnik na planszy mówi, który skład ma go zebrać.','The key matches the letter and colour of the destination it unlocks. The board tells you which train must collect it.'),steps:[lessonText('Most C pozostaje zamknięty. Prowadź A po klucz C.','Bridge C is closed. Route A through key C.'),lessonText('Po zebraniu klucza most jest otwarty.','Collecting the key opens the bridge.'),lessonText('Dopiero teraz C może bezpiecznie przejechać.','Only now can C cross safely.')]},
+    {id:'key-loop',icon:'↻',title:lessonText('Klucz w pętli','Key on a loop'),intro:lessonText('Tu pętla jest obowiązkowa: skład B musi zebrać klucz do własnego mostu i wrócić na główny tor.','Here the loop is mandatory: train B must collect the key to its own bridge and return to the main track.'),steps:[lessonText('B jedzie prosto przez pierwszy rozjazd, na drugim skręca do klucza.','B passes the first switch straight, then turns at the second toward the key.'),lessonText('Zbierz klucz i ustaw pierwszy zwolniony rozjazd na powrót.','Collect the key and align the first cleared switch for the return.'),lessonText('Ustaw drugi rozjazd na wprost; jedź przez otwarty most B.','Set the second switch straight and cross the opened bridge B.')]},
+    {id:'dispatch',icon:'▶',title:lessonText('Dyspozytura portu','Port dispatch'),intro:lessonText('W porcie A rusza normalnie. B i C nie ruszą same: przyciskiem „Wyślij” wypuszczasz je po bezpiecznym odstępie.','In the port, A departs normally. B and C wait until you use Send after the safe interval.'),steps:[lessonText('Najpierw wypuść A i obserwuj jego trasę.','Send A first and watch its route.'),lessonText('Gdy tor wjazdowy jest wolny, ustaw rozjazdy dla B.','Once the entrance is clear, align the switches for B.'),lessonText('Naciśnij B ▶ Wyślij. Kolejny skład jedzie.','Press B ▶ Send. The next train departs.')]},
+    {id:'crossing',icon:'▥',title:lessonText('Przejazd z rogatkami','Crossing gates'),intro:lessonText('Zamknij rogatki, gdy pociąg jest blisko. Zbyt wczesne, spóźnione lub zbyt długie zamknięcie odbiera premię. Otwórz po zwolnieniu przejazdu.','Close the gates as the train approaches. Closing too early, too late or for too long loses the bonus. Reopen when the crossing is clear.'),steps:[lessonText('Poczekaj, aż pojawi się informacja „Pociąg blisko — teraz!”.','Wait until “Train approaching — now!” appears.'),lessonText('Naciśnij Zamknij rogatki; skład bezpiecznie przejedzie.','Press Close gates; the train can pass safely.'),lessonText('Gdy tył składu zwolni przejazd, otwórz rogatki.','Once the rear of the train clears the crossing, open the gates.')]},
+    {id:'station',icon:'▣',title:lessonText('Postój pasażerski','Passenger stop'),intro:lessonText('Wyznaczony skład sam zatrzyma się przy oznaczonym przystanku. Otwórz drzwi, poczekaj na pasażerów i wypuść skład dalej.','The designated train stops at the marked platform. Open the doors, wait for boarding and dispatch it.'),steps:[lessonText('Doprowadź skład do oznaczonego przystanku.','Guide the train to the marked platform.'),lessonText('Naciśnij Otwórz drzwi i poczekaj 3 s jazdy.','Press Open doors and wait 3 seconds of game time.'),lessonText('Naciśnij Wypuść skład, aby kontynuować trasę.','Press Dispatch train to continue the route.')]},
+    {id:'cargo',icon:'▤',title:lessonText('Załadunek kontenerów','Container loading'),intro:lessonText('Pociąg zatrzymuje się przy terminalu. Załaduj kontenery, zaczekaj na zakończenie pracy i ręcznie wypuść go do stacji.','The train stops at the terminal. Load containers, wait until the work finishes, then dispatch it to the station.'),steps:[lessonText('Doprowadź wyznaczony pociąg do terminalu.','Route the designated train to the terminal.'),lessonText('Naciśnij Załaduj kontenery; operacja trwa 4 s gry.','Press Load containers; the work takes 4 seconds of game time.'),lessonText('Po załadunku naciśnij Wypuść skład.','After loading, press Dispatch train.')]},
+    {id:'cargo-branch',icon:'▤↻',title:lessonText('Terminal na bocznym torze','Side-track terminal'),intro:lessonText('Na tej trasie terminal znajduje się na objazdzie lub pętli. Skrót omija załadunek, więc nie kończy zadania.','On this route the terminal is on the detour or loop. The shortcut misses loading and cannot complete the operation.'),steps:[lessonText('Zaplanuj objazd albo pełną pętlę powrotną.','Plan a detour or a full return loop.'),lessonText('Zatrzymaj skład w terminalu, załaduj kontenery.','Stop at the terminal and load containers.'),lessonText('Po zakończeniu załadunku wyprowadź go do stacji.','Once loading finishes, route the train to its station.')]},
+    {id:'workshop',icon:'⚒',title:lessonText('Ulepszenia na trasie','Upgrades on a route'),intro:lessonText('Wyposażenie działa w rozgrywce offline. Otwórz warsztat podczas jazdy, wybierz skład i użyj dostępnej zdolności, zgodnie z jej limitem.','Equipment works in offline play. Open the workshop during the run, select a train and use an available ability within its limit.'),steps:[lessonText('Kliknij przycisk ⚒, aby pokazać aktywne ulepszenia.','Press ⚒ to show active upgrades.'),lessonText('Wybierz pociąg i zdolność, np. hamulec jeśli jest zamontowany.','Choose the train and ability, e.g. brake if fitted.'),lessonText('Sprawdź pozostałe użycia i kontynuuj trasę.','Check remaining uses and continue the route.')]},
+    {id:'speed',icon:'4×',title:lessonText('Przyspieszenie jazdy','Faster travel'),intro:lessonText('Po odjeździe poza wyzwaniami online możesz przełączyć tempo na 1×, 2× lub 4×. Przy zadaniu wymagającym reakcji gra wróci do 1×.','After departure outside online challenges, choose 1×, 2× or 4× travel speed. The game returns to 1× near time-sensitive operations.'),steps:[lessonText('1× — normalna prędkość wybranej trudności.','1× — normal speed for the selected difficulty.'),lessonText('2× — szybsza jazda, jeśli tory są gotowe.','2× — faster travel when the tracks are ready.'),lessonText('4× — bardzo szybko; uważaj na rozjazdy i operacje.','4× — much faster; watch the switches and operations.')]}
+]);
+const mechanicLessonMap=new Map(mechanicLessons.map(x=>[x.id,x]));
+function loadMechanicSeen(){try{const saved=JSON.parse(localStorage.getItem(mechanicGuideKey));return new Set(Array.isArray(saved)?saved.filter(id=>mechanicLessonMap.has(id)):[])}catch{return new Set()}}
+let mechanicSeen=loadMechanicSeen(),mechanicGuideSuspended=0,mechanicGuideFrame=0;
+function rememberMechanics(ids){for(const id of ids)if(mechanicLessonMap.has(id))mechanicSeen.add(id);try{localStorage.setItem(mechanicGuideKey,JSON.stringify([...mechanicSeen]))}catch{}}
+function withoutMechanicIntro(fn){mechanicGuideSuspended++;try{return fn()}finally{mechanicGuideSuspended--}}
+function mechanicsForRun(){
+    if(!l||!fleet)return [];
+    const ids=[];
+    if(l.sw)ids.push('switch');if(l.bonus!==null)ids.push('bonus');if(l.optionalLoop)ids.push('loop');
+    if(fleet.length>1)ids.push('multi');if(fleet.length>2)ids.push('three');if(mountainMission())ids.push('mountain');
+    if(l.gate)ids.push('bridge');if(l.gate?.loop)ids.push('key-loop');if(portDispatchMode())ids.push('dispatch');
+    if(operation){ids.push(operation.kind);if(operation.branchRequired)ids.push('cargo-branch');}
+    if(Object.keys(runWorkshop.owned||{}).length)ids.push('workshop');
+    return ids;
+}
+function maybeMechanicIntro(){
+    if(mechanicGuideSuspended||onlineActive()||mode!=='ready'||homeVisible())return false;
+    const ids=mechanicsForRun().filter(id=>!mechanicSeen.has(id));if(!ids.length)return false;
+    openMechanicGuide(ids,{automatic:true,back:dismiss});return true;
+}
+function mechanicLibrary(ids=mechanicLessons.map(x=>x.id),back=dismiss){
+    const lessons=ids.map(id=>mechanicLessonMap.get(id)).filter(Boolean);
+    show(guideLang(lessonText('Instruktaże mechanik','Mechanic guides')),'<p>'+guideLang(lessonText('Wybierz mechanikę, aby obejrzeć krótkie demo. Możesz do niego wracać bez wpływu na wynik gry.','Choose a mechanic to watch a short demo. Replay it any time without changing your score.'))+'</p><div class="mechanic-library">'+lessons.map(lesson=>'<button type="button" class="key mechanic-card" data-mechanic-id="'+lesson.id+'"><span aria-hidden="true">'+lesson.icon+'</span><strong>'+guideLang(lesson.title)+'</strong><span aria-hidden="true">›</span></button>').join('')+'</div>'+choice('mechanicLibraryBack',tr('Wróć'),false),back);
+    $('#mechanicLibraryBack').onclick=back;
+    for(const button of modal.querySelectorAll('[data-mechanic-id]'))button.onclick=()=>openMechanicGuide([button.dataset.mechanicId],{automatic:false,back:()=>mechanicLibrary(ids,back)});
+}
+function openMechanicGuide(ids,{automatic=false,back=dismiss}={}){
+    const lessons=ids.map(id=>mechanicLessonMap.get(id)).filter(Boolean);if(!lessons.length){back();return;}
+    let index=0;
+    function leave(all=false){cancelAnimationFrame(mechanicGuideFrame);rememberMechanics((all?lessons.slice(index):[lessons[index]]).map(x=>x.id));back();}
+    function card(){
+        cancelAnimationFrame(mechanicGuideFrame);const lesson=lessons[index];let step=0,running=!quiet,elapsedDemo=0,lastDemo=0,renderedStep=-1;
+        const lText=guideLang;
+        show(lText(lesson.title),'<div class="mechanic-intro-kicker"><span>'+lText(automatic?lessonText('NOWA MECHANIKA','NEW MECHANIC'):lessonText('INSTRUKTAŻ','GUIDE'))+'</span><span>'+(index+1)+' / '+lessons.length+'</span></div><p class="mechanic-intro">'+lText(lesson.intro)+'</p><canvas id="mechanicCanvas" class="mechanic-canvas" width="336" height="160" role="img" aria-label="'+lText(lesson.title)+'"></canvas><div class="mechanic-demo-controls"><button type="button" id="mechanicPrev" class="key" aria-label="'+lText(lessonText('Poprzedni krok','Previous step'))+'">‹</button><button type="button" id="mechanicPlay" class="key"></button><button type="button" id="mechanicNextStep" class="key" aria-label="'+lText(lessonText('Następny krok','Next step'))+'">›</button></div><ol class="mechanic-demo-steps">'+lesson.steps.map((value,i)=>'<li data-step="'+i+'"><span>'+(i+1)+'</span>'+lText(value)+'</li>').join('')+'</ol><div class="mechanic-cta">'+choice('mechanicContinue',index+1<lessons.length?lText(lessonText('Dalej','Next')):automatic?lText(lessonText('Do gry!','Play!')):tr('Wróć'),true)+(automatic?choice('mechanicSkip',lText(lessonText('Pomiń instruktaże','Skip guides')),false):'')+'</div>',()=>leave(automatic));
+        const canvas=$('#mechanicCanvas'),play=$('#mechanicPlay'),steps=[...modal.querySelectorAll('[data-step]')];
+        function render(progress){drawMechanicDemo(canvas,lesson.id,step,progress);if(renderedStep!==step){renderedStep=step;steps.forEach((node,i)=>{node.classList.toggle('active',i===step);if(i===step)node.setAttribute('aria-current','step');else node.removeAttribute('aria-current');});}const text=lText(running?lessonText('Ⅱ Pauza','Ⅱ Pause'):quiet?lessonText('Od początku','From start'):lessonText('▶ Odtwórz','▶ Play'));if(play.textContent!==text)play.textContent=text;}
+        function animate(now){if(!canvas.isConnected||!modal.open||$('#mechanicCanvas')!==canvas)return;if(running&&!document.hidden){if(lastDemo)elapsedDemo+=Math.min(.1,(now-lastDemo)/1000);let n=Math.floor(elapsedDemo/3);if(n>=lesson.steps.length){elapsedDemo=0;n=0;}step=n;render(Math.min(.99,(elapsedDemo-step*3)/3));}lastDemo=now;if(running)mechanicGuideFrame=requestAnimationFrame(animate);}
+        function selectStep(n){step=(n+lesson.steps.length)%lesson.steps.length;elapsedDemo=step*3;lastDemo=0;render(.65);}
+        $('#mechanicPrev').onclick=()=>selectStep(step-1);$('#mechanicNextStep').onclick=()=>selectStep(step+1);
+        play.onclick=()=>{if(quiet){selectStep(0);return;}running=!running;lastDemo=0;if(running)mechanicGuideFrame=requestAnimationFrame(animate);else cancelAnimationFrame(mechanicGuideFrame);render(running?elapsedDemo/3-step:.65);};
+        $('#mechanicContinue').onclick=()=>{if(index+1<lessons.length){rememberMechanics([lesson.id]);index++;card();}else leave();};if(automatic)$('#mechanicSkip').onclick=()=>leave(true);
+        render(quiet?.65:0);if(running)mechanicGuideFrame=requestAnimationFrame(animate);
+    }
+    card();
+}
+
+// Real game track sprites and an isolated schematic, animated independently
+// from the game clock. Each frame sets physically connected track pieces to
+// explain the exact action rather than simulate a different fake game.
+const guideDirect=[[0,1],[1,1],[2,1],[3,1],[4,1],[5,1],[6,1]];
+const guideVia=[[0,1],[1,1],[2,1],[2,2],[3,2],[4,2],[4,1],[5,1],[6,1]];
+const guideLoop=[[0,1],[1,1],[2,1],[3,1],[4,1],[4,2],[3,2],[2,2],[2,1],[3,1],[4,1],[5,1],[6,1]];
+const guideDown=[[0,1],[1,1],[2,1],[2,2],[3,2],[4,2],[5,2],[6,2]];
+const guideUp=[[0,1],[1,1],[2,1],[3,1],[4,1],[4,0],[5,0],[6,0]];
+const guideLower=[[0,2],[1,2],[2,2],[3,2],[4,2],[5,2],[6,2]];
+const guideSprites=new Map(),guideStations=new Map();
+function drawMechanicDemo(canvas,id,step,u){
+    const g=ctx(canvas),size=42,ox=19,oy=12;g.imageSmoothingEnabled=false;
+    const pt=([x,y])=>[ox+x*size+size/2,oy+y*size+size/2],key=p=>p.join(','),dir=(a,b)=>a[0]<b[0]?1:a[0]>b[0]?3:a[1]<b[1]?2:0;
+    const piece=(a,b)=>(a+2)%4===b?4+a%2:(a+1)%4===b?a:b;
+    function label(value,x,y,color='#fff3ce',width=11){g.fillStyle='#192a3a';g.fillRect(x-2,y-12,Math.ceil(value.length*width*.61)+5,15);g.fillStyle=color;g.font='bold '+width+'px monospace';g.fillText(value,x,y);}
+    function point(p,txt,color){const [x,y]=pt(p);box(g,ink,x-8,y-18,16,14);box(g,color,x-7,y-17,14,12);g.fillStyle='#fff9e0';g.font='bold 11px monospace';g.fillText(txt,x-4,y-8);}
+    g.fillStyle='#7cb5b3';g.fillRect(0,0,336,160);g.fillStyle='#79a761';g.fillRect(0,0,336,160);
+    // Small scenery shapes give the diagrams the same pixel-art visual language.
+    for(const [x,y] of [[4,15],[324,8],[6,141],[311,138]]){box(g,'#426d52',x,y,9,10);box(g,'#284b40',x+2,y+5,5,7);box(g,'#b1cc78',x+1,y+1,4,3);}
+    function tracks(routes,active,overrides={},road=false){
+        const opts=new Map(),selected=new Map();
+        function route(path,target){for(let j=0;j<path.length;j++){const p=path[j],k=key(p),from=j?dir(p,path[j-1]):3,to=j+1<path.length?dir(p,path[j+1]):1,t=piece(from,to);if(target){if(!selected.has(k))selected.set(k,t);}else{if(!opts.has(k))opts.set(k,{p,types:new Set()});opts.get(k).types.add(t);}}}
+        routes.forEach(p=>route(p,false));active.forEach(p=>route(p,true));
+        for(const [k,{p,types}] of opts){const [cx,cy]=pt(p),x=cx-size/2,y=cy-size/2,t=Object.hasOwn(overrides,k)?overrides[k]:selected.get(k)??[...types][0];box(g,'#795b43',x,y,size,size);box(g,'#d7ad72',x+1,y+1,size-2,size-2);
+            if(types.size>1||Object.hasOwn(overrides,k)){box(g,'#e99520',x+1,y+1,size-2,size-2);box(g,'#ffe095',x+3,y+3,size-6,size-6);g.globalAlpha=.27;for(const alternative of types)if(alternative!==t)g.drawImage(track(alternative),x,y,size,size);g.globalAlpha=1;}
+            if(road&&p[0]===3&&p[1]===1){box(g,'#5e6572',x+12,y,18,size);}
+            g.drawImage(track(t,types.size>1),x,y,size,size);
+        }
+    }
+    function train(path,n,fraction){if(!guideSprites.has(n))guideSprites.set(n,trainSprite(0,n,'classic'));const pos=Math.max(0,Math.min(path.length-1,Math.max(0,fraction)*(path.length-1))),i=Math.min(path.length-2,Math.floor(pos)),a=pt(path[i]),b=pt(path[i+1]),v=pos-i;const x=a[0]+(b[0]-a[0])*v,y=a[1]+(b[1]-a[1])*v;g.save();g.translate(x,y);g.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]));g.drawImage(guideSprites.get(n),-19,-13,38,26);g.restore();}
+    function stationMark(p,n){if(!guideStations.has(n))guideStations.set(n,station(n));const [x,y]=pt(p);g.drawImage(guideStations.get(n),x-14,y-28,28,28);point([p[0],p[1]],letters[n],fleetColors[n][0]);}
+    function bounds(n){return Math.max(0,Math.min(1,n));}
+    if(['switch','bonus','mountain','loop','key-loop','cargo-branch'].includes(id)){
+        const loop=['loop','key-loop','cargo-branch'].includes(id),trainId=id==='key-loop'?1:0;
+        const overrides=loop?{'2,1':step===0?5:1,'4,1':step===2?5:2}:{};
+        tracks(loop?[guideDirect,guideVia,guideLoop]:[guideDirect,guideVia],loop?[guideLoop]:step===0?[guideDirect]:[guideVia],overrides);
+        stationMark([6,1],trainId);
+        if(loop){point([2,1],'3','#c27216');point([4,1],'3','#c27216');if(id==='key-loop')point([3,2],step===2?'✓':'B','#196edd');if(id==='cargo-branch')point([3,2],step===2?'✓':'▤','#ab5835');
+            // Split the real loop at the side track: the return switch is
+            // changed only after the rear has passed its first traversal.
+            const f=step===0?u*4/12:step===1?(4+u*4)/12:(8+u*4)/12;
+            train(guideLoop,trainId,id==='cargo-branch'&&step===1?6/12:f);
+            if(id==='cargo-branch'&&step===1)label(guideLang(lessonText('Załadunek…','Loading…')),111,151,'#ffde87');
+            if(id==='key-loop'&&step===2)label(guideLang(lessonText('MOST B ✓','BRIDGE B ✓')),180,151,'#9bdbff');
+        }else{
+            if(id!=='switch')point([3,2],step===2?'✓':'★',step===2?'#188349':'#eaa323');
+            train(step===0?guideDirect:guideVia,0,step===0?0:step===1?u*.63:.63+u*.37);
+            if(id==='mountain'&&step===0)label(guideLang(lessonText('Skrót ✕','Shortcut ✕')),108,151,'#ff987a');
+            if(id==='bonus'&&step===2)label('+150',165,151,'#ffde87');
+        }
+    }else if(['multi','three','dispatch'].includes(id)){
+        const third=id==='three',active=step===0?guideDirect:step===1?guideDown:third?guideUp:guideDown;
+        tracks(third?[guideDirect,guideDown,guideUp]:[guideDirect,guideDown],[active]);stationMark([6,1],0);stationMark([6,2],1);if(third)stationMark([6,0],2);
+        if(step===0){train(guideDirect,0,u*.72);train(guideDown,1,0);}
+        else if(step===1){train(guideDirect,0,1);train(guideDown,1,id==='dispatch'?0:u);}
+        else{train(guideDirect,0,1);train(guideDown,1,third?1:u);if(third)train(guideUp,2,u);}
+        if(id==='dispatch')label(step===2?'B ▶ '+guideLang(lessonText('Wyślij','Send')):guideLang(lessonText('B czeka','B waits')),138,151,step===2?'#ffde87':'#d5e5f6');
+        else if(step===1)label(guideLang(lessonText('TOR WOLNY','TRACK CLEAR')),94,151,'#8efad0');
+    }else if(id==='bridge'){
+        tracks([guideDirect,guideLower],[guideDirect,guideLower]);point([2,1],step===0?'C':'✓','#8938cd');const [bx,by]=pt([4,2]);box(g,step===0?'#ab3028':'#1c9b75',bx-18,by+9,36,6);point([4,2],step===0?'✕':'✓',step===0?'#ab3028':'#1c9b75');stationMark([6,1],0);stationMark([6,2],2);train(guideDirect,0,step===0?u*.32:step===1?.4+u*.6:1);train(guideLower,2,step===2?u:0);
+    }else{
+        const crossing=id==='crossing',cargo=id==='cargo',stationStop=id==='station';
+        if(crossing){box(g,'#505866',155,0,25,160);for(let y=0;y<160;y+=12)box(g,'#e3dbb7',166,y,2,6);}
+        tracks([guideDirect],[guideDirect],{},crossing);stationMark([6,1],0);
+        if(crossing){const [x,y]=pt([3,1]),closed=step===1;
+            for(const dy of [-18,18]){box(g,ink,x-11,y+dy-3,6,6);box(g,'#b7c8c9',x-10,y+dy-2,4,4);if(closed){box(g,cream,x-8,y+dy-1,19,3);for(let a=-6;a<10;a+=5)box(g,'#e24838',x+a,y+dy-1,2,3);}else{box(g,cream,x-10,y+dy-8,3,7);box(g,'#e24838',x-10,y+dy-6,3,2);} }
+            for(const [dx,dy,col] of [[-5,-31,'#dfad38'],[5,26,'#397fbd']]){const shift=closed?0:step===2?u*12:0;box(g,ink,x+dx-4,y+dy-5+shift,8,11);box(g,col,x+dx-3,y+dy-4+shift,6,9);box(g,'#ace7ee',x+dx-3,y+dy-2+shift,6,3);}
+            train(guideDirect,0,step===0?u*.3:step===1?.3+u*.42:.72+u*.28);
+            label(guideLang(step===1?lessonText('ZAMKNIĘTE','GATES CLOSED'):lessonText('OTWARTE','GATES OPEN')),93,151,step===1?'#ffce70':'#8efad0');
+        }else if(stationStop||cargo){
+            const [x,y]=pt([3,1]);box(g,'#b7ac95',x-18,y-25,36,11);box(g,'#ffef9f',x-18,y-15,36,2);
+            for(let a=0;a<3;a++)if(cargo){box(g,ink,x-17+a*12,y-24,11,8);box(g,['#bd623a','#e3af49','#428bb2'][a],x-16+a*12,y-23,9,6);}else{box(g,ink,x-15+a*12,y-23,5,7);box(g,'#efd1a1',x-14+a*12,y-25,3,3);box(g,'#22638c',x-14+a*12,y-20,3,4);}
+            train(guideDirect,0,step===0?u*.5:step===1?.5:.5+u*.5);if(step===1)label((cargo?'4':'3')+' s',151,151,'#ffde87');if(step===2)label('✓',160,151,'#8efad0');
+        }else{
+            train(guideDirect,0,id==='speed'?bounds(u*[1,2,4][step]):step===1?.5:step===0?u*.5:.5+u*.5);
+            label(id==='speed'?['1×','2×','4×'][step]:step===0?'⚒':step===1?'Ⅱ':'▶',148,151,'#ffde87');
+        }
+    }
+}
+
 function loadGame(){
     const sample=typeof location==='undefined'?NaN:Number(location.hash.match(/^#trening-(\d+)$/)?.[1]);
     if(Number.isInteger(sample)&&sample>=1&&sample<=levels.length)startTraining(sample-1);
-    else {
+    else withoutMechanicIntro(()=>{
         const last=campaignProgress.last;
         if(last?.id==='classic'||(!last&&gameCountry==='pl'&&stamps.length))startClassic(last?.stage??Math.min(stamps.length,19));
         else if(last&&campaignAvailable(campaignProgress,last.id))startCampaign(last.id,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)));
         else {const next=campaignResume(campaignProgress);startCampaign(next.id,next.stage);}
         showHome();
         if(/^[a-f0-9]{16}$/.test(new URL(location.href).searchParams.get('duel')??''))challengePanel();
-    }
+    });
 }
 loadGame();
 window.addEventListener('hashchange',loadGame);
