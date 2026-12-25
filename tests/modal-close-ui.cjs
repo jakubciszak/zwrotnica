@@ -77,7 +77,7 @@ test('all modal close controls stay reachable; nested panels return safely and k
             await page.setViewportSize({width:873,height:393});await assertControl(online,onlineClose,'#sw-online-title',true);await onlineClose.tap();assert.equal(await online.isVisible(),false);
             await page.setViewportSize({width:393,height:873});
             // Test the actual first route and its victory: all rewards and gold survive X and nested navigation.
-            await page.locator('#homePlay').tap();await page.locator('#tutorialRules').tap();await close.tap();await page.locator('#tutorialSkip').tap();
+            await page.locator('#homePlay').tap();await page.locator('#tutorialSkip').tap();await page.evaluate(()=>help());await close.tap();
             await page.locator('#mobileMenu').tap();assert.equal(await page.locator('#mobileMenu').getAttribute('aria-label'),closeName);
             assert.equal(await page.locator('#mobileMenu span').textContent(),'×');await page.locator('#mobileMenu').tap();assert.equal(await page.locator('#mobileOptions').isHidden(),true);
             for(let i=0;i<30&&await page.evaluate(()=>corrections().length);i++){const pos=await page.evaluate(()=>corrections()[0][0]);await page.locator('[data-i="'+pos+'"]').tap()}

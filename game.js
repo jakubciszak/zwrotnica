@@ -72,7 +72,7 @@ const homeScreen=$('#home'),gameScreen=$('main');
 let homeVisits=0;
 const homeVisible=()=>!homeScreen.hidden;
 const tutorialKey='zwrotnica:tutorial:v1';
-let tutorialDone=false;
+let tutorialDone=false,onboarding=null;
 try{tutorialDone=localStorage.getItem(tutorialKey)==='done'}catch{}
 function rememberTutorial(){tutorialDone=true;try{localStorage.setItem(tutorialKey,'done')}catch{}}
 function hasProgress(){return tutorialDone||playTotals().completed>0||playClassicStars().length>0||onlineActive()||moves>0;}
@@ -203,7 +203,8 @@ window.addEventListener('message',e=>{
     if(homeVisible())releaseHome();
 });
 
-function showHome(){
+function showHome(skipCloud=false){
+    if(onboarding){finishTutorial(true);return;}
     clearPracticeLink();
     if(modal.open)modal.close();
     showMobileMenu(false);paused=true;onlineAccumulator=0;syncPlayback();
@@ -215,10 +216,10 @@ function showHome(){
     $('#homeCollection').textContent=collectionCount(campaignProgress)+'/'+locomotiveCollection.length;
     updateWorkshopHome();
     updateCollectionNotice();
-    window.SwitchyardOnline?.cloudLabel?.();if(!touristMode())window.SwitchyardOnline?.campaignChanged?.();
+    window.SwitchyardOnline?.cloudLabel?.();if(!touristMode()&&skipCloud!==true)window.SwitchyardOnline?.campaignChanged?.();
     const country=countryById(gameCountry);
     $('#homeCountry').textContent=country.flag+' '+tr(country.name)+' ▾';
-    $('#homeCountry').disabled=onlineActive();
+    $('#homeCountry').disabled=onlineActive();$('#homeTutorial').disabled=onlineActive();
     paintDriverHome();
     $('#homeCampaignHint').textContent=(touristMode()?tr('Turysta')+' · ':'')+country.cities.map(tr).join(' → ');
     $('#homePlayLabel').textContent=tr(hasProgress()?'Kontynuuj':'Zagraj');
@@ -243,28 +244,106 @@ function resumeCurrent(){
     else if(mode==='ready'&&!onlineActive())reset(level,practice,l);
     else {dismiss();resize();}
 }
-function openTutorial(){
-    show(tr('Pierwszy odjazd'),'<div class="tutorial-steps">1 / 2</div><p id="tutorialHint" aria-live="polite">'+tr('Doprowadź pociąg do stacji. Dotknij środkowego toru, aby go obrócić.')+'</p>'+
-        '<div class="tutorial-demo" id="tutorialDemo"><div class="tutorial-tile"><span class="tutorial-track"></span></div><button id="tutorialRotate" class="tutorial-tile tutorial-button tutorial-wrong" aria-label="'+tr('Obróć tor')+'"><span class="tutorial-track"></span></button><div class="tutorial-tile"><span class="tutorial-track"></span></div><div class="tutorial-station" aria-hidden="true">★</div><div class="tutorial-loco" aria-hidden="true"><canvas id="tutorialTrain"></canvas></div></div>'+
-        '<p>'+tr(touchControls?'Dotknij krótko, aby obrócić w prawo. Przytrzymaj tor, aby obrócić w lewo.':'Kliknij lewym przyciskiem, aby obrócić w prawo, prawym w lewo.')+'</p><p>'+tr('Uwaga, w normalnej grze pierwszy obrót uruchamia zegar.')+'</p><button id="tutorialDepart" class="key gold" disabled>'+tr('Odjazd')+'</button><button id="tutorialStart" class="key gold" hidden>'+tr('Ruszajmy!')+'</button>'+choice('tutorialSkip',tr('Pomiń samouczek'),false)+choice('tutorialRules',tr('Szczegółowe zasady'),false)+choice('tutorialMechanics',guideLang(lessonText('Instruktaże mechanik','Mechanic guides')),false));
-    const art=$('#tutorialTrain');art.width=60;art.height=40;ctx(art).drawImage(trainSprite(0,0,campaignProgress.skin),0,0);
-    let aligned=false;
-    bindTurnGesture($('#tutorialRotate'),()=>{
-        aligned=!aligned;$('#tutorialRotate').classList.toggle('tutorial-wrong',!aligned);$('#tutorialRotate').setAttribute('aria-pressed',String(aligned));
-        $('#tutorialDepart').disabled=!aligned;
-        $('#tutorialHint').textContent=tr(aligned?'Świetnie! Tory połączone. Naciśnij Odjazd.':'Doprowadź pociąg do stacji. Dotknij środkowego toru, aby go obrócić.');
-        $('.tutorial-steps').textContent=aligned?'2 / 2':'1 / 2';
-    });
-    $('#tutorialDepart').onclick=()=>{
-        if(!aligned)return;
-        $('#tutorialRotate').disabled=true;$('#tutorialDemo').classList.add('departed');$('#tutorialDepart').hidden=true;
-        $('#tutorialHint').textContent=tr('Pociąg dotarł do stacji! W grze zbierasz punkty i gwiazdki, a na trudniejszych planszach także obsługujesz rozjazdy.');$('#tutorialHint').classList.add('done');
-        rememberTutorial();$('#tutorialStart').hidden=false;$('#tutorialStart').focus({preventScroll:true});
-    };
-    $('#tutorialStart').onclick=()=>{rememberTutorial();resumeCurrent()};
-    $('#tutorialSkip').onclick=()=>{rememberTutorial();resumeCurrent()};
-    $('#tutorialRules').onclick=()=>help(openTutorial);
-    $('#tutorialMechanics').onclick=()=>mechanicLibrary(undefined,openTutorial);
+// A real, small, deterministic training board with an actual connected bend.
+// No normal progression, records, country selection, or online state is used.
+function tutorialBoard(){
+    const grid=Array(24).fill('.');
+    const path=[6,7,8,14,15,16,17],turns='5520555';
+    for(let i=0;i<path.length;i++)grid[path[i]]=turns[i];
+    grid[7]='4';grid[8]='3';grid[14]='3';
+    return {w:6,h:4,start:1,m:3,services:[{path,turns,end:2}],detour:null,bonus:null,gate:null,sw:null,grid:grid.join('')};
+}
+// Capture the dormant game, not its durable save. Returning from a replay
+// restores even a paused moving train, including occupancy and task progress.
+function captureTutorialRun(){
+    const prior={level,l,tiles,terrain,mode,moves,hints,remaining,limit,speed,elapsed,stageT,originalPlanningLimit,departureRemaining,scoreReference,
+        occupied,fleet,issue,culprit,finished,practice,focused,effect,stationVisited,bridgeOpen,newRecord,campaignId,campaignStage,difficulty,
+        previousDifficulty,newRewards,revealedRewards:new Set(revealedRewards),newRegions,onlineAccumulator,playbackRate,operation,streetTraffic,streetArt,
+        rotated:new Map(rotated),runWorkshop,zoomed};
+    return ()=>{({level,l,tiles,terrain,mode,moves,hints,remaining,limit,speed,elapsed,stageT,originalPlanningLimit,departureRemaining,scoreReference,
+        occupied,fleet,issue,culprit,finished,practice,focused,effect,stationVisited,bridgeOpen,newRecord,campaignId,campaignStage,difficulty,
+        previousDifficulty,newRewards,revealedRewards,newRegions,onlineAccumulator,playbackRate,operation,streetTraffic,streetArt,rotated,runWorkshop,zoomed}=prior);};
+}
+const tutorialMoves=[
+    {tile:17,sign:0,need:5},
+    {tile:7,sign:1,need:5},
+    {tile:8,sign:-1,need:2},
+    {tile:14,sign:1,need:0}
+];
+function tutorialDirective(){
+    if(onboarding.failed)return tr('Spróbuj ponownie — połącz podświetlone tory.');
+    const right=touchControls?'Dotknij krótko tor, aby obrócić w prawo.':'Kliknij podświetlony tor lewym przyciskiem (obrót w prawo).';
+    if(onboarding.wrongDirection&&onboarding.step===2)return tr(touchControls?'Przytrzymaj tor dłużej — krótki dotyk obraca w prawo.':'Użyj prawego przycisku myszy albo Shift+Enter, aby obrócić w lewo.');
+    return [
+        tr(touchControls?'Pociąg A jedzie do stacji A. Dotknij podświetlonego toru przy stacji.':'Pociąg A jedzie do stacji A. Kliknij podświetlony tor przy stacji.'),
+        tr(right)+' '+tr('Ustaw tor na wprost.'),
+        tr(touchControls?'Przytrzymaj podświetlony zakręt, aby obrócić go w lewo.':'Kliknij prawym przyciskiem podświetlony zakręt, aby obrócić go w lewo.'),
+        tr(right)+' '+tr('Połącz drugi zakręt.'),
+        tr('Wszystkie tory połączone. Naciśnij Odjazd.'),
+        tr('Obserwuj, jak pociąg dojeżdża do stacji.'),
+        tr('Udało się! Pociąg dotarł do stacji.')
+    ][onboarding.step];
+}
+function syncTutorialStep(focus=false){
+    const active=!!onboarding,guide=$('#tutorialGuide'),skip=$('#tutorialSkip'),done=$('#tutorialStart');
+    document.body.classList.toggle('onboarding',active);
+    guide.hidden=!active;skip.hidden=!active;done.hidden=!active||(!onboarding.failed&&onboarding.step!==6);
+    if(!active)return;
+    const complete=onboarding.step===6,launch=onboarding.step===4,step=tutorialMoves[onboarding.step];
+    const label=complete?'✓':Math.min(5,onboarding.step+1)+' / 5';
+    $('#tutorialStep').textContent=label;
+    const message=tutorialDirective();if($('#tutorialHint').textContent!==message)$('#tutorialHint').textContent=message;
+    $('#tutorialKeyboard').hidden=touchControls||!step||step.sign===0;
+    $('#tutorialKeyboard').textContent=tr('Klawiatura: Enter w prawo, Shift+Enter w lewo.');
+    done.textContent=onboarding.failed?tr('Spróbuj ponownie'):onboarding.continueGame?tr('Ruszajmy!'):tr('Wróć do menu');
+    skip.textContent=tr(onboarding.continueGame?'Pomiń samouczek':'Wyjdź z samouczka');
+    $('#go').disabled=!launch;
+    $('#go').hidden=complete||onboarding.failed;
+    $('#go').classList.toggle('tutorial-target',launch);
+    for(const cell of board.querySelectorAll('button[data-i]')){
+        const target=!!step&&Number(cell.dataset.i)===step.tile;
+        cell.classList.toggle('tutorial-target',target);
+        cell.disabled=!target;
+        if(target)cell.setAttribute('aria-current','step');else cell.removeAttribute('aria-current');
+    }
+    if(focus){
+        const target=step?board.querySelector('[data-i="'+step.tile+'"]'):launch?$('#go'):complete||onboarding.failed?done:null;
+        target?.focus({preventScroll:true});
+    }
+}
+function restartTutorial(){
+    if(!onboarding)return;
+    onboarding.step=0;onboarding.failed=false;onboarding.wrongDirection=false;
+    reset(0,true,tutorialBoard());syncTutorialStep(true);
+}
+function openTutorial(continueGame=false){
+    if(onlineActive()||onboarding)return;
+    cancelAnimationFrame(mechanicGuideFrame);
+    onboarding={step:0,failed:false,continueGame:continueGame===true,restore:captureTutorialRun()};
+    campaignId=null;campaignStage=0;
+    document.body.classList.add('onboarding');
+    restartTutorial();
+}
+function finishTutorial(forceHome=false){
+    if(!onboarding)return;
+    const previous=onboarding;
+    onboarding=null;rememberTutorial();clearTimeout(tipTimeout);
+    previous.restore();
+    // Restore the actual prior board and HUD; no saved route is written.
+    syncTutorialStep();
+    $('#go').hidden=false;$('#go').classList.remove('tutorial-target');
+    document.body.dataset.theme=currentTheme();
+    $('#difficulty').disabled=onlineActive();$('#shuffle').disabled=onlineActive()||!!campaignId;
+    $('#difficulty').dataset.mode=difficulty;$('#difficultyName').textContent=tr(offlineDifficulties[difficulty].name);
+    $('#difficulty').setAttribute('aria-label',tr('Poziom trudności: ')+tr(offlineDifficulties[difficulty].name)+tr('. Zmień trudność'));
+    $('#moves').hidden=fleet.length>1;$('#dispatch').hidden=fleet.length===1;
+    $('#queue').innerHTML=fleet.map(f=>'<span id="car'+f.id+'" class="car"></span>').join('');
+    $('#levelLabel').textContent=stageName();lettering($('#num'),pad(stageIndex()+1),'#fff3d3');lettering($('#total'),'/'+stageCount(),'#a6b8d2');
+    $('#levels').title=tr('Plansza ')+l.w+' × '+l.h+' · '+tr('Kampanie i trening');
+    $('#levels').setAttribute('aria-label',stageName()+' '+(stageIndex()+1)+' / '+stageCount()+'. '+$('#levels').title);
+    terrain=fixedBoard(l,tiles,level,portrait,currentTheme());timerIcon='';
+    updateNamedRoute();updateMission();updateNumbers();updateQueue();syncOperation();layout();action();timer();defaultTip();paint();
+    if(previous.continueGame&&!forceHome)resumeCurrent();else showHome(true);
 }
 function campaignCity(id){return internationalCountryMaps[gameCountry].places[campaignList.findIndex(c=>c.id===id)]?.city||''}
 function countryPicker(back=showHome){
@@ -397,6 +476,7 @@ function startCampaign(id,stage){
     reset(c.tiers[stage],false);
 }
 function startChallenge(config){
+    if(onboarding)return;
     if(!config||!Number.isInteger(config.level)||config.level<0||config.level>=levels.length||
         !Number.isInteger(config.seed)||config.seed<0||config.seed>0xffffffff||!Object.hasOwn(difficulties,config.difficulty)||
         typeof config.id!=='string')throw new Error('Invalid challenge');
@@ -595,6 +675,7 @@ function showMessage(s,delay=0){
     if(delay)tipTimeout=setTimeout(defaultTip,delay);
 }
 function defaultTip(){
+    if(onboarding){syncTutorialStep();return;}
     let s=touchControls?tr('Dotknij: obrót w prawo. Przytrzymaj: obrót w lewo. Pierwszy ruch włącza zegar.'):tr('Kliknij tor, aby go obrócić. Pierwszy ruch włącza zegar.');
     if(mode==='count')s=tr('Połącz tory od parowozu do stacji.');
     if(l.sw)s=tr('Żółty rozjazd ma dwa ustawienia. Turkusowe kropki wskazują czynny tor.');
@@ -647,7 +728,7 @@ function reset(n=level,training=practice,boardData=null){
     $('#shuffle').disabled=onlineActive()||!!campaignId;
     document.body.dataset.theme=currentTheme();
     landscape();
-    const settings=playTimetable(n,difficulty);
+    const settings=onboarding?{limit:0,speed:1.55,spacing:99}:playTimetable(n,difficulty);
     const name=tr(offlineDifficulties[difficulty].name);
     $('#difficulty').dataset.mode=difficulty;
     $('#difficultyName').textContent=name;
@@ -664,7 +745,7 @@ function reset(n=level,training=practice,boardData=null){
     fleet=makeFleet(settings.spacing);occupied=new Map();finished=false;
     const task=campaignId&&!practice&&!onlineActive()?campaignOperation(l,campaignId,campaignStage):null;
     operation=task?{...task,phase:task.kind==='crossing'?'open':'approach',penalty:false,deadline:0,stopAt:0}:null;
-    scoreReference=!onlineActive()?campaignScoreReference(l,originalPlanningLimit,{mountain:mountainMission(),operation:task}):null;
+    scoreReference=!onlineActive()&&!onboarding?campaignScoreReference(l,originalPlanningLimit,{mountain:mountainMission(),operation:task}):null;
     streetTraffic=operation?.road?createStreetTraffic(l,operation.road,S):null;
     streetArt=streetTraffic?streetSurface(l,streetTraffic):null;
     culprit=0;issue='';
@@ -683,10 +764,11 @@ function reset(n=level,training=practice,boardData=null){
     $('#levels').title=tr('Plansza ')+l.w+' × '+l.h+' · '+tr('Kampanie i trening');
     $('#levels').setAttribute('aria-label',stageName()+' '+(stageIndex()+1)+' / '+stageCount()+'. '+(currentRouteInfo()?.name||'')+' '+$('#levels').title);
     updateNumbers();
-    syncPlayback();layout();defaultTip();action();timer();paint();
-    maybeMechanicIntro();
+    syncPlayback();if(onboarding)syncTutorialStep();layout();defaultTip();action();timer();paint();
+    if(onboarding)syncTutorialStep(true);else maybeMechanicIntro();
 }
 function retry(){
+    if(onboarding){restartTutorial();return;}
     if(onlineActive()&&challengeConfig.rules===3&&!(challengeConfig.family&&challengeConfig.kind==='daily')){window.SwitchyardOnline.restart();return;}
     reset(level,practice,l);
 }
@@ -720,6 +802,7 @@ function action(){
     $('#go').setAttribute('aria-label',moving?tr('Pauza'):tr('Odjazd'));
     $('#go').title=moving?tr('Pauza (spacja)'):tr('Wyślij pociąg (spacja)');
     $('#go').disabled=mode==='won'||mode==='lost';
+    if(onboarding)syncTutorialStep();
 }
 function timer(){
     const moving=mode==='run'||mode==='won'||mode==='lost';
@@ -784,7 +867,7 @@ function layout(){
     let was=portrait;
     portrait=w/h<.91;
     // Give longer routes more of the screen while keeping controls reachable.
-    const density=Math.min(1,(l.w-7)/11);
+    const density=Math.max(0,Math.min(1,(l.w-7)/11));
     let u=Math.min(h/(900+235*density),portrait?w/(555+85*density):w/815,1.42);
     if(small)u=Math.max(.405,u);
     document.documentElement.style.setProperty('--unit',u+'px');
@@ -794,11 +877,12 @@ function layout(){
     header.style.height=(compact?44:Math.max(portrait?38:26,(small?72:95-24*density)*u))+'px';
     const style=compact?getComputedStyle(app):null;
     const chrome=compact?4*parseFloat(style.rowGap)+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom):80*u+(portrait?7:18);
-    const toolsSpace=!compact&&w<=h?settings.offsetHeight+17*u:0;
+    const toolsSpace=!compact&&w<=h&&!onboarding?settings.offsetHeight+17*u:0;
+    const tutorialSpace=onboarding?$('#tutorialGuide').offsetHeight+(compact?parseFloat(style.rowGap):6*u):0;
     const operationSpace=operation?$('#operationBar').offsetHeight+(compact?parseFloat(style.rowGap):6*u):0;
     const raceSpace=$('#raceStatus').hidden?0:$('#raceStatus').offsetHeight+(compact?parseFloat(style.rowGap):6*u);
     const touristSpace=$('#touristControls').hidden?0:$('#touristControls').offsetHeight+(compact?parseFloat(style.rowGap):6*u);
-    const spare=Math.max(1,h-raceSpace-touristSpace-toolsSpace-$('#controls').offsetHeight-hud.offsetHeight-header.offsetHeight-$('.tip').offsetHeight-chrome-operationSpace);
+    const spare=Math.max(1,h-raceSpace-touristSpace-tutorialSpace-toolsSpace-$('#controls').offsetHeight-hud.offsetHeight-header.offsetHeight-$('.tip').offsetHeight-chrome-operationSpace);
     const x=l.w*S,y=l.h*S;
     const fitScale=portrait?Math.min(w*.95/(y+26),spare/(x+148)):Math.min(w*.99/(x+159),spare/(y+26));
     const a=portrait?y:x,b=portrait?x:y;
@@ -844,6 +928,7 @@ function layout(){
         board.append(cell);
         nameCell(i);
     });
+    if(onboarding)syncTutorialStep();
     if(was!==portrait){
         terrain=fixedBoard(l,tiles,level,portrait,currentTheme());
         defaultTip();
@@ -879,13 +964,20 @@ function nameCell(i){
     const c=board.querySelector('[data-i="'+i+'"]');
     if(!c)return;
     const dir=[tr('góra'),tr('prawo'),tr('dół'),tr('lewo')],a=(tiles[i]+Number(portrait))%4,b=(a+(tiles[i]<4?1:2))%4;
-    c.disabled=occupied.has(i)||i===l.gate?.bridge;
+    c.disabled=occupied.has(i)||i===l.gate?.bridge||!!onboarding&&tutorialMoves[onboarding.step]?.tile!==i;
     const taskLabel=i===operation?.tile?tr('Zadanie kolejowe')+' · '+operationName()+'. ':'';
     const label=i===l.gate?.left||i===l.gate?.right?tr('Rozjazd przy kluczu. '):mountainMission()&&i===l.detour.marker?tr('Wymagany przystanek pociągu ')+letters[l.detour.train]+'. ':i===l.bonus?tr('Stacja premiowa. '):i===l.gate?.key?tr('Klucz do stacji ')+letters[l.gate.to]+(bridgeOpen?tr(' zebrany. '):tr('. Zbiera skład ')+letters[l.gate.from]+'. '):
         i===l.gate?.bridge?(bridgeOpen?tr('Most otwarty. '):tr('Most zamknięty. '))+tr('Stacja ')+letters[l.gate.to]+'. ':'';
     c.setAttribute('aria-label',taskLabel+label+tr('Rząd ')+c.style.gridRowStart+tr(', kolumna ')+c.style.gridColumnStart+(l.sw?.[i]?.length===3?tr('. Rozjazd trzydrożny: '):l.sw?.[i]?tr('. Rozjazd: '):tr('. Tor: '))+dir[a]+', '+dir[b]);
 }
 function rotate(i,sign=1,target=null,workshop=false){
+    if(onboarding){
+        const step=tutorialMoves[onboarding.step];
+        if(paused||mode!=='ready'||!step||step.tile!==i||target!==null)return;
+        if(step.sign===0){onboarding.step++;syncTutorialStep(true);return;}
+        if(sign!==step.sign){onboarding.wrongDirection=true;syncTutorialStep(true);return;}
+        onboarding.wrongDirection=false;
+    }
     if(paused||finished||!['ready','count','run'].includes(mode)||occupied.has(i)||i===l.gate?.bridge||tiles[i]<0)return;
     const t=tiles[i];
     let next=t<4?(t+sign+4)%4:9-t;
@@ -901,6 +993,11 @@ function rotate(i,sign=1,target=null,workshop=false){
     if(target!==null&&!workshop)hints--;
     nameCell(i);moves++;updateNumbers();syncWorkshopControls();
     tone(600,.052,.045,'triangle',0,200);tone(175,.067,.04,'triangle',.04,90);
+    if(onboarding){
+        const step=tutorialMoves[onboarding.step];
+        if(step&&tiles[i]===step.need){onboarding.step++;syncTutorialStep(true)}
+        return;
+    }
     if(mode==='ready'&&!touristMode()){
         mode='count';defaultTip();
     }
@@ -1256,13 +1353,15 @@ function hint(){
     tone(750,.2,.04,'sine',.06,955);
 }
 function depart(){
+    if(onboarding){if(onboarding.step!==4||!solved())return;onboarding.step=5;}
     if(zoomed)setZoom(false);
-    departureRemaining=touristMode()?0:Math.max(0,Math.min(originalPlanningLimit,remaining-(limit-originalPlanningLimit)));
+    departureRemaining=(touristMode()||onboarding)?0:Math.max(0,Math.min(originalPlanningLimit,remaining-(limit-originalPlanningLimit)));
     remaining=0;mode='run';whistle();action();defaultTip();timer();updateQueue();
     if(onlineActive())window.SwitchyardOnline?.racePulse();
 }
 function drive(){
     if(paused)return;
+    if(onboarding&&mode==='run')return;
     if(mode==='run')pauseGame();else if(mode==='count'||mode==='ready'){if(onlineActive())window.SwitchyardOnline?.depart();depart()}
 }
 function incident(f,reason){
@@ -1728,6 +1827,11 @@ function locate(f,d){
 
 function endGame(win){
     mode=win?'won':'lost';effect=stageT;
+    if(onboarding){
+        if(win){onboarding.step=6;rememberTutorial();}
+        else onboarding.failed=true;
+        paused=true;syncTutorialStep(true);paint();return;
+    }
     if(win){
         [392,494,587,784].forEach((f,i)=>tone(f,.38,.07,'triangle',i*.107));
         if(onlineActive()){
@@ -1994,7 +2098,7 @@ function paint(){
             g.rotate(-PI/2);g.drawImage(depot,-35,-49,66,63);
         }else g.drawImage(depot,w+5,by-65);
         g.restore();
-        if(fleet.length>1){
+        if(fleet.length>1||onboarding){
             if(portrait)badge(g,w+40,by-21,f.id,f.arrived);
             else badge(g,w+40,by-48,f.id,f.arrived);
         }
@@ -2032,11 +2136,11 @@ function drawTrain(g,f){
             oval(g,'#fffde8',x+1,y-1,1+t*5,1+t*4);
         }
         g.globalAlpha=1;
-        if(fleet.length>1&&!f.exiting)badge(g,train.x-12*cos(train.angle),train.y-12*sin(train.angle),f.id);
+        if((fleet.length>1||onboarding)&&!f.exiting)badge(g,train.x-12*cos(train.angle),train.y-12*sin(train.angle),f.id);
     }
     if(lost||win){
         const q=locate(f,position);
-        if(!quiet)for(let k=0;k<28;k++){
+        if(!quiet&&!onboarding)for(let k=0;k<28;k++){
             const angle=k*2.39,t=elapsedFx*1.9;
             const u=t*(10+k%8*6);
             const y=sin(angle)*u+21*t*t-26*t;
@@ -2513,6 +2617,7 @@ function bindRewardCards(){
 }
 function rating(){return offlineScoreGrading()?campaignScoreGrade(basePoints().total,scoreReference.total):1+Number(hints===3)+Number(hints===3&&moves<=starLimit())}
 function result(){
+    if(onboarding){syncTutorialStep();return;}
     const win=mode==='won',final=win&&!practice&&!onlineActive()&&stageIndex()===stageCount()-1,ratingNow=rating();
     const nextAllowed=!campaignId||campaignStage+1<=playUnlocked(campaignId);
     const nextRegion=final&&campaignId?campaignList[campaignList.findIndex(c=>c.id===campaignId)+1]:null;
@@ -2601,13 +2706,16 @@ $('#sound').onclick=()=>{
 };
 $('#help').onclick=()=>help();
 $('#gameHome').onclick=showHome;
-$('#homePlay').onclick=()=>hasProgress()?resumeCurrent():openTutorial();
+$('#homePlay').onclick=()=>hasProgress()?resumeCurrent():openTutorial(true);
 $('#homeCampaigns').onclick=()=>picker();
 $('#homeCountry').onclick=()=>countryPicker();
 $('#homeDriver').onclick=()=>driverPicker();
 $('#homeOnline').onclick=challengePanel;
 $('#homeGoogle').onclick=()=>window.SwitchyardOnline?.openGoogle?.();
-$('#homeTutorial').onclick=openTutorial;
+$('#homeTutorial').onclick=()=>openTutorial(false);
+$('#tutorialMechanics').onclick=()=>mechanicLibrary(undefined,dismiss);
+$('#tutorialSkip').onclick=()=>finishTutorial();
+$('#tutorialStart').onclick=()=>onboarding?.failed?restartTutorial():finishTutorial();
 $('#homeProfile').onclick=()=>profilePicker();
 $('#homeWorkshop').onclick=()=>workshopPicker();
 $('#workshopToggle').onclick=()=>{const panel=$('#workshopPanel');panel.hidden=!panel.hidden;syncWorkshopControls()};
@@ -2679,9 +2787,16 @@ document.addEventListener('fullscreenchange',()=>{
 document.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;
     enableAudio();
+    if(onboarding&&e.code==='Escape'){e.preventDefault();finishTutorial(true);return;}
     if(paused){
         if((e.code==='KeyP'||e.code==='Space')&&$('#continue')){e.preventDefault();dismiss()}
         return;
+    }
+    if(e.shiftKey&&e.code==='Enter'&&e.target.matches('#grid button')){e.preventDefault();rotate(Number(e.target.dataset.i),-1);return;}
+    if(onboarding){
+        if(e.code==='Escape'){e.preventDefault();finishTutorial(true);return;}
+        if(e.code==='KeyR'){e.preventDefault();restartTutorial();return;}
+        if(e.code==='KeyP'||e.code==='KeyH'||e.code.startsWith('Arrow')){e.preventDefault();return;}
     }
     const a=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.code);
     if(a>=0){
@@ -2700,6 +2815,7 @@ document.addEventListener('keydown',e=>{
     if(e.code==='KeyH')hint();
 });
 document.addEventListener('visibilitychange',()=>{
+    if(onboarding){paused=document.hidden||mode==='won'||mode==='lost';last=performance.now();return;}
     if(document.hidden&&['count','run'].includes(mode))pauseGame();
     last=performance.now();
 });
@@ -2775,7 +2891,7 @@ function mechanicsForRun(){
     return ids;
 }
 function maybeMechanicIntro(){
-    if(mechanicGuideSuspended||onlineActive()||mode!=='ready'||homeVisible())return false;
+    if(onboarding||mechanicGuideSuspended||onlineActive()||mode!=='ready'||homeVisible())return false;
     const ids=mechanicsForRun().filter(id=>!mechanicSeen.has(id));if(!ids.length)return false;
     openMechanicGuide(ids,{automatic:true,back:dismiss});return true;
 }
