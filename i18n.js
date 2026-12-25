@@ -1,5 +1,13 @@
 'use strict';
 const english = Object.freeze({
+    "Prawdziwe stacje i połączenia kolejowe. Układ torów, zadania i pociągi na planszy są fikcyjne. To nie jest rozkład jazdy ani gwarancja bezpośredniego połączenia.": "Real stations and railway connections. The puzzle tracks, tasks and trains are fictional. This is not a timetable or a guarantee of direct service.",
+    "Początek trasy": "Departure station",
+    "Źródła kolejowe": "Railway sources",
+    "Ilustracja inspirowana dworcem": "Station-inspired illustration",
+    "Ruszaj na trasę": "Start the route",
+    "Informacje o trasie": "Route information",
+    "pociągi": "trains",
+
     "Nie udało się rozpocząć próby": "Could not start the attempt",
     "Terminal jest na bocznym torze. Wybierz objazd albo pętlę powrotną. Załaduj kontenery i wypuść skład do stacji.": "The terminal is on the side track. Choose the detour or return loop, load containers and dispatch the train to the station.",
     "Terminal na objazdzie lub pętli. Załaduj kontenery.": "Load containers on the detour or return loop.",
