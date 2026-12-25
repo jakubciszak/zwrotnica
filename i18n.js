@@ -353,11 +353,11 @@ const english = Object.freeze({
     "Pochodzenie": "Origin",
     "Zdobądź gwiazdki: ": "Earn stars: ",
     "od": "from",
-    "Ocena punktowa kampanii": "Campaign score grade",
+    "Ocena punktowa trasy": "Route score grade",
     "Idealny wynik tras wzorcowych": "Ideal designed-route score",
     "Wynik do oceny (bez premii warsztatu)": "Grading score (before workshop bonuses)",
     "Punkt odniesienia zakłada najlepszą zaprojektowaną trasę, najmniej obrotów, pełny czas i poprawną obsługę zadania. Nie jest ścisłym maksimum wszystkich możliwych dróg.": "This reference assumes the best designed route, minimum turns, full planning time and successful operation. It is not a proven maximum across every possible path.",
-    "W kampanii ukończenie trasy daje jedną gwiazdkę, co najmniej 75% idealnego wyniku tras wzorcowych — dwie, a 90% — trzy. Premie warsztatu nie są liczone do progu gwiazdek. W grze klasycznej i treningu pozostaje ocena za ruchy i podpowiedzi.": "In campaigns, finish for one star, reach 75% of the ideal designed-route score for two, and 90% for three. Workshop bonuses do not count towards star grades. Classic and practice retain move- and hint-based grading.",
+    "W grze offline ukończenie trasy daje jedną gwiazdkę, co najmniej 75% idealnego wyniku tras wzorcowych — dwie, a 90% — trzy. Premie warsztatu nie są liczone do progu gwiazdek. Trening nie zapisuje postępów. W wyzwaniach online pozostaje dotychczasowa ocena.": "In offline play, finish for one star, reach 75% of the ideal designed-route score for two, and 90% for three. Workshop bonuses do not count towards star grades. Practice does not save progress. Online challenges retain their current grading.",
 
     "Ukończ trasy: ": "Complete routes: ",
     "Odblokowana": "Unlocked",
