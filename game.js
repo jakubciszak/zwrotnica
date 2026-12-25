@@ -1294,7 +1294,7 @@ function protectWithShield(f,i,from){
 function operationName(){return operation?tr(operation.kind==='crossing'?'Rogatki':operation.kind==='station'?'Przystanek pasażerski':'Załadunek kontenerów'):''}
 function operationInstructions(){
     return operation.kind==='crossing'?tr('Zamknij rogatki, gdy pociąg zbliży się do oznaczonego przejazdu. Zbyt wczesne lub zbyt późne zamknięcie odbiera premię; otwórz rogatki zaraz po zwolnieniu przejazdu.'):
-        operation.kind==='station'?tr('Pociąg zatrzyma się na oznaczonym przystanku. Otwórz drzwi, poczekaj na pasażerów i wypuść skład dalej.'):
+        operation.kind==='station'?tr(touristMode()?'Na przystanku otwórz drzwi, poczekaj na pasażerów i zamknij je przed odjazdem. W trybie Turysta nie ma okien czasowych.':'Na przystanku poczekaj na zielony sygnał, otwórz drzwi, zaczekaj na zakończenie wsiadania i zamknij je w kolejnym zielonym oknie. Za zbyt wczesne lub późne działania tracisz 100 pkt premii, ale możesz bezpiecznie dokończyć trasę.'):
         operation.branchRequired?tr('Terminal jest na bocznym torze. Wybierz objazd albo pętlę powrotną. Załaduj kontenery i wypuść skład do stacji.'):
         tr('Skład zatrzyma się przy terminalu. Załaduj kontenery, zaczekaj na zakończenie pracy i wyślij go do stacji.');
 }
@@ -1310,13 +1310,91 @@ function operationDistance(){
 }
 function operationHolds(f){return !!operation&&f?.id===operation.train&&['waiting','working','ready'].includes(operation.phase)}
 function operationUrgent(){return !!operation&&mode==='run'&&operation.phase!=='done'&&(['blocked','clear','waiting','working','ready','stopping','passing'].includes(operation.phase)||operationDistance()<=7);}
+// Passenger stops use game time, not wall time. The train is physically
+// secured throughout the stop; early/late actions lose only the task bonus,
+// never release moving passengers or force the player into an unwinnable run.
+const passengerWindowSeconds=()=>({easy:6,normal:5,hard:4}[difficulty]||5);
+const passengerIssueText={
+    'early-open':'Drzwi otwierano za wcześnie',
+    'late-open':'Minęło okno otwarcia drzwi',
+    'early-close':'Próbowano zamknąć drzwi za wcześnie',
+    'late-close':'Minęło okno zamknięcia drzwi'
+};
+function passengerPenalty(reason){
+    if(touristMode())return;
+    operation.passengerIssues??=[];
+    if(!operation.passengerIssues.includes(reason))operation.passengerIssues.push(reason);
+    operation.penalty=true;
+}
+function passengerArrival(){
+    operation.openFrom=elapsed+(touristMode()?0:1);
+    operation.openUntil=operation.openFrom+passengerWindowSeconds();
+}
+function passengerClock(){
+    const t=elapsed+1e-8;
+    if(operation.phase==='waiting'&&elapsed>operation.openUntil+1e-8&&!touristMode())passengerPenalty('late-open');
+    if(operation.phase==='working'&&t>=operation.deadline)operation.phase='ready';
+    if(operation.phase==='ready'&&elapsed>operation.closeUntil+1e-8&&!touristMode())passengerPenalty('late-close');
+}
+function passengerAction(){
+    passengerClock();
+    const t=elapsed+1e-8;
+    if(operation.phase==='waiting'){
+        if(!touristMode()&&t<operation.openFrom){passengerPenalty('early-open');return false;}
+        operation.phase='working';
+        operation.deadline=elapsed+operation.dwell;
+        operation.closeUntil=operation.deadline+passengerWindowSeconds();
+        return true;
+    }
+    if(operation.phase==='working'){
+        // Doors cannot close until transfer completes, even after an early tap.
+        passengerPenalty('early-close');return false;
+    }
+    if(operation.phase==='ready'){
+        operation.phase='done';return true;
+    }
+    return false;
+}
+function passengerFeedback(){
+    const t=elapsed,seconds=end=>Math.max(0,Math.ceil(end-t-1e-8));
+    let label=tr('Otwórz drzwi'),status='',enabled=false,window='wait';
+    const free=touristMode();
+    if(operation.phase==='approach'||operation.phase==='stopping'){
+        status=tr('Skład jedzie do oznaczonego miejsca');
+    }else if(operation.phase==='waiting'){
+        enabled=true;
+        if(!free&&t+1e-8<operation.openFrom)status=tr('Poczekaj na sygnał otwarcia: ')+seconds(operation.openFrom)+' s';
+        else if(!free&&t>operation.openUntil){window='late';status=tr('Otwórz drzwi — po czasie');}
+        else {window='now';status=tr('Otwórz teraz')+(free?'':' · '+seconds(operation.openUntil)+' s');}
+    }else if(operation.phase==='working'){
+        label=tr('Zamknij drzwi');
+        status=tr('Drzwi otwarte • pasażerowie: ')+seconds(operation.deadline)+' s';
+        enabled=!free;window='boarding';
+    }else if(operation.phase==='ready'){
+        label=tr('Zamknij drzwi i odjedź');enabled=true;
+        if(!free&&t>operation.closeUntil){window='late';status=tr('Zamknij drzwi — po czasie');}
+        else {window='now';status=tr('Wszyscy wsiedli — zamknij teraz')+(free?'':' · '+seconds(operation.closeUntil)+' s');}
+    }else if(operation.phase==='done'){window='complete';}
+    const issue=operation.passengerIssues?.at(-1);
+    if(issue)status+=(status?' · ':'')+tr(passengerIssueText[issue])+' · '+tr('bez premii');
+    // Visual meter: fill while settling/boarding; count down only inside a
+    // regular green action window. The same information is in the live text.
+    let progress=0;
+    if(operation.phase==='waiting')progress=window==='wait'?1-(operation.openFrom-t):free?1:(operation.openUntil-t)/passengerWindowSeconds();
+    else if(operation.phase==='working')progress=1-(operation.deadline-t)/operation.dwell;
+    else if(operation.phase==='ready')progress=free?1:(operation.closeUntil-t)/passengerWindowSeconds();
+    else if(operation.phase==='done')progress=1;
+    return {label,status,enabled,window,progress:Math.max(0,Math.min(1,progress))};
+
+}
 function operationClock(){
     if(!operation||mode!=='run')return;
     if(operation.kind==='crossing'){
         if(!touristMode()&&['closed','passing'].includes(operation.phase)&&elapsed>operation.deadline)operation.penalty=true;
         if(operation.phase==='passing'&&!occupied.has(operation.tile)){operation.phase='clear';operation.deadline=elapsed+5;}
         if(!touristMode()&&operation.phase==='clear'&&elapsed>operation.deadline)operation.penalty=true;
-    }else if(operation.phase==='working'&&elapsed>=operation.deadline){operation.phase='ready';}
+    }else if(operation.kind==='station'){passengerClock();}
+    else if(operation.phase==='working'&&elapsed>=operation.deadline){operation.phase='ready';}
 }
 function operationAction(){
     if(!operation||mode!=='run'||paused||homeVisible())return false;
@@ -1326,6 +1404,9 @@ function operationAction(){
             operation.phase='closed';operation.deadline=elapsed+Math.max(12,(Number.isFinite(distance)?distance:6)/speed+6);
         }else if(operation.phase==='clear'){operation.phase='done';if(fleet.every(f=>f.arrived))endGame(true);}
         else return false;
+    }else if(operation.kind==='station'){
+        const changed=passengerAction();
+        syncPlayback();updateMission();updateQueue();return changed;
     }else if(operation.phase==='waiting'){
         operation.phase='working';operation.deadline=elapsed+operation.dwell;
     }else if(operation.phase==='ready'){
@@ -1334,7 +1415,7 @@ function operationAction(){
     syncPlayback();updateMission();updateQueue();return true;
 }
 function syncOperation(){
-    const panel=$('#operationBar'),button=$('#operationAction');panel.hidden=!operation;if(!operation){button.disabled=true;return;}
+    const panel=$('#operationBar'),button=$('#operationAction');panel.hidden=!operation;if(!operation||operation.kind!=='station')delete panel.dataset.doorWindow;if(!operation){button.disabled=true;return;}
     const f=fleet?.[operation.train];if(!f)return;
     let label='',status='',enabled=false;
     if(operation.kind==='crossing'){
@@ -1343,6 +1424,8 @@ function syncOperation(){
         else if(operation.phase==='blocked'){label=tr('Zamknij rogatki');status=tr('Pociąg czeka przed przejazdem');enabled=true;}
         else if(operation.phase==='closed'||operation.phase==='passing'){label=tr('Rogatki zamknięte');status=operation.penalty?tr('Poza oknem czasu — bez premii'):tr('Czekaj aż skład przejedzie');}
         else if(operation.phase==='clear'){label=tr('Otwórz rogatki');status=operation.penalty?tr('Otwórz przejazd — bez premii'):tr('Przejazd wolny — otwórz!');enabled=true;}
+    }else if(operation.kind==='station'){
+        const feedback=passengerFeedback();({label,status,enabled}=feedback);panel.dataset.doorWindow=feedback.window;panel.style.setProperty('--door-progress',100*feedback.progress+'%');
     }else{
         label=operation.kind==='cargo'?tr('Załaduj kontenery'):tr('Otwórz drzwi');
         if(operation.phase==='approach'||operation.phase==='stopping')status=tr('Skład jedzie do oznaczonego miejsca');
@@ -1393,6 +1476,8 @@ function drawOperation(g,x,y){
     }else{
         for(let a=6;a<43;a+=10){box(g,ink,a,5,4,6);box(g,'#285d7d',a,7,4,4);box(g,'#f3c6a1',a+1,3,2,3);}
         box(g,'#27718b',34,1,12,10);box(g,cream,36,3,8,6);box(g,'#1c5271',37,4,2,4);box(g,'#1c5271',41,4,2,4);
+        const window=$('#operationBar').dataset.doorWindow;
+        oval(g,ink,42,16,5);oval(g,window==='now'||window==='complete'?'#65f4c7':window==='late'?'#ff7851':window==='boarding'?'#6ce1ff':'#ffce48',42,16,3);
     }
     g.restore();
 }
@@ -1414,7 +1499,7 @@ function progress(dt){
             f.shieldStopped=false;
         }
         f.pos+=dt*speed*(.58+Math.min(elapsed-f.release,.84)*.5);
-        if(operation?.train===f.id&&operation.phase==='stopping'&&f.pos>=operation.stopAt){f.pos=operation.stopAt;operation.phase='waiting';syncOperation();continue;}
+        if(operation?.train===f.id&&operation.phase==='stopping'&&f.pos>=operation.stopAt){f.pos=operation.stopAt;operation.phase='waiting';if(operation.kind==='station')passengerArrival();syncOperation();continue;}
         for(const [i,block] of occupied){
             if(block.train!==f.id||f.pos<block.clearAt)continue;
             occupied.delete(i);
@@ -2361,7 +2446,8 @@ function result(){
     if(newRegion)body+=postcardPreview(newRegion,true);
     if(issue==='mountain-detour')body='<canvas class="art" id="engine"></canvas><p>'+reasonText()+'</p><p>'+tr('Ustaw oba żółte rozjazdy na objazd.')+'</p>';
     if(issue==='bridge')body='<p>'+reasonText()+tr('</p><p>Kliknij pasek punktów, aby sprawdzić, jak otworzyć most.</p>');
-    if(win&&operation?.penalty)body+='<p>'+tr('Przejazd obsłużony poza wyznaczonym oknem czasu. Następnym razem zamknij rogatki, gdy pociąg jest blisko, i otwórz je po przejeździe.')+'</p>';
+    if(win&&operation?.kind==='station'&&operation.penalty)body+='<p>'+tr('Postój pasażerski bez premii 100 pkt.')+' '+(operation.passengerIssues||[]).map(issue=>tr(passengerIssueText[issue])).join(' · ')+'</p>';
+    if(win&&operation?.kind==='crossing'&&operation.penalty)body+='<p>'+tr('Przejazd obsłużony poza wyznaczonym oknem czasu. Następnym razem zamknij rogatki, gdy pociąg jest blisko, i otwórz je po przejeździe.')+'</p>';
     if(win&&l.bonus!==null&&!stationVisited)body+=tr('<p>Przez stację z gwiazdą możesz zdobyć dodatkowe <strong>')+stationPoints+tr(' pkt</strong>.</p>');
     if(final){
         const earned=campaignId?playRoutes(campaignId).reduce((s,r)=>s+r.stars,0):playClassicStars().reduce((s,n)=>s+n,0);
@@ -2588,7 +2674,7 @@ const mechanicLessons=Object.freeze([
     {id:'key-loop',icon:'↻',title:lessonText('Klucz w pętli','Key on a loop'),intro:lessonText('Tu pętla jest obowiązkowa: skład B musi zebrać klucz do własnego mostu i wrócić na główny tor.','Here the loop is mandatory: train B must collect the key to its own bridge and return to the main track.'),steps:[lessonText('B jedzie prosto przez pierwszy rozjazd, na drugim skręca do klucza.','B passes the first switch straight, then turns at the second toward the key.'),lessonText('Zbierz klucz i ustaw pierwszy zwolniony rozjazd na powrót.','Collect the key and align the first cleared switch for the return.'),lessonText('Ustaw drugi rozjazd na wprost; jedź przez otwarty most B.','Set the second switch straight and cross the opened bridge B.')]},
     {id:'dispatch',icon:'▶',title:lessonText('Dyspozytura portu','Port dispatch'),intro:lessonText('W porcie A rusza normalnie. B i C nie ruszą same: przyciskiem „Wyślij” wypuszczasz je po bezpiecznym odstępie.','In the port, A departs normally. B and C wait until you use Send after the safe interval.'),steps:[lessonText('Najpierw wypuść A i obserwuj jego trasę.','Send A first and watch its route.'),lessonText('Gdy tor wjazdowy jest wolny, ustaw rozjazdy dla B.','Once the entrance is clear, align the switches for B.'),lessonText('Naciśnij B ▶ Wyślij. Kolejny skład jedzie.','Press B ▶ Send. The next train departs.')]},
     {id:'crossing',icon:'▥',title:lessonText('Przejazd z rogatkami','Crossing gates'),intro:lessonText('Zamknij rogatki, gdy pociąg jest blisko. Zbyt wczesne, spóźnione lub zbyt długie zamknięcie odbiera premię. Otwórz po zwolnieniu przejazdu.','Close the gates as the train approaches. Closing too early, too late or for too long loses the bonus. Reopen when the crossing is clear.'),steps:[lessonText('Poczekaj, aż pojawi się informacja „Pociąg blisko — teraz!”.','Wait until “Train approaching — now!” appears.'),lessonText('Naciśnij Zamknij rogatki; skład bezpiecznie przejedzie.','Press Close gates; the train can pass safely.'),lessonText('Gdy tył składu zwolni przejazd, otwórz rogatki.','Once the rear of the train clears the crossing, open the gates.')]},
-    {id:'station',icon:'▣',title:lessonText('Postój pasażerski','Passenger stop'),intro:lessonText('Wyznaczony skład sam zatrzyma się przy oznaczonym przystanku. Otwórz drzwi, poczekaj na pasażerów i wypuść skład dalej.','The designated train stops at the marked platform. Open the doors, wait for boarding and dispatch it.'),steps:[lessonText('Doprowadź skład do oznaczonego przystanku.','Guide the train to the marked platform.'),lessonText('Naciśnij Otwórz drzwi i poczekaj 3 s jazdy.','Press Open doors and wait 3 seconds of game time.'),lessonText('Naciśnij Wypuść skład, aby kontynuować trasę.','Press Dispatch train to continue the route.')]},
+    {id:'station',icon:'▣',title:lessonText('Postój pasażerski','Passenger stop'),intro:lessonText('Wyznaczony skład sam zatrzyma się przy przystanku. Otwórz drzwi i zamknij je w zielonych oknach, aby zdobyć premię. W trybie Turysta nie ma limitów czasu.','The designated train stops at the platform. Open and close the doors in the green windows for a bonus. Tourist mode has no time limits.'),steps:[lessonText('Doprowadź skład do oznaczonego przystanku.','Guide the train to the marked platform.'),lessonText('Otwórz drzwi, gdy pojawi się zielony sygnał. Poczekaj na zakończenie wsiadania.','Open the doors when the green signal appears. Wait for boarding to finish.'),lessonText('Zamknij drzwi w zielonym oknie, by kontynuować trasę.','Close the doors in the green window to continue.')]},
     {id:'cargo',icon:'▤',title:lessonText('Załadunek kontenerów','Container loading'),intro:lessonText('Pociąg zatrzymuje się przy terminalu. Załaduj kontenery, zaczekaj na zakończenie pracy i ręcznie wypuść go do stacji.','The train stops at the terminal. Load containers, wait until the work finishes, then dispatch it to the station.'),steps:[lessonText('Doprowadź wyznaczony pociąg do terminalu.','Route the designated train to the terminal.'),lessonText('Naciśnij Załaduj kontenery; operacja trwa 4 s gry.','Press Load containers; the work takes 4 seconds of game time.'),lessonText('Po załadunku naciśnij Wypuść skład.','After loading, press Dispatch train.')]},
     {id:'cargo-branch',icon:'▤↻',title:lessonText('Terminal na bocznym torze','Side-track terminal'),intro:lessonText('Na tej trasie terminal znajduje się na objazdzie lub pętli. Skrót omija załadunek, więc nie kończy zadania.','On this route the terminal is on the detour or loop. The shortcut misses loading and cannot complete the operation.'),steps:[lessonText('Zaplanuj objazd albo pełną pętlę powrotną.','Plan a detour or a full return loop.'),lessonText('Zatrzymaj skład w terminalu, załaduj kontenery.','Stop at the terminal and load containers.'),lessonText('Po zakończeniu załadunku wyprowadź go do stacji.','Once loading finishes, route the train to its station.')]},
     {id:'workshop',icon:'⚒',title:lessonText('Ulepszenia na trasie','Upgrades on a route'),intro:lessonText('Wyposażenie działa w rozgrywce offline. Otwórz warsztat podczas jazdy, wybierz skład i użyj dostępnej zdolności, zgodnie z jej limitem.','Equipment works in offline play. Open the workshop during the run, select a train and use an available ability within its limit.'),steps:[lessonText('Kliknij przycisk ⚒, aby pokazać aktywne ulepszenia.','Press ⚒ to show active upgrades.'),lessonText('Wybierz pociąg i zdolność, np. hamulec, jeśli jest kupiony.','Choose the train and ability, e.g. brake if purchased.'),lessonText('Sprawdź pozostałe użycia i kontynuuj trasę.','Check remaining uses and continue the route.')]},

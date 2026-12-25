@@ -53,7 +53,7 @@ test('Mountain mission: a valid shortcut fails; alternative wins and earns the r
                 for(let i=0;mode!=='won'&&mode!=='lost'&&i<8000;i++){
                     for(const [cell,{need}] of corrections())for(let j=0;tiles[cell]!==need&&j<4;j++)rotate(cell);
                     if(mode==='count'||mode==='ready')depart();
-                    if(operation&&['waiting','ready'].includes(operation.phase))document.querySelector('#operationAction').click();
+                    if(operation&&['waiting','ready'].includes(operation.phase)&&(operation.kind!=='station'||operation.phase==='ready'||elapsed+1e-8>=operation.openFrom))document.querySelector('#operationAction').click();
                     advance(.025);
                 }
                 return {mode,issue,marker:mountainDetourDone(),stationVisited,stationPoints:points().station,completed:campaignRoutes(campaignProgress,'mountain').length};

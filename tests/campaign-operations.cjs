@@ -60,7 +60,7 @@ test('Real mobile operations: early/late gates, safe wait, reopen, timed passeng
           for(let t=0;t<16000&&mode==='run';t++){
             align();const next=nextPortDispatch();if(next&&fleet[next.id-1].arrived&&portDispatchStatus(next).ready)document.querySelector('#portDispatch').click();
             if(operation.phase==='waiting'){
-                waiting=true;const f=fleet[operation.train],pos=f.pos;advance(.2);held=pos===f.pos&&occupied.has(operation.tile);document.querySelector('#operationAction').click();
+                waiting=true;const f=fleet[operation.train],pos=f.pos;advance(.2);held=pos===f.pos&&occupied.has(operation.tile);if(operation.kind==='station'&&elapsed+1e-8<operation.openFrom){advance(.025);continue;}document.querySelector('#operationAction').click();
                 // Pause must not consume dwell time or move the stopped train.
                 const prior=elapsed;paused=true;syncPlayback();advance(.5);pauseHeld=elapsed===prior&&f.pos===pos&&document.querySelector('#operationAction').disabled;paused=false;syncPlayback();
             }else if(operation.phase==='working')working=true;
