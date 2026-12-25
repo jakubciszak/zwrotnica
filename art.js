@@ -228,7 +228,18 @@ const workshopModuleArt=Object.freeze({
     perfect:{color:'#ffe388',glyph:['.#..','####','.##.','#..#']}
 });
 function drawFittedUpgrades(g,ranks){
-    const fittings=Object.entries(ranks).filter(([id,rank])=>workshopModuleArt[id]&&rank>0).slice(0,3);
+    const fittings=Object.entries(ranks).filter(([id,rank])=>workshopModuleArt[id]&&rank>0);
+    if(fittings.length>3){
+        // Compact color-coded plates show every owned module and its rank
+        // without obscuring the body of the locomotive.
+        for(let i=0;i<fittings.length;i++){
+            const [id,rank]=fittings[i],x=7+i*5,y=23;
+            box(g,'#1c2330',x,y,5,7);
+            box(g,workshopModuleArt[id].color,x+1,y+1,3,2);
+            for(let pip=0;pip<rank;pip++)box(g,'#fff0b0',x+1+pip,y+4,1,1);
+        }
+        return;
+    }
     for(let i=0;i<fittings.length;i++){
         const [id,rank]=fittings[i],{color,glyph}=workshopModuleArt[id],x=12+i*13,y=19;
         box(g,'#1c2330',x,y,11,10);

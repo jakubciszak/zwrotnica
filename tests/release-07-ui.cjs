@@ -49,7 +49,7 @@ test('0.7 integration: legacy progress, real regional routes, new freight and sh
         assert.equal(await page.locator('#workshop-current').getAttribute('data-model'),'ty51');
         for(const id of ['shield','departure','freight','freight'])await page.locator('[data-buy-upgrade="'+id+'"]').tap();
         await page.locator('#workshop-equip').tap();await page.locator('#workshop-back').tap();
-        assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'ty51')),['shield','departure','freight']);
+        assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'ty51')),['departure','shield','freight']);
         const balance=await page.evaluate(()=>workshopBalance(campaignProgress));assert.equal(balance,575);
         await page.locator('#homeCampaigns').tap();
         assert.equal(await page.locator('[data-region="mazury"]').isEnabled(),true);

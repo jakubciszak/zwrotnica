@@ -81,17 +81,29 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
             assert.ok(tx.includes(await page.evaluate(()=>formatGameCurrency(560)+' → '+formatGameCurrency(515))));
             assert.notEqual(await page.locator('.workshop-model canvas').evaluate(c=>c.toDataURL()),plain);
             assert.match(await page.locator('.workshop-fitted').innerText(),/1\/3/);
-            await page.locator('[data-equip-upgrade="precision"]').tap();
-            assert.equal(await page.locator('.workshop-model canvas').evaluate(c=>c.toDataURL()),plain);
-            await page.locator('[data-equip-upgrade="precision"]').tap();
+            assert.equal(await page.locator('[data-equip-upgrade]').count(),0);
+            await page.locator('#workshop-next').tap();
+            assert.match(await page.locator('.workshop-fitted').innerText(),/1\/3/);
+            await page.locator('#workshop-prev').tap();
             for(const id of ['precision','departure','switchman','brake'])await page.locator('[data-buy-upgrade="'+id+'"]').tap();
-            assert.equal(await page.evaluate(()=>workshopEquipment(campaignProgress,'pt47').length),3);
-            assert.equal(await page.locator('[data-equip-upgrade="brake"]').isDisabled(),true);
-            await page.locator('[data-equip-upgrade="departure"]').tap();await page.locator('[data-equip-upgrade="brake"]').tap();
+            const all=['precision','switchman','brake','departure'];
+            assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'pt47')),all);
+            assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'ty2')),all);
+            assert.equal(await page.locator('[data-equip-upgrade]').count(),0);
             await page.reload();await page.locator('#home:not([hidden])').waitFor();
-            assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'pt47')),['precision','switchman','brake']);
+            assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'pt47')),all);
             // Deterministic two-train puzzle, with the canonical route and real UI controls.
             await page.evaluate(()=>{startClassic(7);reset(7,false,generateLevel(7,seededRandom(23)));});
+            const snapshot=await page.evaluate(()=>{
+                const prior=campaignProgress,rank=workshopRank('precision');
+                const bought=workshopPurchase(prior,'pt47','precision');
+                if(!bought)throw Error('fixture cannot buy another rank');
+                campaignProgress=bought;
+                const during=workshopRank('precision'),newRank=workshopRanks(bought,'ty2').precision;
+                campaignProgress=prior;
+                return {rank,during,newRank};
+            });
+            assert.deepEqual(snapshot,{rank:2,during:2,newRank:3});
             const initial=await page.evaluate(()=>{
                 const f=fleet[0],entry=[...plan()].find(([i,g])=>l.sw?.[i]&&g.owner===0);
                 if(!entry)throw Error('missing switch');const [i,{need}]=entry;
@@ -143,9 +155,8 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
                 // Extend the verified progression fixture, then choose a new loadout through the mobile shop.
                 await page.evaluate(()=>{for(const id of ['port','mazury'])for(let stage=0;stage<8;stage++)awardCampaign(campaignProgress,id,stage,3,200);saveCampaignProgress(campaignProgress);showHome()});
                 await page.locator('#homeWorkshop').tap();
-                for(const id of ['precision','switchman','brake'])await page.locator('[data-equip-upgrade="'+id+'"]').tap();
                 for(const id of ['undo','undo','shield','shield','perfect'])await page.locator('[data-buy-upgrade="'+id+'"]').tap();
-                assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'pt47')),['undo','shield','perfect']);
+                assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'pt47')),['precision','switchman','brake','departure','undo','shield','perfect']);
                 // Undo counts a move and cannot restore a tile after a train has entered it.
                 const undo=await page.evaluate(()=>{
                     const setup=()=>{startClassic(0);reset(0,false,generateLevel(0,seededRandom(23)))};
@@ -197,13 +208,12 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
                     return {mode,stars:rating(),bonus:p.perfect,want:Math.floor(base/10)};
                 });
                 assert.equal(perfect.mode,'won');assert.equal(perfect.stars,3);assert.equal(perfect.bonus,perfect.want);assert.ok(perfect.bonus>0);
-                // Freight must be purchased for a real freight locomotive. Cargo enters
+                // Freight works on any locomotive on cargo routes. Cargo enters
                 // the port manifest, and only actual arrivals award the cargo bonus.
                 await page.evaluate(()=>{while(!locomotiveProgress(locomotiveById('et22'),campaignProgress).unlocked){const {id,stage}=campaignResume(campaignProgress);awardCampaign(campaignProgress,id,stage,3,200)}saveCampaignProgress(campaignProgress);showHome()});await page.locator('#homeWorkshop').tap();
                 assert.equal(await page.locator('[data-buy-upgrade="freight"]').count(),1);
-                await browseTo(page,'et22');
                 await page.locator('[data-buy-upgrade="freight"]').tap();await page.locator('[data-buy-upgrade="freight"]').tap();
-                await page.locator('#workshop-equip').tap();
+                assert.equal(await page.evaluate(()=>campaignProgress.skin),'pt47');
                 const cargo=await page.evaluate(()=>{
                     startCampaign('port',0);
                     const manifest=fleet.every(f=>f.cargo),before=points().cargo;
