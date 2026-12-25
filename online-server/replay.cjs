@@ -76,6 +76,6 @@ function replay(config,proof){
     const fields=fleet.reduce((total,f)=>total+f.passed.size,0);
     const limit=l.m+(l.detour&&fleet[l.detour.train].passed.has(l.detour.marker)?2:0);
     const score=routeScore({fields,station,bridge,moves,target:limit,remaining:departureRemaining,won:true,rules:config.rules??1});
-    return {points:score.total,moves,stars:moves<=limit?3:2,fields,station,bridge,...(config.rules===2?{efficiency:score.efficiency,seconds:score.seconds,timeBonus:score.timeBonus}:{})};
+    return {points:score.total,moves,stars:moves<=limit?3:2,fields,station,bridge,...(config.rules>=2?{efficiency:score.efficiency,seconds:score.seconds,timeBonus:score.timeBonus}:{})};
 }
 module.exports={replay,boardFor,MAX_ACTIONS,MAX_TICKS,TICK};

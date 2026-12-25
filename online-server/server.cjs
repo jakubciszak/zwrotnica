@@ -7,13 +7,14 @@ const {replay}=require('./replay.cjs');
 const {createGoogleAuth}=require('./google-auth.cjs');
 const {canonical,countryOK,backupFormat,modernBackup}=require('./cloud-campaign.cjs');
 const {createFamilyRooms}=require('./family-rooms.cjs');
+const attempts=require('./attempts.cjs');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const day=(date=new Date())=>date.toISOString().slice(0,10);
 const DAY=86400000;
 const difficulties=['easy','normal','hard'];
 const dailyConfig=(date,rules=1)=>{
     const seed=parseInt(hash('switchyard-v1:'+date).slice(0,8),16)>>>0;
-    return {id:(rules===2?'d2:':'d:')+date,kind:'daily',level:seed%20,seed,difficulty:'normal',...(rules===2?{rules:2}:{})};
+    return {id:(rules>1?'d'+rules+':':'d:')+date,kind:'daily',level:seed%20,seed,difficulty:'normal',...(rules>1?{rules}:{})};
 };
 function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.github.io','https://appassets.androidplatform.net'],trustProxy=false,clock=()=>new Date(),googleOptions={},playReleaseFile=null}={}){
     const db=new DatabaseSync(dbPath);
@@ -24,17 +25,31 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
         CREATE TABLE IF NOT EXISTS results(challenge TEXT NOT NULL, player INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE, points INTEGER NOT NULL, moves INTEGER NOT NULL, stars INTEGER NOT NULL, submitted TEXT NOT NULL,
             PRIMARY KEY(challenge,player));
         CREATE INDEX IF NOT EXISTS result_challenge ON results(challenge,points DESC,moves ASC);
+        CREATE TABLE IF NOT EXISTS attempt_state(challenge TEXT NOT NULL, player INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE, state TEXT NOT NULL, PRIMARY KEY(challenge,player));
         CREATE TABLE IF NOT EXISTS campaign_backups(player INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
             country TEXT NOT NULL, revision INTEGER NOT NULL, save TEXT NOT NULL, PRIMARY KEY(player,country));`);
     // Existing duels retain their original scoring and challenge identifiers.
     if(!db.prepare('PRAGMA table_info(duels)').all().some(c=>c.name==='rules'))db.exec('ALTER TABLE duels ADD COLUMN rules INTEGER NOT NULL DEFAULT 1');
     const st=sql=>db.prepare(sql);
-    const showResult=r=>({alias:r.alias,points:r.points,moves:r.moves,stars:r.stars});
+    const showResult=r=>({alias:r.alias,points:r.points,moves:r.moves,stars:r.stars,...(r.failures!==null&&r.failures!==undefined?{failures:r.failures}:{})});
     const getDuel=code=>st('SELECT * FROM duels WHERE code=?').get(code);
-    const duelId=d=>(d.rules===2?'f2:':'f:')+d.code;
-    const duelConfig=d=>({id:duelId(d),kind:'duel',code:d.code,level:d.level,seed:d.seed,difficulty:d.difficulty,...(d.rules===2?{rules:2}:{})});
-    const duelView=d=>({config:duelConfig(d),players:[d.host,d.guest].filter(x=>x!==null).map(id=>{
+    const duelId=d=>(d.rules>1?'f'+d.rules+':':'f:')+d.code;
+    const duelConfig=d=>({id:duelId(d),kind:'duel',code:d.code,level:d.level,seed:d.seed,difficulty:d.difficulty,...(d.rules>1?{rules:d.rules}:{})});
+    const getAttempt=(id,p)=>{const row=st('SELECT state FROM attempt_state WHERE challenge=? AND player=?').get(id,p);return row?JSON.parse(row.state):attempts.fresh();};
+    const putAttempt=(id,p,s,now)=>{
+        db.exec('BEGIN');
+        try{
+            st('INSERT INTO attempt_state(challenge,player,state) VALUES (?,?,?) ON CONFLICT(challenge,player) DO UPDATE SET state=excluded.state').run(id,p,JSON.stringify(s));
+            const adjusted=attempts.score(s.best,s.failures);
+            if(adjusted)st('INSERT INTO results(challenge,player,points,moves,stars,submitted) VALUES (?,?,?,?,?,?) ON CONFLICT(challenge,player) DO UPDATE SET points=excluded.points,moves=excluded.moves,stars=excluded.stars,submitted=excluded.submitted').run(id,p,adjusted.points,adjusted.moves,adjusted.stars,now.toISOString());
+            db.exec('COMMIT');
+        }catch(e){db.exec('ROLLBACK');throw e;}
+    };
+    const liveProgress=new Map(),liveKey=(id,p)=>id+':'+p;
+    const liveView=(id,p,s,now)=>attempts.live(s,liveProgress.get(liveKey(id,p)),now.getTime());
+    const duelView=(d,now=clock())=>({config:duelConfig(d),players:[d.host,d.guest].filter(x=>x!==null).map(id=>{
         const p=st('SELECT alias FROM players WHERE id=?').get(id),r=st('SELECT points,moves,stars FROM results WHERE challenge=? AND player=?').get(duelId(d),id);
+        if(d.rules===3){const s=getAttempt(duelId(d),id);return {alias:p.alias,result:attempts.score(s.best,s.failures),live:liveView(duelId(d),id,s,now)};}
         return {alias:p.alias,result:r||null};
     })});
     const expires=now=>new Date(now.getTime()-30*DAY).toISOString();
@@ -43,11 +58,15 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
     function prune(now){
         const t=now.getTime();if(t-lastPrune<3600000)return;lastPrune=t;
         const oldDate=day(new Date(t-120*DAY));
+        for(const [key,value] of liveProgress)if(t-value.at>attempts.LIVE_TTL)liveProgress.delete(key);
         db.exec('BEGIN');
         try{
             st("DELETE FROM results WHERE challenge LIKE 'd:%' AND challenge < ?").run('d:'+oldDate);
             st("DELETE FROM results WHERE challenge LIKE 'd2:%' AND challenge < ?").run('d2:'+oldDate);
-            st("DELETE FROM results WHERE challenge IN (SELECT (CASE WHEN rules=2 THEN 'f2:' ELSE 'f:' END)||code FROM duels WHERE created < ?)").run(expires(now));
+            st("DELETE FROM results WHERE challenge LIKE 'd3:%' AND challenge < ?").run('d3:'+oldDate);
+            st("DELETE FROM attempt_state WHERE challenge LIKE 'd3:%' AND challenge < ?").run('d3:'+oldDate);
+            st("DELETE FROM attempt_state WHERE challenge IN (SELECT 'f3:'||code FROM duels WHERE created < ?)").run(expires(now));
+            st("DELETE FROM results WHERE challenge IN (SELECT (CASE WHEN rules=3 THEN 'f3:' WHEN rules=2 THEN 'f2:' ELSE 'f:' END)||code FROM duels WHERE created < ?)").run(expires(now));
             st('DELETE FROM duels WHERE created < ?').run(expires(now));
             st('DELETE FROM players WHERE last_seen < ? AND id NOT IN (SELECT player FROM results) AND id NOT IN (SELECT player FROM google_identities)').run(new Date(t-120*DAY).toISOString());
             google.prune(now);
@@ -77,10 +96,10 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
     function getConfig(id,p,now,requestedRules){
         if(typeof id!=='string')throw error(400,'invalid_challenge');
         // New clients still submit already queued legacy replays unchanged.
-        const daily=id.match(/^(d2|d):(\d{4}-\d{2}-\d{2})$/);
-        if(daily){const rules=daily[1]==='d2'?2:1,date=daily[2];if(rules>requestedRules)throw error(426,'scoring_update_required');
+        const daily=id.match(/^(d[23]|d):(\d{4}-\d{2}-\d{2})$/);
+        if(daily){const rules=Number(daily[1].slice(1))||1,date=daily[2];if(rules>requestedRules)throw error(426,'scoring_update_required');
             if(date===day(now)||(date===day(new Date(now.getTime()-DAY))&&now.getUTCHours()===0))return dailyConfig(date,rules);}
-        const code=id.match(/^f2?:([0-9a-f]{16})$/)?.[1];
+        const code=id.match(/^f[23]?:([0-9a-f]{16})$/)?.[1];
         const d=code&&getDuel(code);
         if(d&&id===duelId(d)&&(p.id===d.host||p.id===d.guest)&&d.created>=expires(now)){if(d.rules>requestedRules)throw error(426,'scoring_update_required');return duelConfig(d);}
         throw error(404,'challenge_unavailable');
@@ -119,9 +138,9 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
             const url=new URL(req.url,'http://localhost'),urlPath=url.pathname;
             if(!urlPath.startsWith('/api/'))throw error(404,'not_found');
             const path=urlPath.slice(4);
-            if(path==='/health'&&req.method==='GET')return send(200,{ok:true,rules:2});
+            if(path==='/health'&&req.method==='GET')return send(200,{ok:true,rules:3});
             if(path==='/v1/play-release'&&req.method==='GET'){const feed=publishedPlayRelease();return feed?send(200,feed):send(404,{error:'release_unavailable'});}
-            const requestedRules=url.searchParams.get('rules')==='2'?2:1;
+            const requestedRules=['2','3'].includes(url.searchParams.get('rules'))?Number(url.searchParams.get('rules')):1;
             if(limited('ip:'+ip,120,now))throw error(429,'rate_limited');
             prune(now);
             if(await family.route({req,path,send,now,ip,requestedRules}))return;
@@ -140,7 +159,9 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
                 // Remove the deleted player's private matches, including their opponent's round.
                 db.exec('BEGIN');
                 try{
-                    st("DELETE FROM results WHERE challenge IN (SELECT (CASE WHEN rules=2 THEN 'f2:' ELSE 'f:' END)||code FROM duels WHERE host=? OR guest=?)").run(p.id,p.id);
+                    st("DELETE FROM results WHERE challenge IN (SELECT (CASE WHEN rules=3 THEN 'f3:' WHEN rules=2 THEN 'f2:' ELSE 'f:' END)||code FROM duels WHERE host=? OR guest=?)").run(p.id,p.id);
+                    st("DELETE FROM attempt_state WHERE challenge IN (SELECT 'f3:'||code FROM duels WHERE host=? OR guest=?)").run(p.id,p.id);
+                    for(const d of st('SELECT code FROM duels WHERE host=? OR guest=?').all(p.id,p.id))for(const key of liveProgress.keys())if(key.startsWith('f3:'+d.code+':'))liveProgress.delete(key);
                     st('DELETE FROM duels WHERE host=? OR guest=?').run(p.id,p.id);
                     st('DELETE FROM players WHERE id=?').run(p.id);db.exec('COMMIT');
                 }catch(e){db.exec('ROLLBACK');throw e;}
@@ -181,11 +202,11 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
             }
             if(path==='/v1/daily'&&req.method==='GET'){
                 const config=dailyConfig(day(now),requestedRules);
-                const rows=st('SELECT p.alias,r.points,r.moves,r.stars FROM results r JOIN players p ON p.id=r.player WHERE challenge=? ORDER BY points DESC,moves ASC,r.submitted ASC LIMIT 50').all(config.id).map(showResult);
-                const own=st('SELECT points,moves,stars FROM results WHERE challenge=? AND player=?').get(config.id,p.id)||null;
-                const prefix=(requestedRules===2?'d2:':'d:')+day(now).slice(0,7)+'-%';
+                const rows=st("SELECT p.alias,r.points,r.moves,r.stars,json_extract(a.state,'$.failures') AS failures FROM results r JOIN players p ON p.id=r.player LEFT JOIN attempt_state a ON a.challenge=r.challenge AND a.player=r.player WHERE r.challenge=? ORDER BY r.points DESC,r.moves ASC,r.submitted ASC LIMIT 50").all(config.id).map(showResult);
+                const own=requestedRules===3?(()=>{const s=getAttempt(config.id,p.id);return attempts.score(s.best,s.failures)})():st('SELECT points,moves,stars FROM results WHERE challenge=? AND player=?').get(config.id,p.id)||null;
+                const prefix=(requestedRules>1?'d'+requestedRules+':':'d:')+day(now).slice(0,7)+'-%';
                 const standings=st('SELECT p.alias,SUM(r.points) AS points,SUM(r.moves) AS moves,COUNT(*) AS rounds FROM results r JOIN players p ON p.id=r.player WHERE challenge LIKE ? GROUP BY r.player ORDER BY points DESC,moves ASC,p.alias ASC LIMIT 50').all(prefix);
-                return send(200,{config,date:day(now),season:day(now).slice(0,7),rows,own,standings});
+                return send(200,{config,date:day(now),season:day(now).slice(0,7),rows,own,standings,...(requestedRules===3?{attemptFailures:getAttempt(config.id,p.id).failures}:{})});
             }
             if(path==='/v1/duels'&&req.method==='POST'){
                 const b=await body(req);
@@ -197,7 +218,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
             }
             if(path==='/v1/duels'&&req.method==='GET'){
                 const list=st('SELECT * FROM duels WHERE (host=? OR guest=?) AND created >= ? AND rules<=? ORDER BY created DESC LIMIT 20').all(p.id,p.id,expires(now),requestedRules);
-                return send(200,{duels:list.map(duelView)});
+                return send(200,{duels:list.map(d=>duelView(d,now))});
             }
             const match=path.match(/^\/v1\/duels\/([0-9a-f]{16})(\/join)?$/);
             if(match){
@@ -215,9 +236,37 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
                 if(req.method==='GET'&&!match[2]&&(p.id===d.host||p.id===d.guest))return send(200,duelView(d));
                 throw error(404,'duel_unavailable');
             }
+            if(path==='/v1/attempts'&&req.method==='POST'){
+                if(limited('attempt:'+p.id,15,now))throw error(429,'rate_limited');
+                const b=await body(req);if(auth(req,clock()).id!==p.id)throw error(401,'unauthorized');const config=getConfig(b.id,p,now,requestedRules);
+                if(config.rules!==3||Object.keys(b).length!==2||!attempts.attemptOK(b.attempt))throw error(400,'invalid_attempt');
+                const before=getAttempt(config.id,p.id),s=attempts.start(before,b.attempt);if(!s)throw error(429,'attempt_limit');
+                if(s!==before){putAttempt(config.id,p.id,s,now);if(config.kind==='duel'&&(liveProgress.size<5000||liveProgress.has(liveKey(config.id,p.id))))liveProgress.set(liveKey(config.id,p.id),{attempt:s.attempt,at:now.getTime(),phase:'planning',progress:0});}
+                return send(200,attempts.receipt(s));
+            }
+            if(path==='/v1/attempts/live'&&req.method==='POST'){
+                const b=await body(req);if(auth(req,clock()).id!==p.id)throw error(401,'unauthorized');const config=getConfig(b.id,p,now,requestedRules);
+                if(config.rules!==3||Object.keys(b).length!==4||!attempts.attemptOK(b.attempt)||!attempts.progressOK(b)||config.kind==='daily'&&b.phase!=='failed')throw error(400,'invalid_progress');
+                let s=getAttempt(config.id,p.id);if(s.attempt!==b.attempt)throw error(409,'stale_attempt');
+                if(b.phase==='failed'&&s.status==='open'){s=attempts.abandon(s);putAttempt(config.id,p.id,s,now);}
+                if(config.kind==='duel'&&s.status==='open'){
+                    const t=now.getTime();for(const [k,v] of liveProgress)if(t-v.at>attempts.LIVE_TTL)liveProgress.delete(k);
+                    if(liveProgress.size<5000||liveProgress.has(liveKey(config.id,p.id)))liveProgress.set(liveKey(config.id,p.id),{attempt:s.attempt,at:t,phase:b.phase,progress:b.progress});
+                }
+                return send(200,{...attempts.receipt(s),...(config.kind==='duel'?{duel:duelView(getDuel(config.code),now)}:{})});
+            }
             if(path==='/v1/results'&&req.method==='POST'){
                 if(limited('result:'+p.id,8,now))throw error(429,'rate_limited');
                 const b=await body(req),config=getConfig(b.id,p,now,requestedRules);
+                if(config.rules===3){
+                    if(auth(req,clock()).id!==p.id)throw error(401,'unauthorized');
+                    if(Object.keys(b).length!==3||!attempts.attemptOK(b.attempt))throw error(400,'invalid_attempt');
+                    let s=getAttempt(config.id,p.id);if(s.attempt!==b.attempt||!['open','won'].includes(s.status))throw error(409,'stale_attempt');
+                    if(s.status==='won')return send(200,{result:attempts.score(s.last,s.failures),best:attempts.score(s.best,s.failures),improved:false});
+                    let result;try{result=replay(config,b.proof);}catch{throw error(422,'invalid_replay');}
+                    const settled=attempts.accept(s,b.attempt,result);putAttempt(config.id,p.id,settled,now);
+                    return send(200,{result:attempts.score(result,settled.failures),best:attempts.score(settled.best,settled.failures),improved:settled.best!==s.best});
+                }
                 let result;try{result=replay(config,b.proof);}catch{throw error(422,'invalid_replay');}
                 const existing=st('SELECT points,moves,stars FROM results WHERE challenge=? AND player=?').get(config.id,p.id);
                 // Duels use the same best-of-attempts rule for both participants;
