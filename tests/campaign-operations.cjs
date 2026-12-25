@@ -56,7 +56,7 @@ test('Real mobile operations: early/late gates, safe wait, reopen, timed passeng
       const stops=await page.evaluate(()=>{
         function setup(id,stage){startCampaign(id,stage);}
         function align(){for(let n=0;n<300&&corrections().length;n++)document.querySelector('[data-i="'+corrections()[0][0]+'"]').click()}
-        function loadCargo(){const layout=operation.loading.layout;for(const p of layout.solution){document.querySelector('[data-cargo-piece="'+p.id+'"]').click();if(p.turn)document.querySelector('#cargoRotate').click();document.querySelector('[data-cargo-slot="'+(p.y*layout.w+p.x)+'"]').click();}if(!cargoComplete(layout,operation.loading.placed))throw Error('Cargo packing failed');requestModalClose();}
+        function loadCargo(){const layout=operation.loading.layout;for(const p of layout.solution){document.querySelector('[data-cargo-piece="'+p.id+'"]').click();document.querySelector('#cargoGrab').click();if(p.turn)document.querySelector('#cargoRotate').click();document.querySelector('[data-cargo-slot="'+(p.y*layout.w+p.x)+'"]').click();document.querySelector('#cargoGrab').click();}if(!cargoComplete(layout,operation.loading.placed))throw Error('Cargo packing failed');requestModalClose();}
         function play(){align();document.querySelector('#go').click();let waiting=false,working=false,ready=false,held=false,pauseHeld=false;
           for(let t=0;t<16000&&mode==='run';t++){
             align();const next=nextPortDispatch();if(next&&fleet[next.id-1].arrived&&portDispatchStatus(next).ready)document.querySelector('#portDispatch').click();
@@ -78,7 +78,7 @@ test('Real mobile operations: early/late gates, safe wait, reopen, timed passeng
           for(let seed=1;seed<1000;seed++){campaignProgress.layoutSeed=seed;const b=campaignLoopBoard(campaignBoard('port',7,campaignProgress).board);if(campaignOperation(b,'port',7)?.branchRequired)break;}
           startCampaign('port',7);if(!operation?.branchRequired)throw Error('Missing side terminal');
           function to(i,want){for(let j=0;j<4&&tiles[i]!==want;j++)rotate(i);}
-          function loadCargo(){const layout=operation.loading.layout;for(const p of layout.solution){document.querySelector('[data-cargo-piece="'+p.id+'"]').click();if(p.turn)document.querySelector('#cargoRotate').click();document.querySelector('[data-cargo-slot="'+(p.y*layout.w+p.x)+'"]').click();}if(!cargoComplete(layout,operation.loading.placed))throw Error('Cargo packing failed');requestModalClose();}
+          function loadCargo(){const layout=operation.loading.layout;for(const p of layout.solution){document.querySelector('[data-cargo-piece="'+p.id+'"]').click();document.querySelector('#cargoGrab').click();if(p.turn)document.querySelector('#cargoRotate').click();document.querySelector('[data-cargo-slot="'+(p.y*layout.w+p.x)+'"]').click();document.querySelector('#cargoGrab').click();}if(!cargoComplete(layout,operation.loading.placed))throw Error('Cargo packing failed');requestModalClose();}
         function play(kind){const d=l.optionalLoop;to(d.left,5);to(d.right,kind==='loop'?d.exit:5);
             function fix(){for(const [i,{need}] of corrections()){if(kind==='direct'&&(i===d.left||i===d.right))continue;to(i,need)}}
             fix();depart();let stopped=false;for(let i=0;i<20000&&mode==='run';i++){

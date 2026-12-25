@@ -40,7 +40,7 @@ test('Actual campaign board: shortcut, forward detour and full loop are playable
             const next=nextPortDispatch();if(next&&fleet[next.id-1].arrived&&portDispatchStatus(next).ready)manualDispatch();
             if(operation&&['waiting','ready'].includes(operation.phase)&&(operation.kind!=='station'||operation.phase==='ready'||elapsed+1e-8>=operation.openFrom)){
                                     document.querySelector('#operationAction').click();
-                                    if(operation.kind==='cargo'&&operation.phase==='working'){const manifest=operation.loading.layout;for(const p of manifest.solution){document.querySelector('[data-cargo-piece="'+p.id+'"]').click();if(p.turn)document.querySelector('#cargoRotate').click();document.querySelector('[data-cargo-slot="'+(p.y*manifest.w+p.x)+'"]').click();}if(!cargoComplete(manifest,operation.loading.placed))throw Error('Cargo packing failed');requestModalClose();}
+                                    if(operation.kind==='cargo'&&operation.phase==='working'){const manifest=operation.loading.layout;for(const p of manifest.solution){document.querySelector('[data-cargo-piece="'+p.id+'"]').click();document.querySelector('#cargoGrab').click();if(p.turn)document.querySelector('#cargoRotate').click();document.querySelector('[data-cargo-slot="'+(p.y*manifest.w+p.x)+'"]').click();document.querySelector('#cargoGrab').click();}if(!cargoComplete(manifest,operation.loading.placed))throw Error('Cargo packing failed');requestModalClose();}
                                 }
             advance(.025);
           }

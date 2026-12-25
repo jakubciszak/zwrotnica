@@ -81,7 +81,7 @@ test('Tourist is local, all regions open, safe manual trains, missions retained,
                         toggleTouristTrain(f.id);
                     }
                     if(operation.phase==='clear'){for(let i=0;i<280;i++)advance(.025);reopened=operationAction();waited=true;}
-                }else if(operation.phase==='waiting'){operationAction();waited=true;if(operation.kind==='cargo'){const layout=operation.loading.layout;for(const p of layout.solution){document.querySelector('[data-cargo-piece="'+p.id+'"]').click();if(p.turn)document.querySelector('#cargoRotate').click();document.querySelector('[data-cargo-slot="'+(p.y*layout.w+p.x)+'"]').click();}if(!cargoComplete(layout,operation.loading.placed))throw Error('Cargo packing failed');requestModalClose();}}
+                }else if(operation.phase==='waiting'){operationAction();waited=true;if(operation.kind==='cargo'){const layout=operation.loading.layout;for(const p of layout.solution){document.querySelector('[data-cargo-piece="'+p.id+'"]').click();document.querySelector('#cargoGrab').click();if(p.turn)document.querySelector('#cargoRotate').click();document.querySelector('[data-cargo-slot="'+(p.y*layout.w+p.x)+'"]').click();document.querySelector('#cargoGrab').click();}if(!cargoComplete(layout,operation.loading.placed))throw Error('Cargo packing failed');requestModalClose();}}
                 else if(operation.phase==='ready'){operationAction();reopened=true;}
                 advance(.025);
             }

@@ -727,3 +727,27 @@ body.onboarding #controls{flex:none}
 .home-screen #homeTourist:disabled{opacity:.55;cursor:not-allowed}
 
 @media (max-width:380px){.home-screen .home-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* The spreader follows the actual yard/deck coordinates. Moving it never drops freight. */
+.cargo-scene{position:relative;padding:26px 8px 12px;border:2px solid #342c3c;border-radius:4px;background:repeating-linear-gradient(90deg,#52666a 0 2px,#607479 2px 32px);overflow:hidden;touch-action:none;user-select:none;isolation:isolate}
+.cargo-rail{position:absolute;left:5px;right:5px;top:7px;height:13px;border:2px solid #654426;background:repeating-linear-gradient(135deg,#edb747 0 8px,#ffe49c 8px 10px,#d59a2c 10px 19px);box-shadow:0 3px #40323c;z-index:3;pointer-events:none}
+.cargo-zone-label{text-align:center;font:700 10px/1.4 system-ui,sans-serif;letter-spacing:1.5px;color:#ffecc2;text-shadow:0 1px #34313a;background:#3b4e56;margin:2px 0 4px;padding:2px;border-radius:2px}
+.cargo-yard{grid-template-columns:repeat(4,minmax(0,1fr));margin:4px 0 7px;gap:4px}
+.cargo-piece{height:63px;position:relative;touch-action:none;justify-content:center}
+.cargo-piece canvas{height:48px;max-width:64px;flex-shrink:0}.cargo-piece canvas[hidden]{display:none}
+.cargo-piece.vacant{background:#46585c;border-style:dashed;color:#d4d7ce}
+.cargo-slot{touch-action:none}.cargo-slot.crane-fit{background:#588b60!important;border-color:#c1ffc4!important}.cargo-slot.crane-blocked{background:#984e45!important;border-color:#ffb1a3!important}
+.cargo-slot.crane-target,.cargo-piece.crane-target{outline:2px solid #ffe282!important;outline-offset:-3px}
+.cargo-gantry{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:5;--crane-x:50%;--crane-y:28px}
+.cargo-trolley,.cargo-cables,.cargo-hook,#cargoHeld{position:absolute;left:var(--crane-x);transition:left .16s linear,top .16s linear,height .16s linear}
+.cargo-trolley{top:9px;width:26px;height:13px;margin-left:-13px;background:#d77831;border:2px solid #402f35;box-shadow:inset 0 2px #ffd385,0 2px #302c35}
+.cargo-cables{top:21px;width:12px;margin-left:-6px;height:calc(var(--crane-y) - 25px);border-left:2px solid #29313a;border-right:2px solid #29313a;filter:drop-shadow(1px 0 #e7d8ac)}
+.cargo-hook{top:calc(var(--crane-y) - 6px);width:26px;height:8px;margin-left:-13px;border:2px solid #332a36;background:#ffca58;box-shadow:0 2px #2e2932}
+.cargo-gantry.carrying .cargo-hook{background:#edb747}.cargo-gantry.can-lower .cargo-hook{background:#b4ed8c}
+#cargoHeld{top:calc(var(--crane-y) + 1px);transform:translateX(-50%);image-rendering:pixelated;filter:drop-shadow(0 3px 1px #2228);opacity:.88;object-fit:contain}#cargoHeld[hidden]{display:none}
+#cargoLoading .cargo-grab{width:100%;min-height:44px;margin:0;padding:7px 5px 10px}
+@media (prefers-reduced-motion:reduce){.cargo-trolley,.cargo-cables,.cargo-hook,#cargoHeld{transition:none}}
+.cargo-scene{padding-bottom:22px;border-inline:5px solid #b68b36}
+.cargo-deck::after{content:'';position:absolute;bottom:-13px;left:8%;right:8%;height:10px;pointer-events:none;background:radial-gradient(circle at 10% 45%,#8d8a85 0 2px,#2d2934 3px 8px,transparent 9px),radial-gradient(circle at 28% 45%,#8d8a85 0 2px,#2d2934 3px 8px,transparent 9px),radial-gradient(circle at 72% 45%,#8d8a85 0 2px,#2d2934 3px 8px,transparent 9px),radial-gradient(circle at 90% 45%,#8d8a85 0 2px,#2d2934 3px 8px,transparent 9px),linear-gradient(#3d343a 2px,transparent 2px)}
+.cargo-gantry.carrying #cargoHeld{animation:cargo-lift .23s ease-out}
+@keyframes cargo-lift{from{transform:translate(-50%,8px);opacity:.5}to{transform:translate(-50%,0);opacity:.88}}
+@media (prefers-reduced-motion:reduce){.cargo-gantry.carrying #cargoHeld{animation:none}}
