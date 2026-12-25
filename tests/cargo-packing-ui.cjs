@@ -63,7 +63,13 @@ test('Actual PL/EN mobile freight terminal: move crane, grab, lower, rotate, inv
         assert.ok(await page.locator('#cargoHeld').isVisible());
         const heldSize=await page.locator('#cargoHeld').evaluate(c=>({w:parseFloat(c.style.width),h:parseFloat(c.style.height)}));const heldPiece=layout.pieces.find(p=>p.id===first.id);assert.deepEqual(heldSize,{w:(first.turn?heldPiece.h:heldPiece.w)*unit,h:(first.turn?heldPiece.w:heldPiece.h)*unit});
         if(process.env.CARGO_SCREEN_DIR)await page.screenshot({path:path.join(process.env.CARGO_SCREEN_DIR,'carrying-'+locale+'.png')});
+        // Wait for the visible trolley/hook transition; CDP drag completion is not a painted frame.
+        await page.locator('.cargo-hook').evaluate(el=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>Promise.allSettled(el.getAnimations().map(a=>a.finished)).then(resolve)))));
+        // The separately injected touchscreen gesture must finish before the next physical tap.
+        // Allow the browser's touch-to-click settling window after the 160 ms crane movement.
+        await page.waitForTimeout(250);
         await page.locator('#cargoGrab').tap();
+        await page.locator('[data-cargo-placed]').first().waitFor({state:'visible',timeout:3000});
         assert.equal(await page.locator('[data-cargo-placed]').count(),1);
         // Undo is real, then reload the same manifest from the operation button.
         await page.locator('#cargoUndo').tap();assert.equal(await page.locator('[data-cargo-placed]').count(),0);
