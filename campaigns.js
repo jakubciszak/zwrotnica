@@ -219,8 +219,9 @@ function campaignsForCountry(id){
 }
 let campaignList=campaignsForCountry(gameCountry);
 const campaignById=id=>campaignList.find(c=>c.id===id);
-// A save's random salt never leaves the device. XOR preserves the distinct
-// legacy route seeds, and the original generator remains unchanged.
+// A save's random salt is local unless the player opts into cloud backup.
+// XOR preserves the distinct legacy route seeds. Geometry v1 is frozen for
+// old attempted stages and v2 applies only to new campaign detours.
 function validLayoutSeed(value){return Number.isInteger(value)&&value>0&&value<=0xffffffff}
 function randomLayoutSeed(){
     const entropy=new Uint32Array(1);
@@ -228,7 +229,7 @@ function randomLayoutSeed(){
     else entropy[0]=Math.floor(Math.random()*0x100000000);
     return entropy[0]||1;
 }
-const campaignBoard=(id,stage,data)=>{
+const legacyCampaignBoard=(id,stage,data)=>{
     const campaign=campaignById(id);
     if(!campaign||!Number.isInteger(stage)||stage<0||stage>=campaign.tiers.length)throw Error('Unknown campaign route');
     const level=campaign.tiers[stage],legacySeed=(campaign.seed+Math.imul(stage+1,0x9e3779b9))>>>0;
@@ -245,6 +246,30 @@ const campaignBoard=(id,stage,data)=>{
     }
     return {level,seed,board:legacyBoard};
 };
+// Only unattempted campaign routes receive geometry v2. Stable choices
+// are derived solely from the existing per-country salt and route identity.
+const campaignBoard=(id,stage,data)=>{
+    const old=legacyCampaignBoard(id,stage,data);
+    if(data?.geometryVersion!==2||stage<(data.legacyGeometryCounts?.[id]||0)||old.level<4)return old;
+    const random=seededRandom(old.seed^0xa13f9b07),choice=seededRandom(old.seed^0x81d0bfa1);
+    const variant={shape:choice()<.6?'stepped':'rectangular',loop:choice()<.34};
+    const {board:reference,level,seed}=old;
+    const expectedOperation=campaignOperationKind(id,stage);
+    // Preserve the established click target and availability of mandatory
+    // regional tasks; bound retries. Rare mismatches fall back to old geometry
+    // but still offer the selected forward-only detour where safe.
+    for(let i=0;i<64;i++){
+        const board=generateLevel(level,random,variant);
+        if(board.m!==reference.m||!board.detour)continue;
+        const expanded=campaignLoopBoard(board),task=campaignOperation(expanded,id,stage);
+        if(expectedOperation&&!task)continue;
+        if(!campaignScoreReference(expanded,timetable(level,'normal').limit,{mountain:['mountain','dolny-slask','bieszczady'].includes(id),operation:task}))continue;
+        return {level,seed,board};
+    }
+    const board={...reference,detour:{...reference.detour,variant:variant.loop?'loop':'branch',shape:'rectangular'}};
+    const task=campaignOperation(campaignLoopBoard(board),id,stage);
+    return expectedOperation&&!task?old:{level,seed,board};
+};
 function makeCampaignSkins(){return Object.freeze([
     {id:'classic',name:'Klasyczny',description:'Lokomotywa startowa',unlocked:()=>true},
     {id:'brass',name:'Mosiężny ekspres',description:'Zdobądź 12 gwiazdek w kampaniach',unlocked:p=>campaignTotals(p).stars>=12},
@@ -259,9 +284,10 @@ function selectCampaignCountry(id){
     campaignSkins=makeCampaignSkins();
     return true;
 }
-function createCampaignProgress(saved,workshopVersion=3){
+function createCampaignProgress(saved,workshopVersion=3,geometryVersion=2){
     const data={version:1,locomotiveUnlockVersion:2,retainedLocomotives:[],routes:{},last:null,skin:'classic',upgrades:[],equipment:{},layoutSeed:validLayoutSeed(saved?.layoutSeed)&&saved.version===1?saved.layoutSeed:randomLayoutSeed(),legacyRouteCounts:{}};
     if(workshopVersion>=2)data.workshopVersion=workshopVersion;
+    if(workshopVersion===3&&geometryVersion===2){data.geometryVersion=2;data.legacyGeometryCounts={};}
     if(!saved||saved.version!==1)return data;
     for(const c of campaignList){
         const src=saved.routes?.[c.id];
@@ -302,6 +328,12 @@ function createCampaignProgress(saved,workshopVersion=3){
             const count=campaignUnlocked(data,c.id)+1;
             if(count>0)data.legacyRouteCounts[c.id]=count;
         }
+    }
+    if(data.geometryVersion===2)for(const c of campaignList){
+        // Prior versions did not track attempted routes. Freeze every
+        // completed level plus its available frontier, even if never played.
+        const count=saved.geometryVersion===2?saved.legacyGeometryCounts?.[c.id]:campaignUnlocked(data,c.id)+1;
+        if(Number.isInteger(count)&&count>0&&count<=c.tiers.length)data.legacyGeometryCounts[c.id]=count;
     }
     if(campaignSkins.some(k=>k.id===saved.skin&&k.unlocked(data)))data.skin=saved.skin;
     data.upgrades=normalizeWorkshopPurchases(saved.upgrades,data);
@@ -506,7 +538,7 @@ function mergeCloudCampaign(country,local,remote){return withCampaignCountry(cou
     if(cloudCampaignEmpty(a))return b;
     if(cloudCampaignEmpty(b))return a;
     // Never attach achievements to a different seed or legacy board.
-    if(a.layoutSeed!==b.layoutSeed||JSON.stringify(a.legacyRouteCounts)!==JSON.stringify(b.legacyRouteCounts))return null;
+    if(a.layoutSeed!==b.layoutSeed||JSON.stringify(a.legacyRouteCounts)!==JSON.stringify(b.legacyRouteCounts)||JSON.stringify(a.legacyGeometryCounts)!==JSON.stringify(b.legacyGeometryCounts))return null;
     const routes={};
     for(const c of campaignList){
         const x=campaignRoutes(a,c.id),y=campaignRoutes(b,c.id);

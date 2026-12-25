@@ -173,7 +173,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
             if(path==='/v1/campaigns'&&req.method==='GET'){
                 if(!p.googleLinked||!p.googleSession)throw error(403,'google_session_required');
                 const format=url.searchParams.get('format');
-                if(format!==null&&!['2','3'].includes(format))throw error(400,'invalid_campaign_format');
+                if(format!==null&&!['2','3','4'].includes(format))throw error(400,'invalid_campaign_format');
                 const campaigns={};
                 for(const row of st('SELECT country,revision,save FROM campaign_backups WHERE player=?').all(p.id)){
                     const saved=JSON.parse(row.save);
@@ -190,7 +190,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
                 const country=campaignMatch[1],b=await body(req);
                 if(!countryOK(country)||!Number.isSafeInteger(b.revision)||b.revision<0||b.revision>=Number.MAX_SAFE_INTEGER||Object.keys(b).some(k=>k!=='revision'&&k!=='save'))throw error(400,'invalid_campaign');
                 const format=url.searchParams.get('format');
-                if(format!==null&&!['2','3'].includes(format))throw error(400,'invalid_campaign_format');
+                if(format!==null&&!['2','3','4'].includes(format))throw error(400,'invalid_campaign_format');
                 const save=canonical(country,b.save,Number(format||1));if(!save)throw error(400,'invalid_campaign');
                 // Recheck authentication after reading a potentially slow body.
                 const current=auth(req,now);if(current.id!==p.id||!current.googleSession||!current.googleLinked)throw error(403,'google_session_required');

@@ -43,7 +43,8 @@ test('Actual campaign board: shortcut, forward detour and full loop are playable
           }
           const f=fleet[d.train];return {mode,issue,fields:f.passed.size,points:points().total,grade:rating(),reference:scoreReference.total,base:basePoints().total,chosen:f.chosen===f.route.loopAlternative?'loop':f.chosen===f.route.alternative?'detour':'direct',expected:f.route.loopAlternative.path.length,visited:f.log.length};
         }
-        // Play all three options on exactly the same geometry.
+        // Play all three options on exactly the same legacy geometry.
+        delete campaignProgress.geometryVersion;delete campaignProgress.legacyGeometryCounts;
         for(let i=0;i<4;i++)awardCampaign(campaignProgress,'city',i,1,100);startCampaign('city',4);const direct=solve('direct');retry();const detour=solve('detour');retry();const loop=solve('loop');retry();const twice=solve('loop',true);
         for(let i=4;i<8;i++)awardCampaign(campaignProgress,'city',i,1,100);for(let i=0;i<8;i++)awardCampaign(campaignProgress,'mountain',i,1,100);startCampaign('port',0);const port=solve('loop');for(let i=1;i<7;i++)awardCampaign(campaignProgress,'port',i,1,100);startCampaign('port',7);const threeTrains=solve('loop');
         startTraining(10);return {direct,detour,loop,twice,port,threeTrains,classicUnchanged:!l.optionalLoop};

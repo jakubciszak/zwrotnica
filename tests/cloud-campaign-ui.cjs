@@ -21,9 +21,9 @@ test('mobile cloud backup is explicitly enabled, restores campaign across device
             if(pathname==='/v1/me')return answer({alias:profile.alias,googleLinked:!guest,googleSession:!guest});
             if(pathname==='/v1/daily')return answer({date:'2026-12-01',season:'2026-12',config:{kind:'daily',id:'d:2026-12-01',level:0,seed:1,difficulty:'normal'},rows:[],standings:[]});
             if(pathname==='/v1/duels')return answer({duels:[]});
-            if(pathname==='/v1/campaigns'){assert.equal(guest,false);assert.equal(new URL(req.url()).searchParams.get('format'),'3');return answer(legacyServer?{campaigns:server}:{format:3,campaigns:server});}
+            if(pathname==='/v1/campaigns'){assert.equal(guest,false);assert.equal(new URL(req.url()).searchParams.get('format'),'4');return answer(legacyServer?{campaigns:server}:{format:4,campaigns:server});}
             if(pathname.startsWith('/v1/campaigns/')){
-                assert.equal(guest,false);const country=pathname.split('/').pop();assert.equal(new URL(req.url()).searchParams.get('format'),'3');assert.ok(canonical(country,data.save));assert.equal(data.save.workshopVersion,3);
+                assert.equal(guest,false);const country=pathname.split('/').pop();assert.equal(new URL(req.url()).searchParams.get('format'),'4');assert.ok(canonical(country,data.save));assert.equal(data.save.workshopVersion,3);assert.equal(data.save.geometryVersion,2);
                 if(data.revision!==(server[country]?.revision||0))return answer({error:'campaign_conflict'},409);
                 server[country]={revision:data.revision+1,save:data.save};return answer({revision:data.revision+1});
             }
@@ -52,7 +52,7 @@ test('mobile cloud backup is explicitly enabled, restores campaign across device
         await conflicted.page.getByRole('button',{name:'Use cloud save'}).tap();await conflicted.page.getByRole('button',{name:'Restore local recovery copy PL #1'}).waitFor();assert.equal(await conflicted.page.evaluate(()=>campaignProgress.layoutSeed),729);assert.equal(await conflicted.page.evaluate(()=>JSON.parse(localStorage.getItem('switchyard:campaign-cloud-recovery:1:Rail-AAAAAAAAAAAA:pl'))[0].layoutSeed),908);await conflicted.context.close();
         const restricted=await open({consent:true,restricted:true});assert.equal(await restricted.page.locator('#homeGoogle').isHidden(),true);await restricted.page.locator('#homeOnline').tap();await restricted.page.getByRole('heading',{name:'Play without an account'}).waitFor();assert.deepEqual(restricted.calls,[]);await restricted.context.close();
         const guest=await open({consent:true,guest:true});await adult(guest.page,false);assert.ok(!guest.calls.includes('/v1/campaigns'));await guest.context.close();
-        const legacy=await open({seed,consent:true,legacyServer:true});await adult(legacy.page);await legacy.page.getByText('Update the app or server to sync your workshop',{exact:false}).first().waitFor();assert.ok(!legacy.calls.includes('/v1/campaigns/pl'));await legacy.context.close();
+        const legacy=await open({seed,consent:true,legacyServer:true});await adult(legacy.page);await legacy.page.getByText('Update the app or server to sync your campaign',{exact:false}).first().waitFor();assert.ok(!legacy.calls.includes('/v1/campaigns/pl'));await legacy.context.close();
         assert.deepEqual(errors,[]);
     }finally{await browser.close();await new Promise(r=>frontend.close(r));}
 });
