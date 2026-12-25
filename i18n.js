@@ -465,6 +465,8 @@ const english = Object.freeze({
     "Wybierz": "Select",
     "Odznaki": "Badges",
     "Zdobyte nagrody": "Earned rewards",
+    "Załóż strój": "Wear outfit",
+    "Założony": "Wearing",
     "Nagrody są już Twoje. Otwórz karty, by je zobaczyć.": "These rewards are already yours. Open the cards to see them.",
     "Otwórz kartę": "Open card",
     "Już zdobyta": "Already earned",

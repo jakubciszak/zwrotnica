@@ -2100,11 +2100,19 @@ function rewardCardInner(key){
     const card=rewardCard(key),opened=revealedRewards.has(key);
     return '<span class="reward-kind">'+card.title+'</span>'+(opened?'<span class="reward-art">'+card.art+'</span><strong>'+card.name+'</strong><small>✓ '+tr('Zdobyto')+'</small>':'<span class="reward-packet" aria-hidden="true"><i></i></span><strong>'+tr('Otwórz kartę')+'</strong><small>'+tr('Już zdobyta')+'</small>');
 }
+function rewardSelection(key){
+    const [type,id]=key.split(':');
+    if(type==='model')return {selected:campaignProgress.skin===id,action:tr('Wybierz do gry'),active:tr('Wybrana do gry')};
+    if(type==='outfit')return {selected:driverProfile.uniform===id,action:tr('Załóż strój'),active:tr('Założony')};
+    return null;
+}
 function rewardCardsMarkup(){
     const count=revealedRewards.size;
     return '<div class="reward reward-cards"><h3>'+tr('Zdobyte nagrody')+'</h3><p>'+tr('Nagrody są już Twoje. Otwórz karty, by je zobaczyć.')+'</p><div class="reward-grid">'+newRewards.map((key,i)=>{
         const card=rewardCard(key),opened=revealedRewards.has(key);
-        return '<button type="button" class="reward-card'+(opened?' revealed':'')+'" data-reward-key="'+key+'" aria-disabled="'+opened+'" aria-label="'+(opened?card.name+' · '+tr('Zdobyto'):tr('Otwórz kartę')+' '+(i+1)+' · '+card.title)+'">'+rewardCardInner(key)+'</button>';
+        const selection=rewardSelection(key);
+        return '<div class="reward-slot"><button type="button" class="reward-card'+(opened?' revealed':'')+'" data-reward-key="'+key+'" aria-disabled="'+opened+'" aria-label="'+(opened?card.name+' · '+tr('Zdobyto'):tr('Otwórz kartę')+' '+(i+1)+' · '+card.title)+'">'+rewardCardInner(key)+'</button>'+
+            (selection?'<button type="button" class="reward-equip" data-reward-equip="'+key+'" '+(opened?'':'hidden')+'></button>':'')+'</div>';
     }).join('')+'</div><p class="reward-progress" role="status">'+count+' / '+newRewards.length+' '+tr('odkrytych kart')+'</p><button class="key reward-open-all" id="reward-open-all" '+(count===newRewards.length?'disabled':'')+'>'+tr('Otwórz wszystkie')+'</button>'+
         (newRewards.some(key=>!key.startsWith('outfit:'))?choice('reward-collection',tr('Otwórz kolekcję'),false):'')+
         (newRewards.some(key=>key.startsWith('outfit:'))?choice('reward-driver',tr('Otwórz garderobę'),false):'')+'</div>';
@@ -2116,6 +2124,23 @@ function bindRewardCards(){
         drawCollectionArt(scope);
         scope.querySelectorAll('canvas[data-reward-outfit]').forEach(c=>ctx(c).drawImage(driverAvatarSprite({...driverProfile,uniform:c.dataset.rewardOutfit}),0,0));
     };
+    function updateRewardSelection(){
+        panel.querySelectorAll('[data-reward-equip]').forEach(button=>{
+            const key=button.dataset.rewardEquip,selection=rewardSelection(key);
+            button.hidden=!revealedRewards.has(key);
+            button.setAttribute('aria-pressed',String(selection.selected));
+            button.textContent=(selection.selected?'✓ ':'')+(selection.selected?selection.active:selection.action);
+            button.setAttribute('aria-label',(selection.selected?selection.active:selection.action)+' · '+rewardCard(key).name);
+        });
+    }
+    function equip(button){
+        const key=button.dataset.rewardEquip,[type,id]=key.split(':');
+        if(!newRewards.includes(key)||!revealedRewards.has(key)||!earnedRewardKeys().includes(key)||rewardSelection(key)?.selected)return;
+        if(type==='model')selectLocomotive(id);
+        else if(type==='outfit'){driverProfile=saveDriver({...driverProfile,uniform:id});paintDriverHome();}
+        if(rewardSelection(key)?.selected)panel.querySelector('.reward-progress').textContent=rewardCard(key).name+' · '+rewardSelection(key).active+' · '+revealedRewards.size+' / '+newRewards.length;
+        updateRewardSelection();
+    }
     function reveal(button){
         const key=button.dataset.rewardKey;if(revealedRewards.has(key))return false;
         const card=rewardCard(key);revealedRewards.add(key);
@@ -2125,9 +2150,12 @@ function bindRewardCards(){
         if(!key.startsWith('outfit:'))seeCollection([key]);
         panel.querySelector('.reward-progress').textContent=tr('Odkryto: ')+card.name+' · '+revealedRewards.size+' / '+newRewards.length;
         $('#reward-open-all').disabled=revealedRewards.size===newRewards.length;
+        updateRewardSelection();
         return true;
     }
     cards.forEach(button=>button.onclick=()=>reveal(button));
+    panel.querySelectorAll('[data-reward-equip]').forEach(button=>button.onclick=()=>equip(button));
+    updateRewardSelection();
     $('#reward-open-all').onclick=()=>{
         const unopened=cards.filter(button=>!revealedRewards.has(button.dataset.rewardKey));
         unopened.forEach(reveal);
