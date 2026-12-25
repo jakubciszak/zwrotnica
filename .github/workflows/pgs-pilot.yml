@@ -1,0 +1,57 @@
+name: Isolated Play Games pilot
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android/play-games-pilot/**'
+      - 'android/src/main/**'
+      - '.github/workflows/pgs-pilot.yml'
+      - 'online.js'
+permissions:
+  contents: read
+jobs:
+  inert-pilot:
+    if: github.head_ref == 'feat/play-games-pilot-088'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+      - name: Install verified Android SDK archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/pgs-pilot-sdk"
+          mkdir -p "$sdk/platforms" "$sdk/build-tools"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 -o pgs-platform.zip https://dl.google.com/android/repository/platform-36_r02.zip
+          echo '2c1a80dd4d9f7d0e6dd336ec603d9b5c55a6f576  pgs-platform.zip' | sha1sum -c
+          unzip -q pgs-platform.zip -d "$sdk/platforms"
+          curl -fsSL --retry 2 -o pgs-tools.zip https://dl.google.com/android/repository/build-tools_r36_linux.zip
+          echo 'b0b6376977657e8ad9b969bacf4093601da2c6fb  pgs-tools.zip' | sha1sum -c
+          unzip -q pgs-tools.zip -d "$sdk/build-tools"
+          mv "$sdk/build-tools/android-16" "$sdk/build-tools/36.0.0"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
+      - name: Compile inert, separate debug package and inspect merged manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon -p android/play-games-pilot -PpgsProjectId=0 :assembleDebug
+          apk=$(find android/play-games-pilot/build/outputs/apk/debug -name '*.apk' -print -quit)
+          test -n "$apk"
+          aapt="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/pgs-badging"
+          grep -F "package: name='pl.zwrotnica.game.pgspilot'" "$RUNNER_TEMP/pgs-badging"
+          "$aapt" dump permissions "$apk" > "$RUNNER_TEMP/pgs-permissions"
+          ! grep -F 'com.google.android.gms.permission.AD_ID' "$RUNNER_TEMP/pgs-permissions"
+          "$aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/pgs-manifest"
+          ! grep -F 'PlayGamesInitProvider' "$RUNNER_TEMP/pgs-manifest"
+          grep -F 'SUPPRESS_GAME_PROFILE_CREATION' "$RUNNER_TEMP/pgs-manifest"
+          unzip -t "$apk" | tail -1
+          # Never publish this debug APK; no real project ID or account is configured.
