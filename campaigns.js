@@ -530,3 +530,159 @@ function mergeCloudCampaign(country,local,remote){return withCampaignCountry(cou
     if(normalized.upgrades.length!==upgrades.length)return null;
     return normalized;
 });}
+
+// Geographic context only. Each row is an explicitly selected origin and
+// one destination per train, on a documented real railway corridor. The
+// route IDs, stages, puzzle generator and saves above remain unchanged.
+// Railway stops use their official names; these are not timetables or claims
+// of current direct passenger service. Sources describe the physical routes.
+const realRailwayCorridors=Object.freeze({
+    pl:{
+        city:{
+            line:['Linie 2 i 7 · Mazowsze','Lines 2 and 7 · Mazovia'],
+            stations:['Warszawa Centralna','Warszawa Wschodnia','Otwock','Celestynów','Pilawa','Garwolin','Sobolew','Dęblin'],
+            routes:[[1,0],[0,2],[2,3],[3,4],[4,5],[5,6],[1,7],[7,0,4]],
+            sources:[['PKP PLK — schemat węzła Warszawa','https://www.plk-sa.pl/files/public/user_upload/pdf/Reg_przydzielania_tras/Regulamin_sieci_2025-2026/v.11/Regulamin_sieci_25-26_v11.pdf#page=51'],['PKP PLK — linia 7','https://www.plk-sa.pl/o-spolce/biuro-prasowe/informacje-prasowe/szczegoly/deblin-komfortowa-stacja-miedzy-lublinem-i-warszawa-3725']],
+            fact:['Linia nr 7 prowadzi z Warszawy przez Otwock i Dęblin w kierunku Lublina. Warszawa Centralna łączy się z tą trasą przez Warszawę Wschodnią.','Railway line 7 runs from Warsaw through Otwock and Dęblin towards Lublin. Warsaw Central is connected to that line via Warsaw East.'],card:6
+        },
+        mountain:{
+            line:['Linia 99 · Kolejowa zakopianka','Line 99 · Railway to Zakopane'],
+            stations:['Chabówka','Raba Wyżna','Sieniawa','Nowy Targ','Szaflary','Biały Dunajec','Poronin','Zakopane'],
+            routes:[[0,1],[1,3],[3,5],[0,6,3],[3,7,5],[0,7,6],[7,0,4],[7,1,3,6]],
+            sources:[['PKP PLK — Chabówka–Zakopane','https://www.plk-sa.pl/o-spolce/biuro-prasowe/informacje-prasowe/szczegoly/wygodniej-z-krakowa-pod-giewont-3361']],
+            fact:['Linia kolejowa Chabówka – Zakopane wiedzie przez Nowy Targ i podhalańskie miejscowości u podnóża Tatr.','The railway from Chabówka to Zakopane passes through Nowy Targ and settlements near the Tatra Mountains.'],card:5
+        },
+        port:{
+            line:['Linie 202 i 213 · Półwysep Helski','Lines 202 and 213 · Hel Peninsula'],
+            stations:['Gdynia Główna','Gdynia Chylonia','Rumia','Reda','Puck','Władysławowo','Chałupy','Kuźnica (Hel)','Jastarnia','Hel'],
+            routes:[[0,3,2],[3,5,4],[5,8,7],[0,9,5],[3,9,6,8],[9,0,4,8],[0,8,5,7],[8,0,3,5]],
+            sources:[['POLREGIO — Gdynia–Hel (2025/26)','https://polregio.pl/media/27955/gd2_20251214_20260307.pdf#page=1'],['PKP PLK — linia 213','https://www.plk-sa.pl/files/public/user_upload/pdf/Reg_przydzielania_tras/Regulamin_sieci_2015_2016/04.02.2016/N_ZAL_2.6_20160203114706.pdf#page=54']],
+            fact:['Linia 213 biegnie od Redy przez Puck, Władysławowo i nadmorskie miejscowości półwyspu aż do Helu.','Line 213 runs from Reda via Puck, Władysławowo and the coastal settlements of the peninsula to Hel.'],card:5
+        },
+        mazury:{
+            line:['Linie 353 i 38 · Warmia i Mazury','Lines 353 and 38 · Warmia & Masuria'],
+            stations:['Olsztyn Główny','Czerwonka','Korsze','Kętrzyn','Sterławki Wielkie','Giżycko','Wydminy','Ełk'],
+            routes:[[0,1],[1,2],[2,3],[3,5],[0,5,2],[2,7,5],[7,0,5],[5,7,6]],
+            sources:[['PKP PLK — linia 38','https://www.plk-sa.pl/o-nas/dla-mediow/informacja-prasowa/gizycko-pociagi-wracaja-na-tory-do-olsztyna/'],['PKP PLK — trasy modelowe linii 38','https://www.plk-sa.pl/files/public/user_upload/pdf/Trasy_Modelowe/Wykaz_tras_modelowych/21.03.2024/ZALACZNIK_NR_62_do_Procedury_-_zmiana_nr_2_-_10.03.2024.pdf#page=1']],
+            fact:['Giżycko i Kętrzyn leżą na linii kolejowej nr 38. Ten odcinek łączy kolejowo Ełk i Korsze, skąd tory prowadzą dalej do Olsztyna.','Giżycko and Kętrzyn are on railway line 38, which links Ełk and Korsze and connects onward to Olsztyn.'],card:5
+        },
+        podlasie:{
+            line:['Linie 32, 52 i 31 · Podlasie','Lines 32, 52 and 31 · Podlasie'],
+            stations:['Białystok','Białystok Stadion','Lewickie','Strabla','Bielsk Podlaski','Lewki','Orlanka','Stare Berezowo','Hajnówka','Orzeszkowo','Czeremcha'],
+            routes:[[0,3],[3,4],[4,8],[0,4,3],[4,7,6],[8,10,9],[8,0,4],[10,8,4,5]],
+            sources:[['PKP PLK — Bielsk Podlaski–Hajnówka','https://www.plk-sa.pl/o-spolce/biuro-prasowe/informacje-prasowe/szczegoly/po-25-latach-znow-pociagiem-z-bielska-podlaskiego-do-hajnowki-5288'],['PKP PLK — linie 31 i 32','https://www.plk-sa.pl/o-spolce/biuro-prasowe/informacje-prasowe/szczegoly/wygodniej-pojedziemy-koleja-na-podlasiu-3265'],['PKP PLK — Hajnówka–Czeremcha','https://www.plk-sa.pl/o-spolce/biuro-prasowe/informacje-prasowe/szczegoly/znow-podroze-pociagiem-z-hajnowki-do-czeremchy-4907']],
+            fact:['Odcinek Lewki – Hajnówka po 25-letniej przerwie znów został udostępniony podróżnym w 2021 roku.','Passenger services on the Lewki–Hajnówka section returned in 2021 after a 25-year interruption.'],card:5
+        },
+        wielkopolska:{
+            line:['Korytarz linii 353 · Poznań–Gniezno','Line 353 corridor · Poznań–Gniezno'],
+            stations:['Poznań Główny','Poznań Garbary','Poznań Wschód','Ligowiec','Kobylnica','Biskupice Wielkopolskie','Promno','Pobiedziska Letnisko','Pobiedziska','Gniezno'],
+            routes:[[0,1],[2,4],[4,8],[0,8,4],[0,9,6],[9,0,8],[8,0,4,6],[0,7,3,5]],
+            sources:[['Koleje Wielkopolskie — trasy i stacje','https://koleje-wielkopolskie.com.pl/dla-pasazera/nasze-trasy/'],['Koleje Wielkopolskie — Poznań–Mogilno (2026)','https://koleje-wielkopolskie.com.pl/wp-content/uploads/2026/09/Poznan-Mogilno-od-25-X-1.pdf#page=2']],
+            fact:['Poznań i Gniezno są połączone szlakiem prowadzącym przez Pobiedziska. Linia 353 wyrusza z Poznania Wschodu w kierunku północno-wschodnim.','Poznań and Gniezno are connected by a railway through Pobiedziska. Line 353 heads northeast from Poznań Wschód.'],card:5
+        },
+        'dolny-slask':{
+            line:['Linia 274 · Kolej Sudecka','Line 274 · Sudeten railway corridor'],
+            stations:['Wrocław Główny','Wrocław Zachodni','Smolec','Kąty Wrocławskie','Mietków','Jaworzyna Śląska','Wałbrzych Miasto','Wałbrzych Główny','Marciszów','Janowice Wielkie','Jelenia Góra'],
+            routes:[[0,3],[3,5],[5,7,6],[0,7,5],[7,10,8],[10,0,5],[0,10,7,9],[10,5,8,6]],
+            sources:[['PKP PLK — linia Wrocław–Jelenia Góra','https://www.plk-sa.pl/o-spolce/biuro-prasowe/informacje-prasowe/szczegoly/jelenia-gora-nowoczesna-stacja-dla-mieszkancow-i-turystow-3417'],['PKP PLK — stacje linii 274','https://www.plk-sa.pl/o-spolce/biuro-prasowe/informacje-prasowe/szczegoly/klodzko-miasto-kolej-dostepniejsza-dla-podroznych-3776'],['Koleje Dolnośląskie — Wrocław Główny–Jelenia Góra','https://kolejedolnoslaskie.pl/rozklad-jazdy/wroclaw-glowny/jelenia-gora/']],
+            fact:['Linia 274 prowadzi z rejonu Wrocławia w Sudety przez Jaworzynę Śląską i Wałbrzych do Jeleniej Góry.','Line 274 connects the Wrocław area with the Sudetes via Jaworzyna Śląska and Wałbrzych to Jelenia Góra.'],card:5
+        },
+        'gorny-slask':{
+            line:['Linia 137 · Górnośląski węzeł kolejowy','Line 137 · Upper Silesian railway corridor'],
+            stations:['Katowice','Katowice Załęże','Chorzów Batory','Świętochłowice','Ruda Śląska Chebzie','Zabrze','Gliwice'],
+            routes:[[0,2],[0,4,2],[2,5,4],[4,6,5],[6,2,4],[0,6,5,4],[6,0,2,4],[6,1,3,5]],
+            sources:[['PKP PLK — Katowice–Gliwice','https://www.plk-sa.pl/o-spolce/biuro-prasowe/informacje-prasowe/szczegoly/z-gliwic-szybciej-i-wygodniej-do-katowic-i-do-warszawy-2980']],
+            fact:['Między Katowicami a Gliwicami tory przebiegają przez Chorzów Batory, Świętochłowice, Rudę Śląską i Zabrze.','Between Katowice and Gliwice, the railway passes through Chorzów Batory, Świętochłowice, Ruda Śląska and Zabrze.'],card:5
+        },
+        bieszczady:{
+            line:['Linia 108 · Karpacki szlak','Line 108 · Carpathian railway corridor'],
+            stations:['Jasło','Sanok','Zagórz','Uherce','Ustrzyki Dolne','Krościenko'],
+            routes:[[0,1],[1,2],[2,3],[1,4,3],[2,4,3],[4,0,2],[0,5,2,4],[5,1,3,4]],
+            sources:[['PKP PLK — linia 108','https://www.plk-sa.pl/o-spolce/biuro-prasowe/informacje-prasowe/szczegoly/plk-zapewnily-kolejowe-polaczenie-do-przejscia-granicznego-w-kroscienku-6815'],['PKP PLK — Sanok–Ustrzyki Dolne','https://www.plk-sa.pl/o-spolce/biuro-prasowe/informacje-prasowe/szczegoly/wakacyjna-korekta-rozkladu-jazdy-pociagow-7-9754']],
+            fact:['Linia 108 łączy miejscowości w karpackich dolinach, m.in. Sanok, Zagórz, Uherce i Ustrzyki Dolne. To historyczny szlak kolejowy prowadzący w stronę granicy.','Line 108 links settlements in the Carpathian valleys, including Sanok, Zagórz, Uherce and Ustrzyki Dolne. It is a historic railway towards the border.'],card:5
+        },
+        'zachodnie-pomorze':{
+            line:['Korytarz linii 401 · Szlak do portu','Line 401 corridor · Railway to the port'],
+            stations:['Szczecin Główny','Szczecin Port Centralny','Szczecin Dąbie','Goleniów','Wysoka Kamieńska','Wolin','Międzyzdroje','Świnoujście','Świnoujście Port'],
+            routes:[[0,3,2],[3,5,4],[5,7,6],[0,7,3],[0,8,5,7],[8,0,3,6],[5,8,6,7],[7,0,2,5]],
+            sources:[['POLREGIO — Szczecin–Świnoujście (2026/27)','https://polregio.pl/media/30543/370-372_20261213_20270313.pdf'],['PKP PLK — linia 401','https://www.plk-sa.pl/o-nas/dla-mediow/informacja-prasowa/kpo-zmienia-polska-kolej-sprawniejsze-polaczenia-z-portami-i-nowe-perspektywy-rozwoju/']],
+            fact:['Linia 401 prowadzi od Szczecina Dąbia przez Goleniów i Wolin do Świnoujścia. Jest częścią połączenia kolejowego z portem morskim.','Line 401 runs from Szczecin Dąbie through Goleniów and Wolin to Świnoujście, forming part of the railway connection to the seaport.'],card:5
+        },
+        malopolska:{
+            line:['Linie 91 i 109 · SKA1','Lines 91 and 109 · SKA1 commuter corridor'],
+            stations:['Kraków Główny','Kraków Grzegórzki','Kraków Zabłocie','Kraków Płaszów','Kraków Prokocim','Kraków Bieżanów','Kraków Bieżanów Drożdżownia','Wieliczka Bogucice','Wieliczka Park','Wieliczka Rynek-Kopalnia'],
+            routes:[[0,2],[2,3],[3,5,4],[5,9,7],[0,9,3],[9,0,3,5],[0,8,5,7],[8,0,3,6]],
+            sources:[['Koleje Małopolskie — stacje SKA1','https://kolejemalopolskie.com.pl/pl/aktualnosci/9693_poznaj--szczegoly-linii-ska1-wieliczka-rynek-kopalnia-krakow-glowny-krakow-lotnisko'],['Koleje Małopolskie — linia 109','https://www.kolejemalopolskie.com.pl/pl/rozklad-jazdy-kml/wieliczka-bogucice']],
+            fact:['Kraków Bieżanów jest początkiem linii 109 do Wieliczki Rynek-Kopalnia; stacja końcowa leży w pobliżu zabytkowej kopalni soli.','Kraków Bieżanów is the start of line 109 to Wieliczka Rynek-Kopalnia, whose terminal is near the historic salt mine.'],card:5
+        }
+    },
+    gb:{
+        city:{
+            line:['High Speed 1 i linie Kent','High Speed 1 and Kent railways'],
+            stations:[['london-st-pancras','London St Pancras International'],'Stratford International','Ebbsfleet International','Ashford International','Folkestone Central','Dover Priory'],
+            routes:[[1,0],[0,2],[2,3],[3,4],[4,5],[0,5],[5,0],[0,4,3]],
+            sources:[['Southeastern — Highspeed','https://www.southeasternrailway.co.uk/high-speed'],['Southeastern — Dover Priory','https://www.southeasternrailway.co.uk/dover/']],
+            fact:['W 2009 roku Southeastern uruchomił krajowe szybkie pociągi z Kent do London St Pancras International. Pociągi Javelin osiągają do 140 mil na godzinę.','Southeastern introduced domestic high-speed trains from Kent to London St Pancras International in 2009. The Javelin trains reach up to 140 mph.'],card:6
+        },
+        mountain:{
+            line:['West Highland Line · Szkocja','West Highland Line · Scotland'],
+            stations:['Glasgow Queen Street','Crianlarich','Bridge of Orchy','Rannoch','Corrour','Spean Bridge','Fort William','Glenfinnan','Arisaig','Mallaig'],
+            routes:[[0,1],[1,3],[3,4],[0,6,4],[6,9,7],[9,6,8],[0,9,6],[9,0,6,7]],
+            sources:[['ScotRail — West Highland Line timetable','https://www.scotrail.co.uk/media/3800/download?inline=#page=1']],
+            fact:['West Highland Line łączy Glasgow Queen Street z Fort William oraz Mallaig, prowadząc przez górskie stacje takie jak Corrour i Glenfinnan.','The West Highland Line connects Glasgow Queen Street, Fort William and Mallaig, passing through mountain stations such as Corrour and Glenfinnan.'],card:5
+        },
+        port:{
+            line:['Merseyrail · Wirral Line','Merseyrail · Wirral Line'],
+            stations:[['liverpool-lime-street','Liverpool Lime Street (Wirral Line)'],'Liverpool Central','James Street','Hamilton Square','Birkenhead Central','Rock Ferry','Port Sunlight','Hooton','Chester'],
+            routes:[[0,3,2],[3,5,4],[5,7,6],[0,8,7],[3,8,5,7],[8,0,3,6],[0,7,5,6],[8,1,3,7]],
+            sources:[['Merseyrail — Wirral Line timetable and network map','https://merseyrail.org/media/gyjbec5o/wirral-line-booklet-sep-26-compressed.pdf#page=1'],['Merseyrail — station list','https://www.merseyrail.org/media/rocgdyjq/wirral-line-booklet-may-26-compressed.pdf#page=20']],
+            fact:['Pociągi Wirral Line łączą stacje Liverpoolu z półwyspem Wirral, przekraczając Mersey. Hamilton Square to węzeł tras Wirral Line.','The Wirral Line connects central Liverpool to the Wirral across the Mersey. Hamilton Square is a junction for Wirral Line routes.'],card:5
+        }
+    },
+    us:{
+        city:{
+            line:['Metra · Linia BNSF, Chicago','Metra · BNSF Line, Chicago'],
+            stations:[['chicago-union','Chicago Union Station'],'Halsted','Cicero','Berwyn','Riverside','Brookfield','LaGrange Road','Naperville','Aurora'],
+            routes:[[1,0],[0,2],[2,3],[3,4],[4,5],[5,6],[6,7],[8,0,7]],
+            sources:[['Metra — BNSF Line station guide','https://metra.com/sites/default/files/inline-files/Metra%20Stations%20Guide%202023a.pdf#page=6'],['Metra — BNSF Line description','https://metra.com/sites/default/files/assets/metra_state_of_the_system_2018_reduced_2.pdf#page=118']],
+            fact:['Linia BNSF kolei Metra biegnie z Chicago Union Station na zachód do Aurory. To przykład podmiejskiej kolei obsługującej obszar Chicago.','Metra’s BNSF Line runs west from Chicago Union Station to Aurora, an example of commuter rail serving metropolitan Chicago.'],card:7
+        },
+        mountain:{
+            line:['California Zephyr · Góry Skaliste','California Zephyr · Rocky Mountains'],
+            stations:[['denver-union','Denver Union Station'],'Fraser–Winter Park','Granby','Glenwood Springs','Grand Junction','Green River (UT)','Helper','Provo','Salt Lake City (Amtrak Station)'],
+            routes:[[0,1],[1,2],[2,3],[0,4,3],[4,8,6],[8,0,4],[0,8,3],[8,1,4,6]],
+            sources:[['Amtrak — California Zephyr','https://www.amtrak.com/california-zephyr-train'],['Amtrak — Colorado stops','https://media.amtrak.com/2026/07/coloradoadasp/'],['Amtrak — California Zephyr timetable','https://content.amtrak.com/content/timetable/California%20Zephyr.pdf?pubDate=20251223#page=1']],
+            fact:['California Zephyr łączy Denver z Salt Lake City, przekraczając Góry Skaliste i prowadząc przez Glenwood Springs i Grand Junction.','The California Zephyr links Denver and Salt Lake City, crossing the Rocky Mountains via Glenwood Springs and Grand Junction.'],card:5
+        },
+        port:{
+            line:['Amtrak Cascades · Północno-zachodni Pacyfik','Amtrak Cascades · Pacific Northwest'],
+            stations:[['seattle-king-street','Seattle King Street Station'],'Tukwila','Tacoma','Olympia/Lacey Centennial Station','Centralia','Kelso/Longview','Vancouver (WA)',['portland-union','Portland Union Station']],
+            routes:[[0,2,1],[2,4,3],[4,6,5],[0,4,2],[0,7,2,6],[7,0,4,6],[2,7,4,6],[7,1,3,5]],
+            sources:[['Amtrak Cascades — stations and corridor','https://amtrakcascades.com/stations/'],['Amtrak Cascades — Seattle King Street','https://amtrakcascades.com/stations/seattle/']],
+            fact:['Amtrak Cascades łączy miasta północno-zachodniego wybrzeża USA, m.in. Seattle, Tacoma i Portland. Dworzec Seattle King Street wyróżnia wieża zegarowa.','Amtrak Cascades connects cities of the Pacific Northwest, including Seattle, Tacoma and Portland. Seattle King Street Station is notable for its clock tower.'],card:5
+        }
+    }
+});
+function railwayStation(country,entry){
+    const [identifier,name]=Array.isArray(entry)?entry:[null,entry];
+    const slug=name.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+    return {id:country+'-'+(identifier||slug),name};
+}
+const realRailwayRouteCache=new Map();
+function campaignRouteInfo(country,id,stage){
+    if(!Number.isInteger(stage)||!Object.hasOwn(realRailwayCorridors,country)||!Object.hasOwn(realRailwayCorridors[country],id))return null;
+    const key=country+':'+id+':'+stage;
+    if(realRailwayRouteCache.has(key))return realRailwayRouteCache.get(key);
+    const corridor=realRailwayCorridors[country][id],c=campaignsForCountry(country).find(x=>x.id===id);
+    if(!corridor||!c||!Number.isInteger(stage)||stage<0||stage>=c.tiers.length)return null;
+    const row=corridor.routes[stage];if(!row)return null;
+    const [origin,...destinations]=row.map(i=>railwayStation(country,corridor.stations[i]));
+    if(destinations.length!==levels[c.tiers[stage]].trains)throw Error('Railway route must name every destination');
+    const info=Object.freeze({origin:Object.freeze(origin),destinations:Object.freeze(destinations.map(Object.freeze)),name:origin.name+' → '+destinations[0].name,line:corridor.line,fact:corridor.fact,sources:corridor.sources,card:stage===corridor.card});
+    realRailwayRouteCache.set(key,info);return info;
+}
+function campaignRailwaySummary(country,id){
+    if(!Object.hasOwn(realRailwayCorridors,country)||!Object.hasOwn(realRailwayCorridors[country],id))return '';
+    const corridor=realRailwayCorridors[country][id];
+    return railwayStation(country,corridor.stations[0]).name+' → '+railwayStation(country,corridor.stations.at(-1)).name;
+}

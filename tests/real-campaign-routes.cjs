@@ -1,0 +1,72 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs/promises'),path=require('node:path'),http=require('node:http'),vm=require('node:vm');
+const {chromium}=require('playwright');
+const root=path.join(__dirname,'..');
+
+test('All 136 original campaign routes have distinct named real connections, exact train destinations and cited corridors',async()=>{
+    const source=(await Promise.all(['levels.js','countries.js','international-locomotives.js','locomotives.js','campaigns.js'].map(x=>fs.readFile(path.join(root,x),'utf8')))).join('\n');
+    const results=vm.runInNewContext(source+`\n(()=>{
+        const totals={},allIds=new Set(),stations=new Set();let cards=0;
+        for(const country of countryList){
+            selectCampaignCountry(country.id);const ids=new Set(),names=new Set();let count=0;
+            for(const campaign of campaignList){
+                const corridor=realRailwayCorridors[country.id][campaign.id];if(!corridor||corridor.routes.length!==8||corridor.line.length!==2||corridor.fact.length!==2)throw Error('Missing corridor: '+campaign.id);
+                for(let stage=0;stage<8;stage++){
+                    const meta=campaignRouteInfo(country.id,campaign.id,stage),route=campaignBoard(campaign.id,stage),key=country.id+':'+campaign.id+':'+stage;
+                    if(!meta||allIds.has(key)||names.has(meta.name))throw Error('Duplicate or absent route '+key);allIds.add(key);names.add(meta.name);count++;
+                    const expected=levels[campaign.tiers[stage]].trains;
+                    if(meta.destinations.length!==expected||route.board.services.length!==expected)throw Error('Train count '+key);
+                    if(new Set([meta.origin.id,...meta.destinations.map(x=>x.id)]).size!==expected+1)throw Error('Station duplication '+key);
+                    for(const station of [meta.origin,...meta.destinations]){
+                        if(!station.id.startsWith(country.id+'-')||!station.name||!corridor.stations.some(raw=>railwayStation(country.id,raw).name===station.name))throw Error('Unknown station '+key);stations.add(station.id);
+                    }
+                    if(!meta.name.startsWith(meta.origin.name+' → ')||!meta.sources.length||meta.sources.some(([name,url])=>!name||!url.startsWith('https://')))throw Error('Name or provenance missing '+key);
+                    if(meta.card)cards++;
+                    if(meta!==campaignRouteInfo(country.id,campaign.id,stage))throw Error('No stable cached identity');
+                }
+            }
+            totals[country.id]=count;
+        }
+        if(campaignRouteInfo('invalid','city',0)!==null||campaignRouteInfo('pl','city','0')!==null||campaignRouteInfo('pl','city',8)!==null||campaignRouteInfo('pl','__proto__',0)!==null)throw Error('Invalid identifiers not rejected');
+        return {totals,stations:stations.size,cards};
+    })()`);
+    assert.deepEqual(JSON.parse(JSON.stringify(results.totals)),{pl:88,gb:24,us:24});assert.equal(results.cards,17);assert.ok(results.stations>90,JSON.stringify(results));
+});
+
+test('Mobile real route map, origin/destinations, one-time fact card, station art and replay identities in PL/EN',{timeout:90000},async()=>{
+    const server=http.createServer(async(req,res)=>{const f=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!/^[a-z0-9.-]+\.(js|css|html)$/.test(f)){res.writeHead(404);res.end();return;}try{res.setHeader('content-type',f.endsWith('.html')?'text/html':f.endsWith('.css')?'text/css':'application/javascript');res.end(await fs.readFile(path.join(root,f)))}catch{res.end()}});
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+    const errors=[],external=[];
+    try{for(const [locale,country,stage] of [['pl-PL','pl',6],['en-GB','gb',6],['en-US','us',7]]){
+        const page=await browser.newPage({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2.5});page.on('pageerror',err=>errors.push(String(err)));await page.route('**/*',r=>{if(r.request().url().startsWith(url))return r.continue();external.push(r.request().url());return r.abort()});await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
+        assert.equal(await page.evaluate(()=>gameCountry),country);
+        await page.locator('#homeCampaigns').tap();assert.ok((await page.locator('.region-list').innerText()).includes(await page.evaluate(()=>campaignRailwaySummary(gameCountry,'city'))));
+        await page.locator('[data-campaign=city]').tap();assert.equal(await page.locator('.route-card-name').count(),8);assert.equal(await page.locator('[data-stage]:enabled').count(),1);
+        const first=await page.evaluate(()=>campaignRouteInfo(gameCountry,'city',0));assert.equal(await page.locator('[data-stage="0"] .route-card-name').innerText(),first.name);
+        if(process.env.ROUTE_SCREEN)await page.screenshot({path:process.env.ROUTE_SCREEN+'-picker-'+locale+'.png'});
+        await page.locator('[data-stage="0"]').tap();await page.locator('#namedRoute').waitFor();assert.equal((await page.locator('#namedRoute span').innerText()),first.name);
+        const grid=await page.evaluate(()=>l.grid);
+        await page.locator('#namedRoute').tap();assert.equal(await page.locator('#modalName').innerText(),first.name);assert.equal(await page.locator('.route-origin strong').innerText(),first.origin.name);assert.equal(await page.locator('.route-destination strong').innerText(),first.destinations[0].name);
+        assert.match(await page.locator('.route-disclaimer').innerText(),locale==='pl-PL'?/fikcyjne.*nie jest rozkład/i:/fictional.*not a timetable/i);
+        assert.equal(await page.locator('.route-sources a').count(),0,'unknown age must not expose external links');
+        await page.locator('.route-sources summary').tap();assert.ok((await page.locator('.route-sources').innerText()).includes(new URL(first.sources[0][1]).hostname));
+        if(process.env.ROUTE_SCREEN)await page.screenshot({path:process.env.ROUTE_SCREEN+'-fact-'+locale+'.png'});
+        await page.locator('#route-back').tap();assert.equal(await page.evaluate(()=>l.grid),grid);
+        if(process.env.ROUTE_SCREEN)await page.screenshot({path:process.env.ROUTE_SCREEN+'-board-'+locale+'.png'});
+        await page.evaluate(stage=>{for(let i=0;i<stage;i++)awardCampaign(campaignProgress,'city',i,3,200);saveCampaignProgress(campaignProgress);showHome()},stage);
+        await page.locator('#homeCampaigns').tap();await page.locator('[data-campaign=city]').tap();const prior=await page.evaluate(()=>JSON.stringify(campaignProgress));
+        await page.locator('[data-stage="'+stage+'"]').tap();await page.locator('#route-play').waitFor();
+        assert.equal(await page.evaluate(()=>JSON.stringify(campaignProgress)),prior,'fact card must not mutate progress before play');
+        const named=await page.evaluate(stage=>campaignRouteInfo(gameCountry,'city',stage),stage);assert.equal(await page.locator('#modalName').innerText(),named.name);
+        if(await page.evaluate(()=>typeof drawStationPortrait==='function'))assert.equal(await page.locator('#routePortrait').isVisible(),true);
+        if(process.env.ROUTE_SCREEN)await page.screenshot({path:process.env.ROUTE_SCREEN+'-iconic-'+locale+'.png'});
+        await page.locator('#route-play').tap();if(await page.locator('#mechanicSkip').count())await page.locator('#mechanicSkip').tap();assert.equal(await page.evaluate(()=>campaignStage),stage);const board=await page.evaluate(()=>l.grid);
+        assert.ok((await page.locator('#namedRoute').getAttribute('aria-label')).includes(named.destinations.at(-1).name));
+        await page.locator('#namedRoute').tap();assert.deepEqual(await page.locator('.route-destination strong').allTextContents(),named.destinations.map(x=>x.name));await page.locator('#route-back').tap();
+        await page.locator('#levels').tap();await page.locator('[data-campaign=city]').tap();await page.locator('[data-stage="'+stage+'"]').tap();assert.equal(await page.locator('#route-play').count(),0);assert.equal(await page.evaluate(()=>l.grid),board);
+        await page.reload();await page.locator('#home:not([hidden])').waitFor();assert.equal(await page.evaluate(()=>l.grid),board);await page.locator('#homePlay').tap();assert.equal(await page.locator('#route-play').count(),0);
+        await page.evaluate(()=>startTraining(10));assert.equal(await page.locator('#namedRoute').isHidden(),true);await page.close();
+    }assert.deepEqual(errors,[]);assert.deepEqual(external,[]);}finally{await browser.close();await new Promise(r=>server.close(r))}
+});

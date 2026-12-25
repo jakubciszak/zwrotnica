@@ -215,19 +215,21 @@ function showHome(){
     $('#homeCampaignHint').textContent=country.cities.map(tr).join(' → ');
     $('#homePlayLabel').textContent=tr(hasProgress()?'Kontynuuj':'Zagraj');
     const last=campaignProgress.last;
-    $('#homePlayHint').textContent=onlineActive()?tr('Wróć do wyzwania'):['count','run'].includes(mode)?tr('Wznów bieżącą trasę'):hasProgress()&&last?.id&&last.id!=='classic'&&campaignById(last.id)?tr(campaignCity(last.id))+' '+(Math.max(0,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)))+1)+' / 8':tr(hasProgress()?'Wróć na swoją trasę':'Twój pierwszy odjazd');
+    $('#homePlayHint').textContent=onlineActive()?tr('Wróć do wyzwania'):['count','run'].includes(mode)?tr('Wznów bieżącą trasę'):hasProgress()&&last?.id&&last.id!=='classic'&&campaignById(last.id)?(campaignRouteInfo(gameCountry,last.id,Math.max(0,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id))))?.name||tr(campaignCity(last.id))):tr(hasProgress()?'Wróć na swoją trasę':'Twój pierwszy odjazd');
     homeScreen.scrollTop=0;
     paintHomeTrain();if(homeVisits===1)animateHomeTrain();
     $('#homePlay').focus({preventScroll:true});releaseHome();
 }
 function enterGame(){homeScreen.hidden=true;gameScreen.hidden=false;}
 function resumeCurrent(){
+    const info=currentRouteInfo();
+    if(mode==='ready'&&info?.card&&!routeFactSeen(campaignId,campaignStage)){openCampaignRoute(campaignId,campaignStage,showHome);return;}
     enterGame();
     if(mode==='won'&&!onlineActive()&&!practice){
         const last=campaignProgress.last;
         if(last?.id==='classic')startClassic(Math.min(last.stage,levels.length-1));
-        else if(last&&campaignAvailable(campaignProgress,last.id))startCampaign(last.id,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)));
-        else {const next=campaignResume(campaignProgress);startCampaign(next.id,next.stage);}
+        else if(last&&campaignAvailable(campaignProgress,last.id))openCampaignRoute(last.id,Math.min(last.stage,campaignUnlocked(campaignProgress,last.id)),showHome);
+        else {const next=campaignResume(campaignProgress);openCampaignRoute(next.id,next.stage,showHome);}
     }else if(mode==='lost')retry();
     else if(mode==='won')result();
     else if(mode==='ready'&&!onlineActive())reset(level,practice,l);
@@ -513,7 +515,7 @@ function missionDetails(){
     details.push(tr('Każdy skład zdobywa 10 pkt za każde nowe pole. Kolejne okrążenia nie powiększają wyniku. Rekord zapisuje się po ukończeniu poziomu w kampanii.'));
     if(!onlineActive()||challengeConfig.rules>=2)details.push(tr('Po ukończeniu trasy otrzymasz do 600 pkt premii za małą liczbę ruchów oraz 4 pkt za każdą pełną sekundę z pierwotnego licznika pozostałą w chwili odjazdu. Dodatkowy czas z warsztatu nie zwiększa tej premii.'));
     else details.push(tr('Ten pojedynek korzysta ze starszej punktacji: przy remisie wygrywa gracz z mniejszą liczbą ruchów.'));
-    show(tr('Cele trasy'),tally()+scoreGradeSummary(mode==='won')+'<div class="rules">'+details.map(t=>'<p>'+t+'</p>').join('')+'</div>'+
+    show(tr('Cele trasy'),(currentRouteInfo()?routeManifest(currentRouteInfo())+'<p class="route-disclaimer">'+routeDisclaimer()+'</p>':'')+tally()+scoreGradeSummary(mode==='won')+'<div class="rules">'+details.map(t=>'<p>'+t+'</p>').join('')+'</div>'+
         (onlineActive()?'<p>'+tr('Wynik wyzwania trafia do rankingu online.')+'</p>':practice?tr('<p>Trening bez zapisu</p>'):tr('<p>Rekord poziomu <strong>')+stageBest()+tr(' pkt</strong></p>'))+
         (!onlineActive()&&mechanicsForRun().length?choice('missionMechanics',guideLang(lessonText('Pokaż instruktaże','Show mechanic guides')),false):'')+choice('back',tr('Wróć do gry')));
     $('#back').onclick=dismiss;
@@ -635,14 +637,14 @@ function reset(n=level,training=practice,boardData=null){
     $('#dispatch').hidden=fleet.length===1;
     $('#queue').innerHTML=fleet.map(f=>'<span id="car'+f.id+'" class="car"></span>').join('');
     $('#levelLabel').textContent=stageName();
-    updateQueue();
+    updateNamedRoute();updateQueue();
     rotated.clear();
     terrain=fixedBoard(l,tiles,n,portrait,currentTheme());
     focused=l.start*l.w;
     lettering($('#num'),pad(stageIndex()+1),'#fff3d3');
     lettering($('#total'),'/'+stageCount(),'#a6b8d2');
     $('#levels').title=tr('Plansza ')+l.w+' × '+l.h+' · '+tr('Kampanie i trening');
-    $('#levels').setAttribute('aria-label',stageName()+' '+(stageIndex()+1)+' / '+stageCount()+'. '+$('#levels').title);
+    $('#levels').setAttribute('aria-label',stageName()+' '+(stageIndex()+1)+' / '+stageCount()+'. '+(currentRouteInfo()?.name||'')+' '+$('#levels').title);
     updateNumbers();
     syncPlayback();layout();defaultTip();action();timer();paint();
     maybeMechanicIntro();
@@ -1440,13 +1442,14 @@ function updateQueue(){
         const e=$('#car'+f.id);
         const braking=f.shieldStopped||operationHolds(f)||hasWorkshop('brake')&&elapsed<f.brakeUntil;
         const status=f.arrived?'done':!f.launched?'waiting':braking?'braking':'active';
+        const station=currentRouteInfo()?.destinations[f.id]?.name;
         const manual=portDispatchMode()&&!f.launched,dispatch=manual?portDispatchStatus(f):null;
         const label=f.arrived?'✓':braking?'Ⅱ':manual?(dispatch.ready?'▶':dispatch.state==='spacing'?dispatch.wait+'s':'·'):!f.launched?Math.ceil(f.release-elapsed)+'s':'';
         if(e.dataset.state===status+label)continue;
         e.className='car '+status;
         e.dataset.state=status+label;
         e.innerHTML=f.letter+(f.cargo||f.missionCargo?' ▣':'')+(label?'<small>'+label+'</small>':'');
-        e.setAttribute('aria-label',tr('Pociąg ')+f.letter+(f.cargo||f.missionCargo?tr(' z ładunkiem'):'')+(f.arrived?tr(' na stacji'):braking?tr(' zatrzymany'):f.launched?tr(' w trasie'):manual?(dispatch.ready?tr(' gotowy do ręcznego odjazdu'):tr(' czeka na ręczny odjazd')):tr(' odjazd po ')+label));
+        e.setAttribute('aria-label',tr('Pociąg ')+f.letter+(station?' · '+station:'')+(f.cargo||f.missionCargo?tr(' z ładunkiem'):'')+(f.arrived?tr(' na stacji'):braking?tr(' zatrzymany'):f.launched?tr(' w trasie'):manual?(dispatch.ready?tr(' gotowy do ręcznego odjazdu'):tr(' czeka na ręczny odjazd')):tr(' odjazd po ')+label));
     }
 }
 function advance(dt){
@@ -1673,6 +1676,26 @@ function drawBridge(g,x,y){
     }
     g.restore();
 }
+function paintStationNames(g,w,ay){
+    const info=currentRouteInfo();if(!info)return;
+    function plate(x,y,text,color){
+        g.save();g.translate(round(x),round(y));if(portrait)g.rotate(-PI/2);
+        g.font='bold 11px sans-serif';g.textAlign='center';g.textBaseline='middle';
+        const max=portrait?92:80;let name=text;
+        while(name.length>2&&g.measureText(name).width>max-8)name=name.slice(0,name.endsWith('…')?-2:-1)+'…';
+        const width=Math.ceil(g.measureText(name).width)+8;
+        box(g,ink,-width/2,-7,width,14);box(g,color,-width/2+1,-6,width-2,12);
+        g.fillStyle='#fff4d8';g.fillText(name,0,.5);g.restore();
+    }
+    const short=station=>station.name.replace(/^(Warszawa|Kraków|Wrocław|Poznań|Szczecin|Gdynia|London|Chicago|Denver|Seattle|Portland|Liverpool) /,'').replace(/ International$| Station$| \(Wirral Line\)$/,'');
+    // In portrait, place the departure plate beside the starting engine, not
+    // behind it; the terminal plates sit above the controller-safe margin.
+    plate(portrait?-50:-42,portrait?ay+(ay>l.h*S/2?-58:58):ay-30,short(info.origin),'#2d4258');
+    for(const f of fleet){const station=info.destinations[f.id];if(!station)continue;
+        const by=(f.route.end+.5)*S;
+        plate(portrait?w+55:w+44,portrait?by:by+13,(fleet.length>1?letters[f.id]+' · ':'')+short(station),fleetColors[f.id][1]);
+    }
+}
 function paint(){
     const g=ctx(game),w=l.w*S,h=l.h*S;
     const ay=(l.start+.5)*S;
@@ -1737,6 +1760,7 @@ function paint(){
     }
     signal(g,-14,ay-12,mode==='run'||mode==='won'||solved());
     for(const f of fleet)if(f.launched)drawTrain(g,f);
+    paintStationNames(g,w,ay);
     g.restore();
 }
 function drawTrain(g,f){
@@ -1873,16 +1897,16 @@ function campaignMapNode(c){
         '<span class="map-node-label"><strong>'+tr(place.city)+'</strong><span>'+tr(region)+' · '+routes.length+'/'+c.tiers.length+'</span></span></button>';
 }
 function campaignRegionCard(c,i){
-    const detail=polishRegionDetails[c.id],routes=campaignRoutes(campaignProgress,c.id);
+    const detail=gameCountry==='pl'?polishRegionDetails[c.id]:null,routes=campaignRoutes(campaignProgress,c.id);
     const available=campaignAvailable(campaignProgress,c.id),complete=routes.length===c.tiers.length;
-    return '<button class="region-card '+(complete?'region-complete':available?'region-open':'region-locked')+'" data-region="'+c.id+'" '+(available?'':'disabled')+'><span class="region-number" aria-hidden="true">'+(complete?'✓':i+1)+'</span><span class="region-info"><strong>'+tr(detail.region)+'</strong><small>'+tr(detail.route)+'</small></span><span class="region-count">'+routes.length+'/'+c.tiers.length+' '+(available?'':'🔒')+'</span></button>';
+    return '<button class="region-card '+(complete?'region-complete':available?'region-open':'region-locked')+'" data-region="'+c.id+'" '+(available?'':'disabled')+'><span class="region-number" aria-hidden="true">'+(complete?'✓':i+1)+'</span><span class="region-info"><strong>'+tr(detail?.region||c.name)+'</strong><small>'+routeEscape(campaignRailwaySummary(gameCountry,c.id))+'</small></span><span class="region-count">'+routes.length+'/'+c.tiers.length+' '+(available?'':'🔒')+'</span></button>';
 }
 function campaignMap(){
     const pl=gameCountry==='pl',map=internationalCountryMaps[gameCountry];
     const open=pl?campaignList.map(c=>campaignAvailable(campaignProgress,c.id)):[campaignPrerequisites(campaignProgress,'mountain'),campaignPrerequisites(campaignProgress,'port')];
     const art=renderInternationalMap(gameCountry,campaignList.map(campaignMapNode).join(''),open,tr);
     const legend='<p class="map-note">'+tr('Ukończ 8 tras, aby odblokować kolejny region.')+'<br><span class="map-key map-key-open"></span> '+tr('Odblokowana')+' &nbsp; <span class="map-key map-key-locked"></span> '+tr('Zablokowana')+'</p>';
-    if(!pl)return art+legend;
+    if(!pl)return art+legend+'<p class="map-note">'+routeDisclaimer()+'</p><div class="region-list">'+campaignList.map(campaignRegionCard).join('')+'</div>';
     // The thin Hel peninsula is accurately present in the full country outline;
     // an enlarged inset shows its geography even on the smallest phones.
     const inset='<div class="hel-inset"><svg viewBox="150 13 29 27" aria-hidden="true"><rect x="150" y="13" width="29" height="27" fill="#26475e"/><path d="'+map.outline+'" fill="#557c61" stroke="#d1c990" stroke-width=".2"/><path d="'+map.tracks[2]+'" fill="none" stroke="#ffcf61" stroke-width=".35"/><circle cx="'+map.hel[0]+'" cy="'+map.hel[1]+'" r=".45" fill="#ffefb9"/></svg><div><strong>'+tr('Półwysep Helski')+'</strong><small>Gdynia → Hel</small></div></div>';
@@ -1950,27 +1974,67 @@ function showRegionPostcard(id,{celebrate=false,play=()=>campaignPicker(id),back
         choice('postcard-back',postcardLabel('Wróć','Back'),false),back);
     paintPostcards();$('#postcard-play').onclick=play;$('#postcard-back').onclick=back;
 }
+// Named route facts are local presentation only, never achievements or sync.
+const routeFactsKey='zwrotnica:real-route-facts:v1';
+function seenRouteFacts(){try{const value=JSON.parse(localStorage.getItem(routeFactsKey)||'[]');return new Set(Array.isArray(value)?value.filter(k=>typeof k==='string'):[]);}catch{return new Set()}}
+function routeFactSeen(id,stage){return seenRouteFacts().has(gameCountry+':'+id+':'+stage);}
+function rememberRouteFact(id,stage){try{const seen=seenRouteFacts();seen.add(gameCountry+':'+id+':'+stage);localStorage.setItem(routeFactsKey,JSON.stringify([...seen].slice(-136)));}catch{}}
+const routeLanguage=()=>gameLanguage==='pl'?0:1;
+function routeEscape(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);}
+const routeDisclaimer=()=>tr('Prawdziwe stacje i połączenia kolejowe. Układ torów, zadania i pociągi na planszy są fikcyjne. To nie jest rozkład jazdy ani gwarancja bezpośredniego połączenia.');
+function currentRouteInfo(){return campaignId&&!practice&&!onlineActive()?campaignRouteInfo(gameCountry,campaignId,campaignStage):null;}
+function routeManifest(info){return '<div class="route-manifest"><div class="route-origin"><span>'+tr('Początek trasy')+'</span><strong>'+routeEscape(info.origin.name)+'</strong></div>'+info.destinations.map((station,i)=>'<div class="route-destination"><span class="route-train-letter" data-train-letter="'+letters[i]+'">'+letters[i]+'</span><strong>'+routeEscape(station.name)+'</strong></div>').join('')+'</div>';}
+function routeSources(info){
+    const allow=location.hostname!=='appassets.androidplatform.net'&&window.SwitchyardOnline?.externalAllowed?.();
+    return '<details class="route-sources"><summary>'+tr('Źródła kolejowe')+' ('+info.sources.length+')</summary>'+info.sources.map(([label,url])=>'<p>'+(allow?'<a href="'+routeEscape(url)+'" target="_blank" rel="noopener noreferrer">'+routeEscape(label)+'</a>':routeEscape(label))+'<small>'+routeEscape(new URL(url).hostname)+'</small></p>').join('')+'</details>';
+}
+function routeFact(info,{play=null,back=dismiss}={}){
+    const withPortrait=typeof drawStationPortrait==='function'?[...info.destinations,info.origin].map(station=>({station,art:drawStationPortrait(station.id)})).find(x=>x.art):null;
+    show(info.name,'<div class="real-route-fact"><div class="route-line">'+routeEscape(info.line[routeLanguage()])+'</div>'+
+        (withPortrait?'<figure class="route-portrait"><canvas id="routePortrait" aria-hidden="true"></canvas><figcaption>'+routeEscape(withPortrait.station.name)+' · '+tr('Ilustracja inspirowana dworcem')+'</figcaption></figure>':'')+
+        routeManifest(info)+'<p class="route-fact-text">'+routeEscape(info.fact[routeLanguage()])+'</p><p class="route-disclaimer">'+routeDisclaimer()+'</p>'+routeSources(info)+'</div>'+
+        (play?choice('route-play',tr('Ruszaj na trasę')):'')+choice('route-back',tr('Wróć'),false),back);
+    if(withPortrait){const canvas=$('#routePortrait');canvas.width=withPortrait.art.width;canvas.height=withPortrait.art.height;ctx(canvas).drawImage(withPortrait.art,0,0)}
+    if(play)$('#route-play').onclick=play;
+    $('#route-back').onclick=back;
+}
+function openCampaignRoute(id,stage,back=()=>campaignPicker(id)){
+    const info=campaignRouteInfo(gameCountry,id,stage);
+    if(!info||!campaignAvailable(campaignProgress,id)||stage>campaignUnlocked(campaignProgress,id))return;
+    if(info.card&&!routeFactSeen(id,stage))routeFact(info,{play:()=>{rememberRouteFact(id,stage);startCampaign(id,stage);},back});
+    else startCampaign(id,stage);
+}
+function updateNamedRoute(){
+    const info=currentRouteInfo(),button=$('#namedRoute');
+    button.hidden=!info;$('#hud').classList.toggle('has-named-route',!!info);
+    if(!info)return;
+    button.querySelector('span').textContent=info.name+(info.destinations.length>1?' · +'+(info.destinations.length-1):'');
+    const description=tr('Początek trasy')+': '+info.origin.name+'. '+info.destinations.map((destination,i)=>letters[i]+': '+destination.name).join(' · ');
+    button.title=description;button.setAttribute('aria-label',description+' · '+tr('Informacje o trasie'));
+    button.onclick=()=>routeFact(info);
+}
+
 function campaignPicker(id,back=picker){
     if(!campaignAvailable(campaignProgress,id))return;
     const c=campaignById(id);
     const routes=campaignRoutes(campaignProgress,id);
     const unlocked=campaignUnlocked(campaignProgress,id);
     const buttons=c.tiers.map((tier,stage)=>{
-        const enabled=stage<=unlocked,result=routes[stage],selected=campaignId===id&&campaignStage===stage;
+        const enabled=stage<=unlocked,result=routes[stage],selected=campaignId===id&&campaignStage===stage,info=campaignRouteInfo(gameCountry,id,stage);
         return '<button class="key '+(selected?'gold':result?'passed':'')+'" data-stage="'+stage+'" '+(enabled?'':'disabled')+
-            ' aria-label="'+tr('Poziom ') +(stage+1)+(result?tr('. Gwiazdki: ')+result.stars:'')+'">'+
+            ' aria-label="'+tr('Poziom ') +(stage+1)+(result?tr('. Gwiazdki: ')+result.stars:'')+' · '+routeEscape(info.name)+'">'+
             (enabled?pad(stage+1)+(result?'<span class="stars">'+'★'.repeat(result.stars)+'</span>':''):'<canvas data-icon="lock"></canvas>')+
-            '<span class="size">'+levels[tier].w+'×'+levels[tier].h+'</span>'+(result?'<span class="record">'+result.points+tr(' pkt</span>'):'')+'</button>';
+            '<strong class="route-card-name">'+routeEscape(info.name)+'</strong><span class="size">'+levels[tier].w+'×'+levels[tier].h+(info.destinations.length>1?' · '+info.destinations.length+' '+tr('pociągi'):'')+'</span>'+(result?'<span class="record">'+result.points+tr(' pkt</span>'):'')+'</button>';
     }).join('');
-    const detail=gameCountry==='pl'?polishRegionDetails[id]:null;
-    show(tr(campaignCity(id))+' · '+tr(detail?.region||c.name),'<div class="campaign-hero campaign-'+id+'"><span aria-hidden="true">'+c.icon+'</span><p>'+tr(c.description)+'</p></div>'+(detail?'<div class="region-fact"><strong>'+tr(detail.route)+'</strong><p>'+tr(detail.fact)+'</p></div>':'')+
+    const detail=gameCountry==='pl'?polishRegionDetails[id]:null,railway=campaignRouteInfo(gameCountry,id,0);
+    show(tr(campaignCity(id))+' · '+tr(detail?.region||c.name),'<div class="campaign-hero campaign-'+id+'"><span aria-hidden="true">'+c.icon+'</span><p>'+tr(c.description)+'</p></div>'+'<div class="region-fact"><strong>'+routeEscape(railway.line[routeLanguage()])+'</strong><p>'+routeEscape(campaignRailwaySummary(gameCountry,id))+'</p>'+(detail?'<p>'+tr(detail.fact)+'</p>':'')+'<p class="route-disclaimer">'+routeDisclaimer()+'</p></div>'+
         postcardPreview(id)+'<div id="pick" class="campaign-pick">'+buttons+'</div><p>'+tr('Ukończone trasy: ') +routes.length+'/'+c.tiers.length+'</p>'+
         '<p>'+tr(campaignPrerequisites(campaignProgress,id)?'Każda plansza odblokowuje następną. Powtórz ją, żeby zdobyć więcej gwiazdek lub punktów.':'Dostępne ukończone trasy. Wróć po ukończeniu poprzednich kampanii, aby odblokować kolejne.')+'</p>'+
         choice('resume-stage',routes.length===c.tiers.length||!campaignPrerequisites(campaignProgress,id)?tr('Powtórz ostatnią trasę'):tr('Graj dalej'))+
         choice('go-map',tr('Mapa kampanii'),false),back);
-    modal.querySelectorAll('[data-stage]').forEach(button=>button.onclick=()=>startCampaign(id,Number(button.dataset.stage)));
+    modal.querySelectorAll('[data-stage]').forEach(button=>button.onclick=()=>openCampaignRoute(id,Number(button.dataset.stage),()=>campaignPicker(id,back)));
     paintPostcards();if($('#region-postcard'))$('#region-postcard').onclick=()=>{const reopen=()=>campaignPicker(id,back);showRegionPostcard(id,{play:reopen,back:reopen});};
-    $('#resume-stage').onclick=()=>startCampaign(id,unlocked);
+    $('#resume-stage').onclick=()=>openCampaignRoute(id,unlocked,()=>campaignPicker(id,back));
     $('#go-map').onclick=back;
 }
 function collectionType(model){return tr({steam:'Parowóz',diesel:'Spalinowóz',electric:'Elektrowóz',hybrid:'Spalinowo-elektryczna dwutrakcyjna'}[model.type])}
@@ -2229,10 +2293,10 @@ function result(){
         const c=$('#engine');c.width=60;c.height=40;ctx(c).drawImage(engineArt(culprit,0),0,0);
     }
     paintPostcards();
-    const openNewRegion=id=>showRegionPostcard(id,{celebrate:true,play:()=>startCampaign(id,campaignUnlocked(campaignProgress,id)),back:result});
+    const openNewRegion=id=>showRegionPostcard(id,{celebrate:true,play:()=>openCampaignRoute(id,campaignUnlocked(campaignProgress,id),result),back:result});
     if($('#discover-new-region'))$('#discover-new-region').onclick=()=>openNewRegion(newRegion);
-    if($('#next-campaign'))$('#next-campaign').onclick=()=>newRegions.includes(nextRegion.id)&&!postcardSeen(nextRegion.id)?openNewRegion(nextRegion.id):startCampaign(nextRegion.id,campaignUnlocked(campaignProgress,nextRegion.id));
-    if($('#next'))$('#next').onclick=()=>campaignId?startCampaign(campaignId,campaignStage+1):startClassic(level+1);
+    if($('#next-campaign'))$('#next-campaign').onclick=()=>newRegions.includes(nextRegion.id)&&!postcardSeen(nextRegion.id)?openNewRegion(nextRegion.id):openCampaignRoute(nextRegion.id,campaignUnlocked(campaignProgress,nextRegion.id),result);
+    if($('#next'))$('#next').onclick=()=>campaignId?openCampaignRoute(campaignId,campaignStage+1,result):startClassic(level+1);
     if($('#browse'))$('#browse').onclick=()=>picker(result);
     if($('#again'))$('#again').onclick=retry;
     $('#content').insertAdjacentHTML('beforeend',choice('result-home',tr('Menu główne'),false));
