@@ -446,7 +446,7 @@ function streetCars(g,board,road,traffic,below){
 // independent colored flag/arrival badge continues to identify each train.
 const stationArchitecture=Object.freeze({
     'pl-warszawa-centralna':'centralna','pl-warszawa-wschodnia':'wschodnia','pl-gdynia-glowna':'gdynia',
-    'pl-wroclaw-glowny':'wroclaw','pl-zakopane':'zakopane','gb-london-st-pancras':'pancras',
+    'pl-wroclaw-glowny':'wroclaw','pl-zakopane':'zakopane','pl-wolsztyn':'wolsztyn','gb-london-st-pancras':'pancras',
     'gb-glasgow-queen-street':'glasgow','gb-liverpool-lime-street':'liverpool',
     'us-chicago-union':'chicago','us-denver-union':'denver','us-seattle-king-street':'seattle','us-portland-union':'portland'
 });
@@ -494,6 +494,18 @@ function stationFacade(id){
             for(let x=42;x<103;x+=11)window(x,49,8,33);for(let x of [37,51,65,79,93,103])pilaster(x,46,51,4);
             B(edge,43,83,54,19);B(glass,45,85,50,15);for(let x=46;x<95;x+=10)B(stoneHi,x,84,2,17);
             B(edge,47,37,46,5);B('#676e75',49,38,42,3);B(stoneHi,8,99,124,3);break;
+        }
+        case 'wolsztyn': { // Modernist rail/bus station rebuilt 2019–2020: white block, black-red canopies and freestanding clock tower.
+            const white='#e1ddd2',whiteHi='#fff2d6',whiteLo='#b6b8b2',black='#343342',red='#b9473d';
+            wall(20,37,77,65,white,whiteHi,whiteLo);B(edge,18,35,81,4);B(whiteHi,20,36,77,1);
+            for(let x=28;x<94;x+=12){window(x,46,9,20,'#a5a9a8');B(glassHi,x+1,48,5,4);}
+            B(edge,26,70,66,29);B(glass,28,72,62,25);for(let x=30;x<90;x+=12){B(black,x,71,2,27);B(glassHi,x+2,74,7,8);}
+            // Angular continuous canopy connecting the glass hall to the bus shelter.
+            P(edge,7,67,100,67,132,75,137,86,7,86);P(black,9,69,100,69,131,77,134,83,9,83);B(red,10,81,123,2);
+            wall(99,85,33,18,black,'#68666d','#262a37');for(let x=103;x<131;x+=8)window(x,87,7,13,'#c7c7ba');B(red,118,86,5,15);
+            for(let x of [11,33,72,97,131]){B(edge,x,85,4,17);B('#777984',x+1,86,1,15);}
+            wall(7,22,12,80,black,'#6e717b','#262835');B(edge,5,19,16,6);B(black,6,20,14,4);clock(13,30,5);B(red,10,42,6,2);
+            B(edge,37,65,39,5);B('#4c5158',39,66,35,3);B(whiteHi,44,67,25,1);B(whiteLo,21,99,75,3);break;
         }
         case 'wroclaw': { // Castle-like neo-Gothic ochre facade, crenellated parapets and paired turrets.
             const gold='#c78a4c',goldHi='#edc17a',goldLo='#a36446';
@@ -582,6 +594,7 @@ function drawStationPortrait(stationId){
         centralna:['#83aabf','#b9d1cf','#dcd8bb','#a3acaa','#738990','#5f777d','city'],
         wschodnia:['#dfa98a','#e8c2a0','#f4e0b0','#9e9690','#867b86','#685c69','brick'],
         gdynia:['#6d9db3','#a9c8d0','#d3ded0','#a2b3a5','#6a99a2','#5e7882','coast'],
+        wolsztyn:['#9abccc','#c4d8cb','#e3dfbb','#a6b0a1','#7f9e87','#5a7d6a','river'],
         wroclaw:['#a8b8c2','#c9cebf','#e7d8b0','#aa9e8d','#978e85','#776d70','old-town'],
         zakopane:['#85b9cb','#b4d7d4','#dfede3','#a6b0a2','#78998e','#557968','tatras'],
         pancras:['#7e94a9','#b1b8c0','#e3c9ad','#9e8d86','#868291','#645867','brick'],
