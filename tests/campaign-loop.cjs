@@ -38,7 +38,7 @@ test('Actual campaign board: shortcut, forward detour and full loop are playable
             for(const [i,{need}] of corrections())to(i,need);
             if(repeat){const laps=fleet[d.train].log.filter(e=>e.i===d.right).length;if(laps===1&&!occupied.has(d.right))to(d.right,d.exit);}
             const next=nextPortDispatch();if(next&&fleet[next.id-1].arrived&&portDispatchStatus(next).ready)manualDispatch();
-            if(operation&&['waiting','ready'].includes(operation.phase))document.querySelector('#operationAction').click();
+            if(operation&&['waiting','ready'].includes(operation.phase)&&(operation.kind!=='station'||operation.phase==='ready'||elapsed+1e-8>=operation.openFrom))document.querySelector('#operationAction').click();
             advance(.025);
           }
           const f=fleet[d.train];return {mode,issue,fields:f.passed.size,points:points().total,grade:rating(),reference:scoreReference.total,base:basePoints().total,chosen:f.chosen===f.route.loopAlternative?'loop':f.chosen===f.route.alternative?'detour':'direct',expected:f.route.loopAlternative.path.length,visited:f.log.length};
