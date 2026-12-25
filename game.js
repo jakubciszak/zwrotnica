@@ -1704,14 +1704,17 @@ function paint(){
     }
     if(streetTraffic)streetCars(g,l,operation.road,streetTraffic,false);
     trestle(g,-73,ay,73);
+    const route=campaignId&&!onlineActive()&&!practice&&typeof campaignRouteInfo==='function'?campaignRouteInfo(gameCountry,campaignId,campaignStage):null;
     for(const f of fleet){
         const by=(f.route.end+.5)*S;
         trestle(g,w,by,72);
         g.save();
+        const stationId=route?.destinations?.[f.id]?.id;
+        const depot=stationId&&Object.hasOwn(stationArchitecture,stationId)?stationSprite(stationId,f.id):depots[f.id];
         if(portrait){
             g.translate(w+50,by);
-            g.rotate(-PI/2);g.drawImage(depots[f.id],-35,-49,66,63);
-        }else g.drawImage(depots[f.id],w+5,by-65);
+            g.rotate(-PI/2);g.drawImage(depot,-35,-49,66,63);
+        }else g.drawImage(depot,w+5,by-65);
         g.restore();
         if(fleet.length>1){
             if(portrait)badge(g,w+40,by-21,f.id,f.arrived);

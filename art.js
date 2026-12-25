@@ -440,3 +440,200 @@ function streetCars(g,board,road,traffic,below){
         g.restore();
     }
 }
+
+// Original pixel-art interpretations of real station exteriors (sources in
+// docs/station-architecture.md). Architecture has its own palette; the board's
+// independent colored flag/arrival badge continues to identify each train.
+const stationArchitecture=Object.freeze({
+    'pl-warszawa-centralna':'centralna','pl-warszawa-wschodnia':'wschodnia','pl-gdynia-glowna':'gdynia',
+    'pl-wroclaw-glowny':'wroclaw','pl-zakopane':'zakopane','gb-london-st-pancras':'pancras',
+    'gb-glasgow-queen-street':'glasgow','gb-liverpool-lime-street':'liverpool',
+    'us-chicago-union':'chicago','us-denver-union':'denver','us-seattle-king-street':'seattle','us-portland-union':'portland'
+});
+const stationFacadeCache=new Map(),stationBoardCache=new Map(),stationPortraitCache=new Map();
+function stationFacade(id){
+    if(!Object.hasOwn(stationArchitecture,id))return null;
+    if(stationFacadeCache.has(id))return stationFacadeCache.get(id);
+    const c=make(140,112),g=ctx(c),kind=stationArchitecture[id];
+    const edge='#282638',stone='#d7c8aa',stoneHi='#f1e2c5',stoneLo='#ad9880',brick='#ad5944',brickHi='#d98155',brickLo='#793c3e',glass='#355d75',glassHi='#79afbb',glassLo='#243e56',roof='#45505e';
+    const B=(col,x,y,w,h)=>box(g,col,x,y,w,h),P=(col,...coords)=>poly(g,col,...coords);
+    function wall(x,y,w,h,body,hi,lo){B(edge,x,y,w,h);B(body,x+2,y+2,w-4,h-4);B(hi,x+2,y+2,w-5,2);B(lo,x+w-5,y+4,3,h-6);B(lo,x+2,y+h-5,w-4,3);}
+    function band(x,y,w,col=stone){B(edge,x,y,w,5);B(col,x+1,y+1,w-2,2);B(stoneLo,x+1,y+3,w-2,1);}
+    function window(x,y,w,h,trim=stoneHi){B(edge,x,y,w,h);B(trim,x+1,y+1,w-2,1);B(glass,x+1,y+2,w-2,h-3);B(glassHi,x+1,y+2,w-2,2);B(glassLo,x+w-3,y+4,2,h-5);B(trim,x+Math.floor(w/2),y+3,1,h-4);B(trim,x,y+h,w,1);}
+    function arch(x,y,w,h,trim=stoneHi,point=false){const m=Math.floor(w/2),r=point?Math.min(m,7):Math.min(m,5);for(let i=0;i<r;i++){const d=point?r-i:Math.max(0,Math.floor(r-Math.sqrt(Math.max(0,r*r-(r-i)*(r-i)))));B(edge,x+d,y+i,w-d*2,1);}B(edge,x,y+r,w,h-r);for(let i=1;i<r;i++){const d=point?r-i:Math.max(0,Math.floor(r-Math.sqrt(Math.max(0,r*r-(r-i)*(r-i)))));B(trim,x+d+1,y+i,w-d*2-2,1);}B(trim,x+1,y+r,w-2,h-r-1);B(glass,x+3,y+r,w-6,h-r-2);B(glassHi,x+3,y+r,w-6,2);B(glassLo,x+w-5,y+r+2,2,h-r-4);B(trim,x+m,y+r,1,h-r);}
+    function clock(x,y,r){oval(g,edge,x,y,r+2);oval(g,stoneLo,x,y,r+1);oval(g,'#fff0c1',x,y,r);B(edge,x,y-r+2,1,r-1);B(edge,x,y,r-2,1);B(edge,x-1,y+r-2,2,1);}
+    function pitched(x,y,w,h,col=roof){const m=x+Math.floor(w/2);P(edge,x,y+h,m,y,x+w,y+h);P(col,x+4,y+h-2,m,y+3,x+w-4,y+h-2);P('#647280',x+4,y+h-2,m,y+3,m+1,y+7,x+11,y+h-2);B(edge,x-2,y+h,w+5,3);}
+    function pilaster(x,y,h,w=5){B(edge,x,y,w,h);B(stoneHi,x+1,y+2,Math.max(1,w-2),h-4);B(stoneLo,x+w-2,y+2,1,h-4);B(stone,x-1,y,w+2,3);B(stoneLo,x-1,y+h-3,w+2,3);}
+    // Plinth below every building; neutral trim instead of repainting historic masonry.
+    B(edge,5,101,130,7);B('#756e70',7,102,126,4);B('#b8ab94',8,102,124,1);
+    switch(kind){
+        case 'centralna': { // Broad floating late-modernist roof over a glazed hall.
+            wall(17,57,106,46,'#c4c4bd','#e7e6d7','#9aa4a5');
+            B(edge,20,50,100,35);B(glass,22,52,96,31);B(glassHi,22,53,96,5);
+            for(let x=23;x<119;x+=10){B('#a3b6b5',x,51,2,34);B(glassLo,x+5,58,5,24);B(glassHi,x+1,58,3,7);}
+            // Polygonal canopy underside, thin freestanding steel supports.
+            P(edge,3,47,19,30,121,30,137,47,130,58,10,58);P('#e1ded1',7,46,22,33,118,33,133,46,128,50,12,50);
+            P('#a9acaa',8,48,132,48,128,55,12,55);B('#f8ebd3',12,47,116,2);
+            for(let x of [19,45,95,119]){B(edge,x,55,3,43);B('#e6dfc9',x+1,56,1,40);}
+            B(edge,51,60,37,8);B('#294b68',52,61,35,6);B(glassHi,55,63,29,1);B('#f0e2bd',55,65,21,1);
+            for(let x=43;x<=88;x+=8)window(x,83,8,18);B(stoneHi,18,98,104,3);break;
+        }
+        case 'wschodnia': { // Lubelska suburban hall: long glass facade under the distinctive folded canopy.
+            wall(12,65,116,39,'#b5b4aa','#dfded3','#8d9496');
+            B(edge,16,50,108,43);B(glass,18,52,104,39);for(let x=18;x<122;x+=9){B('#a6b0af',x,51,2,42);B(glassHi,x+2,54,5,9);B(glassLo,x+5,70,3,20);}
+            P(edge,3,52,27,34,49,46,70,34,91,46,113,34,137,52,137,58,3,58);
+            P('#e5dfce',7,52,27,38,49,50,70,38,91,50,113,38,133,52,133,54,7,54);B('#acb2ae',6,55,128,2);
+            for(let x=29;x<115;x+=20)pilaster(x,56,43,3);for(let x=42;x<96;x+=9)window(x,84,8,18);
+            B(edge,47,66,46,7);B('#2c5972',48,67,44,5);break;
+        }
+        case 'gdynia': { // Postwar modernist/classical symmetry, central tall glazed entrance, low wings.
+            wall(7,55,126,49,'#c6c3b4','#e6dec6','#a2a19a');wall(32,32,76,71,'#dad0b9','#f3e7d0','#ada795');
+            band(30,31,80);band(5,54,27);band(108,54,27);band(31,43,78,'#b9b7aa');
+            for(let x=14;x<30;x+=8)window(x,64,6,14);for(let x=111;x<130;x+=8)window(x,64,6,14);
+            for(let x=14;x<30;x+=8)window(x,85,6,15);for(let x=111;x<130;x+=8)window(x,85,6,15);
+            for(let x=42;x<103;x+=11)window(x,49,8,33);for(let x of [37,51,65,79,93,103])pilaster(x,46,51,4);
+            B(edge,43,83,54,19);B(glass,45,85,50,15);for(let x=46;x<95;x+=10)B(stoneHi,x,84,2,17);
+            B(edge,47,37,46,5);B('#676e75',49,38,42,3);B(stoneHi,8,99,124,3);break;
+        }
+        case 'wroclaw': { // Castle-like neo-Gothic ochre facade, crenellated parapets and paired turrets.
+            const gold='#c78a4c',goldHi='#edc17a',goldLo='#a36446';
+            wall(6,54,128,50,gold,goldHi,goldLo);wall(46,32,48,72,gold,goldHi,goldLo);
+            for(let x of [15,43,85,113]){wall(x,37,13,65,gold,goldHi,goldLo);for(let xx=x;xx<x+13;xx+=5)B(edge,xx,32,3,6);for(let xx=x+1;xx<x+13;xx+=5)B(goldHi,xx,33,2,4);arch(x+3,46,7,16,goldHi,true);}
+            for(let x=7;x<134;x+=7){B(edge,x,50,4,5);B(goldHi,x+1,51,2,4);}for(let x=47;x<94;x+=7){B(edge,x,28,4,5);B(goldHi,x+1,29,2,4);}
+            band(6,64,128,goldHi);band(46,43,48,goldHi);
+            for(let x of [8,29,101,124])arch(x,72,8,22,goldHi,true);
+            for(let x of [52,65,78])arch(x,49,11,26,goldHi,true);arch(54,79,32,25,goldHi,true);clock(70,38,5);
+            B(goldHi,7,98,126,3);break;
+        }
+        case 'zakopane': { // Original masonry two-storey main block, lower side wing, tiled pitched roofs.
+            const plaster='#ead9ae';wall(9,65,122,39,plaster,'#f8eaca','#b5a080');wall(14,48,66,56,plaster,'#faf0d0','#b9a17c');
+            pitched(7,28,80,23,'#a65540');pitched(78,49,61,19,'#9b4e3e');
+            for(let x of [20,39,58]){window(x,54,12,16,'#f5e5c4');window(x,77,12,20,'#f5e5c4');}
+            for(let x of [86,101,116])window(x,76,11,21,'#f5e5c4');B(edge,40,81,15,23);B('#663e30',42,83,11,19);B(glassHi,44,84,7,7);
+            B('#d4bd96',15,72,64,2);B(edge,77,71,49,7);B('#405a64',78,72,47,5);B('#e8d9b1',84,73,35,2);break;
+        }
+        case 'pancras': { // Gothic Revival former hotel: brick gables, spires, huge asymmetric clock tower.
+            wall(10,55,120,49,brick,brickHi,brickLo);wall(18,36,82,69,brick,brickHi,brickLo);
+            for(let x of [19,47,75]){pitched(x-4,17,28,25,roof);wall(x,40,20,62,brick,brickHi,brickLo);arch(x+5,43,10,17,stoneHi,true);arch(x+4,64,12,19,stoneHi,true);}
+            for(let x=8;x<96;x+=16){arch(x,84,13,18,stoneHi,true);B(stoneLo,x-1,81,15,2);}
+            wall(101,18,27,86,brick,brickHi,brickLo);pitched(97,2,35,18,'#39495b');B(edge,114,0,2,7);B(stoneHi,103,20,23,3);clock(114,32,8);band(100,43,29,stoneHi);
+            arch(107,52,14,24,stoneHi,true);arch(107,80,14,22,stoneHi,true);for(let y of [63,80])band(15,y,84,stoneHi);
+            for(let x of [14,42,70,99,128]){B(stoneLo,x,41,3,63);B(stoneHi,x,43,1,57);}break;
+        }
+        case 'glasgow': { // Angular glass facade over Victorian barrel-shed silhouette.
+            P(edge,13,61,20,32,42,19,70,15,98,19,120,32,127,61);P(roof,17,60,24,35,44,23,70,19,96,23,116,35,123,60);
+            P(edge,4,42,112,29,136,51,136,103,4,103);P(glass,7,45,111,33,133,53,133,100,7,100);
+            for(let x=9;x<133;x+=10){B('#859eab',x,51,2,49);B(glassHi,x+2,55,6,17);B(glassLo,x+4,78,4,21);}for(let y=58;y<100;y+=14)B('#a9b5b0',7,y,126,2);
+            P(edge,3,42,112,27,137,50,134,55,110,35,4,49);P('#d7dad1',4,43,111,29,132,48,111,33,4,46);
+            B(edge,31,81,78,22);B(glassLo,33,83,74,19);for(let x=34;x<108;x+=12)B('#c4c8bd',x,83,2,19);break;
+        }
+        case 'liverpool': { // Chateau-like front of former railway hotel, shed arch visible alongside.
+            P(edge,74,61,80,41,91,31,108,27,124,32,136,46,139,61,139,102,74,102);P(roof,77,60,83,44,93,35,108,31,122,36,133,48,136,60);
+            arch(81,42,51,59,'#a3aea7');for(let x=87;x<128;x+=8)B('#82959c',x,56,1,43);
+            wall(6,48,80,56,stone,stoneHi,stoneLo);wall(19,35,28,69,stone,stoneHi,stoneLo);wall(59,39,23,65,stone,stoneHi,stoneLo);
+            pitched(15,16,35,23,'#3f505c');pitched(55,23,32,19,'#3f505c');pitched(5,35,15,15);pitched(44,34,16,14);
+            for(let x of [11,25,36,49,64,74]){window(x,52,8,16);arch(x,76,8,23,stoneHi);}band(6,69,80);clock(34,40,5);break;
+        }
+        case 'chicago': { // Canal Street headhouse: flat Beaux-Arts entablature, massive colonnade.
+            wall(6,34,128,70,stone,stoneHi,stoneLo);wall(17,28,106,11,'#bfb49e','#eee1c4','#9d8b73');
+            band(4,36,132,stoneHi);B(edge,14,43,112,11);B('#c0b59b',16,44,108,9);B(stoneHi,17,44,105,1);
+            for(let x=15;x<126;x+=12){window(x+3,58,9,30,stoneLo);pilaster(x,53,43,5);}band(6,96,128);
+            for(let x=47;x<94;x+=12)arch(x,78,10,23,stoneHi);B('#857b6b',12,100,116,2);B(stoneHi,8,102,124,2);break;
+        }
+        case 'denver': { // 1914 Beaux-Arts granite front; raised central parapet, tripartite arches.
+            wall(6,60,128,44,'#c0aa8d','#ddceb5','#8c7c69');wall(36,38,68,66,'#c8b296','#e7d8bd','#9f8c75');
+            P(edge,31,39,31,33,43,33,43,29,97,29,97,33,109,33,109,39);P(stoneHi,34,37,34,35,45,35,45,31,95,31,95,35,106,35,106,37);
+            band(33,43,74,stone);band(6,59,30,stone);band(104,59,30,stone);clock(70,52,5);
+            for(let x of [44,61,78])arch(x,60,15,31,stoneHi);for(let x of [12,25,109,121])arch(x,69,10,24,stoneHi);
+            for(let x of [38,57,76,95])pilaster(x,58,42,4);B(edge,48,89,44,14);B(glassLo,50,91,40,11);for(let x=51;x<90;x+=10)B(stoneHi,x,90,1,12);break;
+        }
+        case 'seattle': { // Italianate campanile set beside a pressed red-brick, granite-trimmed station.
+            wall(13,62,118,42,brick,brickHi,brickLo);wall(17,51,110,13,roof,'#6c7377','#2f4650');
+            for(let x=22;x<127;x+=13){window(x,67,9,12);window(x,85,9,15);}band(13,81,118,stoneHi);
+            wall(17,17,24,87,brick,brickHi,brickLo);pitched(14,4,30,15,'#52656b');B(edge,28,1,2,7);band(16,19,26,stoneHi);clock(29,31,7);band(16,44,26,stoneHi);
+            for(let y of [50,65,80])window(24,y,10,11,stoneHi);B(stoneLo,14,94,117,8);B(stoneHi,14,94,117,2);arch(62,85,24,19,stoneHi);break;
+        }
+        case 'portland': { // Romanesque brick wings and pale square clock tower with red brick trim.
+            wall(7,57,126,47,brick,brickHi,brickLo);pitched(4,38,69,21,'#4e5867');pitched(72,38,66,21,'#4e5867');
+            for(let x of [12,27,42,90,105,120]){arch(x,64,10,16,stoneHi);arch(x,83,10,19,stoneHi);}band(7,80,126,stoneHi);
+            wall(57,26,27,78,stone,stoneHi,stoneLo);pitched(53,5,35,23,'#53616a');B(edge,69,0,2,10);band(55,28,31,brickHi);clock(70,40,7);band(55,50,31,brickHi);arch(64,55,12,23,brickHi,true);arch(59,83,22,21,brickHi);break;
+        }
+    }
+    stationFacadeCache.set(id,c);return c;
+}
+function stationSprite(stationId,fleetIndex=0){
+    const facade=stationFacade(stationId);if(!facade)return station(fleetIndex);
+    const key=stationId+':'+fleetIndex;if(stationBoardCache.has(key))return stationBoardCache.get(key);
+    const c=make(70,68),g=ctx(c),[main,deep,light]=fleetColors[fleetIndex];g.imageSmoothingEnabled=false;
+    g.drawImage(facade,0,7,70,56);
+    // Same identifying flag palette and sign as the generic stations. Keep
+    // it separate from the architectural silhouette (and above the platform).
+    box(g,ink,65,1,2,23);box(g,ink,52,1,14,10);box(g,main,53,2,12,7);box(g,light,53,2,12,1);box(g,deep,53,8,12,1);
+    box(g,ink,27,60,16,4);box(g,main,28,61,14,2);stationBoardCache.set(key,c);return c;
+}
+function drawStationPortrait(stationId){
+    const facade=stationFacade(stationId);if(!facade)return null;
+    if(stationPortraitCache.has(stationId))return stationPortraitCache.get(stationId);
+    const c=make(220,138),g=ctx(c),kind=stationArchitecture[stationId];g.imageSmoothingEnabled=false;
+    const B=(col,x,y,w,h)=>box(g,col,x,y,w,h),P=(col,...coords)=>poly(g,col,...coords);
+    // These are region-inspired backdrops, not depictions of the station's
+    // exact street or a claim that the distant landmarks can be seen from it.
+    const scenes={
+        centralna:['#83aabf','#b9d1cf','#dcd8bb','#a3acaa','#738990','#5f777d','city'],
+        wschodnia:['#dfa98a','#e8c2a0','#f4e0b0','#9e9690','#867b86','#685c69','brick'],
+        gdynia:['#6d9db3','#a9c8d0','#d3ded0','#a2b3a5','#6a99a2','#5e7882','coast'],
+        wroclaw:['#a8b8c2','#c9cebf','#e7d8b0','#aa9e8d','#978e85','#776d70','old-town'],
+        zakopane:['#85b9cb','#b4d7d4','#dfede3','#a6b0a2','#78998e','#557968','tatras'],
+        pancras:['#7e94a9','#b1b8c0','#e3c9ad','#9e8d86','#868291','#645867','brick'],
+        glasgow:['#7c95ac','#abbcc6','#ced5ce','#939997','#77878a','#626b76','sandstone'],
+        liverpool:['#dcaa84','#e8c6a5','#f3d9ae','#b5a28a','#958d88','#776d70','coast'],
+        chicago:['#84aabf','#bdcfd5','#e2dece','#b8aca0','#899aa3','#677788','city'],
+        denver:['#dca179','#f0c39b','#f4dfbc','#b8a594','#ac8c91','#876d7d','rockies'],
+        seattle:['#7a92a8','#a7bec9','#d1d9d4','#9ea7a5','#819ca4','#5b7d88','sound'],
+        portland:['#91b0a9','#c7d7bb','#eae5c5','#aeb3a4','#7d9a88','#5d8271','river']
+    };
+    const [sky,mid,horizon,ground,back,front,setting]=scenes[kind];
+    B(sky,0,0,220,138);B(mid,0,22,220,116);B(horizon,0,49,220,89);
+    function cloud(x,y,w){B(horizon,x,y,w,4);B(horizon,x+6,y-3,w-12,5);B(mid,x+3,y+4,w-6,1);}
+    for(const [x,y,w] of (['rockies','brick','coast'].includes(setting)?[[8,21,29],[157,9,47],[184,30,31]]:[[4,10,40],[143,22,38],[185,9,27]]))cloud(x,y,w);
+    if(['tatras','rockies','sound'].includes(setting)){
+        const mountain=setting==='tatras';
+        P(back,0,94,0,73,18,55,31,34,41,44,58,66,79,31,95,60,118,45,138,70,169,25,187,49,205,61,220,49,220,111,0,111);
+        P('#dbe3da',18,55,31,34,41,44,47,56,39,50,31,54,27,45);
+        P('#dbe3da',62,55,79,31,95,60,82,48,76,51,70,45);
+        P('#e0e6dc',151,48,169,25,187,49,174,42,169,47,166,38);
+        P(front,0,96,0,87,28,69,55,89,82,74,113,97,145,72,168,91,197,72,220,88,220,111,0,111);
+        if(mountain){for(let x=3;x<220;x+=13){const h=10+x%11;P('#47685d',x-6,108,x,108-h,x+6,108);B('#866e59',x,106,2,5);}}
+        else if(setting==='sound'){B('#6e98aa',0,92,220,17);B('#c3d8d1',0,96,220,1);}
+        else B('#c5a58b',0,98,220,12);
+    }else if(setting==='coast'||setting==='river'){
+        P(back,0,93,0,71,26,63,51,79,77,66,111,87,151,66,189,49,220,66,220,111,0,111);
+        B('#79a4ac',0,91,220,22);B('#bdd0c7',0,95,220,2);for(let x=0;x<220;x+=23)B('#a1bfc1',x,103,12,1);
+        if(setting==='coast')for(const [x,y] of [[15,62],[191,48]]){B(front,x,y,3,41);B(front,x-5,y,28,2);P(front,x-1,y,x+12,y-13,x+16,y-13,x+7,y);B(front,x+21,y+2,1,18);B(front,x+20,y+19,3,2);B(front,x-4,y+41,13,3);}
+        else{for(const [x,y,w] of [[5,65,21],[31,74,15],[177,58,23],[204,72,14]]){B(front,x,y,w,37);P(back,x-2,y,x+w/2,y-8,x+w+2,y);}}
+    }else{
+        function block(x,y,w,style){const h=111-y; B(back,x,y,w,h);B(front,x+w-5,y+3,5,h-3);B(mid,x+2,y+2,w-5,1);
+            if(style==='roof')P(front,x-2,y,x+Math.floor(w/2),y-10,x+w+2,y);
+            for(let yy=y+9;yy<104;yy+=9)for(let xx=x+4;xx<x+w-5;xx+=7){B(mid,xx,yy,3,4);B(front,xx+3,yy,1,4);}}
+        const skyline=setting==='city'?(kind==='chicago'?[[1,28,17],[20,12,19],[41,45,16],[162,32,14],[178,16,19],[199,38,21]]:[[1,43,21],[25,24,16],[43,51,16],[162,46,19],[184,29,18],[204,62,15]]):setting==='old-town'?[[0,67,23],[25,51,17],[44,65,18],[158,58,20],[181,63,17],[201,51,19]]:[[0,55,23],[24,42,18],[44,64,16],[163,62,16],[180,48,20],[202,60,18]];
+        skyline.forEach(([x,y,w])=>block(x,y,w,setting==='old-town'||setting==='brick'?'roof':setting));
+        if(setting==='city'){ B(front,kind==='chicago'?28:32,kind==='chicago'?3:17,2,10); }
+        if(setting==='sandstone'){B(front,22,34,3,10);B(front,186,39,3,10);}
+    }
+    // Light and shaded forecourt, paving in perspective. A low railing, lamps,
+    // planters and a railway platform edge differentiate each environment.
+    B(ground,0,105,220,33);P('#d7c6ae',0,138,32,112,188,112,220,138);P('#9c978e',0,111,32,111,0,138);P('#8c948d',188,111,220,111,220,138);
+    for(let y=116;y<138;y+=5){B('#b0a58f',0,y,220,1);for(let x=(y%10?8:0);x<220;x+=17)B('#b0a58f',x,y+1,1,3);}
+    // Near-ground building shadow; preserve the crisp architectural sprite.
+    P('#928e85',35,110,183,110,201,119,51,119);g.drawImage(facade,33,1,154,123);
+    function lamp(x,y){B('#4a565b',x,y,2,21);B('#47535b',x-3,y-2,8,2);B('#efdba5',x-3,y,4,3);B('#efdba5',x+2,y,3,3);B('#3d515a',x-1,y+20,4,2);}
+    function planter(x,y,palette){const [shadow,leaf,light]=palette;B('#5b625e',x-5,y+10,15,3);B('#a6a296',x-5,y+7,15,4);B('#6c6259',x,y+1,2,8);B(shadow,x-5,y-8,12,15);B(leaf,x-6,y-5,14,9);B(light,x-3,y-7,7,5);B(shadow,x+4,y-2,4,7);}
+    function bench(x,y){B('#69616a',x,y,15,2);B('#a78a6b',x,y-4,15,3);B('#c3a07e',x,y-4,15,1);B('#555962',x+2,y+2,2,5);B('#555962',x+11,y+2,2,5);}
+    if(setting==='tatras'){planter(14,101,['#325a53','#558a6b','#79a57f']);planter(200,100,['#325a53','#558a6b','#79a57f']);bench(11,119);bench(190,119);}
+    else if(setting==='coast'||setting==='river'||setting==='sound'){lamp(14,94);lamp(203,94);bench(7,119);B('#576d72',184,120,26,2);B('#869a99',186,117,23,2);}
+    else if(setting==='old-town'||setting==='brick'){lamp(16,91);lamp(200,91);planter(12,111,['#49645a','#65816a','#829b6f']);planter(203,110,['#49645a','#65816a','#829b6f']);}
+    else{lamp(11,93);lamp(208,93);bench(8,119);bench(195,119);}
+    // Track motif in the picture's framing, not a fictional track in the forecourt.
+    B('#4c5c61',0,133,220,5);for(let x=2;x<220;x+=8)B('#977d65',x,134,3,4);B('#c2b9a2',0,134,220,1);B('#a9b5b3',0,137,220,1);
+    stationPortraitCache.set(stationId,c);return c;
+}
