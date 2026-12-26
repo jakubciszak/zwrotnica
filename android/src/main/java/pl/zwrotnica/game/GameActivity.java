@@ -97,6 +97,9 @@ public class GameActivity extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if (isApi(uri) && uri.getPath().startsWith("/api/v1/postcards")) {
+                    return !request.isForMainFrame() && "GET".equals(request.getMethod()) && isPostcardContent(uri) ? null : missing();
+                }
                 if (isApi(uri) && !request.isForMainFrame()) {
                     if (isPlayGamesPilot() && !uri.getPath().matches("/api/v1/family/(daily|create|join|room|result|attempt|live|coop/(create|join|action|room))") && !(isPlayGamesStore() && "GET".equals(request.getMethod()) && "/api/v1/play-release".equals(uri.getPath()) && uri.getQuery()==null)) return missing();
                     return null;
@@ -224,6 +227,10 @@ public class GameActivity extends Activity {
         return "https".equals(uri.getScheme()) && API_HOST.equals(uri.getHost()) &&
             uri.getPort() == -1 && uri.getUserInfo() == null && uri.getPath() != null &&
             uri.getPath().startsWith("/api/");
+    }
+    private static boolean isPostcardContent(Uri uri) {
+        return isApi(uri) && API_HOST.equals(uri.getEncodedAuthority()) && uri.getEncodedQuery() == null && uri.getEncodedFragment() == null &&
+            ("/api/v1/postcards/manifest".equals(uri.getEncodedPath()) || uri.getEncodedPath().matches("/api/v1/postcards/assets/[0-9a-f]{64}\\.webp"));
     }
     private static boolean isGoogleLaunch(Uri uri) {
         return isApi(uri) && API_HOST.equals(uri.getEncodedAuthority()) && "/api/v1/auth/google/browser".equals(uri.getEncodedPath()) &&

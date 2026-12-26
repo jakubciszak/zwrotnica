@@ -148,6 +148,7 @@ function animateHomeTrain(){
 // entry against the Android manifest. The remote feed only carries a published
 // Play version, never code, URLs, account information or installation IDs.
 const releaseHistory=Object.freeze([
+    {code:33,version:'0.9.2',pl:['Pocztówki mogą być teraz aktualizowane bez instalowania nowej wersji gry.','Pobrane opisy i ilustracje są dostępne także offline.'],en:['Regional postcards can now be updated without installing a new game version.','Downloaded descriptions and illustrations remain available offline.']},
     {code:32,version:'0.9.1',pl:['19 nowych pocztówek z ciekawostkami w Polsce, Wielkiej Brytanii i USA.','Westerplatte, Żuraw, Malbork, ruchome wydmy i wiele innych miejsc.'],en:['19 new illustrated postcards across Poland, Great Britain and the USA.','Discover Westerplatte, Gdańsk Crane, Malbork, moving dunes and many more places.']},
     {code:31,version:'0.9.0',pl:['Android: opcjonalne logowanie Play Games i automatyczna synchronizacja kampanii.','Prywatne pojedynki i kooperacja bez konta; dotychczasowe lokalne postępy pozostają.'],en:['Android: optional Play Games sign-in and automatic campaign synchronization.','Private duels and co-op without a game account; your local progress is preserved.']},
     {code:30,version:'0.8.9',pl:['Terminal kontenerowy: steruj suwnicą, chwyć, przesuń i opuść kontener na wagon.','Kontenery mają proporcjonalne rozmiary na placu, haku i wagonie; zielone pola pokazują poprawne dopasowanie.'],en:['Container terminal: move the crane, grab, carry and lower each container onto the wagon.','Proportionate container sizes in the yard, on the hook and wagon; green cells show valid placement.']},
@@ -2429,19 +2430,29 @@ function postcardPreview(id,celebrate=false){
     const data=postcardFor(gameCountry,id),lang=gameLanguage==='pl'?0:1;
     if(!data)return '';
     return '<button class="postcard-preview'+(celebrate?' postcard-new':'')+'" id="'+(celebrate?'discover-new-region':'region-postcard')+'">'+
-        postcardCanvas(data.places[0][0])+'<span><small>'+postcardLabel(celebrate?'NOWY REGION ODBLOKOWANY!':'POCZTÓWKA Z PODRÓŻY',celebrate?'NEW REGION UNLOCKED!':'TRAVEL POSTCARD')+'</small><strong>'+data.name[lang]+'</strong><span>'+postcardLabel('Poznaj region','Discover the region')+' ›</span></span></button>';
+        postcardCanvas(data.places[0][0])+'<span><small>'+postcardLabel(celebrate?'NOWY REGION ODBLOKOWANY!':'POCZTÓWKA Z PODRÓŻY',celebrate?'NEW REGION UNLOCKED!':'TRAVEL POSTCARD')+'</small><strong>'+postcardText(data.name[lang])+'</strong><span>'+postcardLabel('Poznaj region','Discover the region')+' ›</span></span></button>';
 }
-function showRegionPostcard(id,{celebrate=false,play=()=>campaignPicker(id),back=()=>campaignPicker(id)}={}){
+function showRegionPostcard(id,{celebrate=false,play=()=>campaignPicker(id),back=()=>campaignPicker(id),refresh=true}={}){
     const data=postcardFor(gameCountry,id);
     if(!data||!playAvailable(id))return;
     const lang=gameLanguage==='pl'?0:1;
     markPostcardSeen(id);
-    show(data.name[lang],'<div class="postcard-intro"><span class="postcard-stamp">'+countryById(gameCountry).flag+' '+postcardLabel(celebrate?'ODŁÓŻ BILET, CZAS ODKRYWAĆ!':'PRZYSTANEK W PODRÓŻY',celebrate?'TICKET IN HAND, TIME TO EXPLORE!':'A STOP ALONG THE JOURNEY')+'</span><p>'+data.intro[lang]+'</p></div>'+
-        '<div class="postcard-figures">'+data.places.map(place=>'<figure>'+postcardCanvas(place[0])+'<figcaption><strong>'+place[1+lang]+'</strong><p>'+place[3+lang]+'</p></figcaption></figure>').join('')+'</div>'+
+    show(data.name[lang],'<div class="postcard-intro"><span class="postcard-stamp">'+countryById(gameCountry).flag+' '+postcardLabel(celebrate?'ODŁÓŻ BILET, CZAS ODKRYWAĆ!':'PRZYSTANEK W PODRÓŻY',celebrate?'TICKET IN HAND, TIME TO EXPLORE!':'A STOP ALONG THE JOURNEY')+'</span><p>'+postcardText(data.intro[lang])+'</p></div>'+
+        '<div class="postcard-figures">'+data.places.map(place=>'<figure>'+postcardCanvas(place[0])+'<figcaption><strong>'+postcardText(place[1+lang])+'</strong><p>'+postcardText(place[3+lang])+'</p></figcaption></figure>').join('')+'</div>'+
         '<p class="postcard-note">'+postcardLabel('Ilustracje pixel art inspirowane rzeczywistymi miejscami.','Pixel-art illustrations inspired by real places.')+'</p>'+
         choice('postcard-play',postcardLabel(celebrate?'Rozpocznij kampanię':'Wybierz trasę',celebrate?'Start campaign':'Choose a route'))+
         choice('postcard-back',postcardLabel('Wróć','Back'),false),back);
     paintPostcards();$('#postcard-play').onclick=play;$('#postcard-back').onclick=back;
+    if(refresh){
+        const view=modal.querySelector('.postcard-intro'),country=gameCountry;
+        maybeRefreshPostcards().then(()=>{
+            if(!modal.open||country!==gameCountry||modal.querySelector('.postcard-intro')!==view||postcardFor(country,id)===data)return;
+            const scroll=modal.scrollTop,focus=document.activeElement?.id;
+            showRegionPostcard(id,{celebrate,play,back,refresh:false});
+            if(focus&&['postcard-play','postcard-back','close'].includes(focus))$('#'+focus)?.focus({preventScroll:true});
+            modal.scrollTop=scroll;
+        });
+    }
 }
 // Named route facts are local presentation only, never achievements or sync.
 const routeFactsKey='zwrotnica:real-route-facts:v1';

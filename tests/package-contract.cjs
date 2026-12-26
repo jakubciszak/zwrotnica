@@ -34,6 +34,15 @@ test('All 54 local postcard illustrations are bundled and within mobile asset bu
     assert.ok(read('android/src/main/java/pl/zwrotnica/game/GameActivity.java').includes('/assets/postcard-[a-z-]+'));
     assert.ok(read('.github/workflows/mobile.yml').includes('postcard-*.webp'));
 });
+test('Dynamic postcards remain exact public GET-only WebView resources, not remotely executable assets',()=>{
+    const android=read('android/src/main/java/pl/zwrotnica/game/GameActivity.java');
+    assert.match(android,/!request\.isForMainFrame\(\) && "GET"\.equals\(request\.getMethod\(\)\) && isPostcardContent\(uri\)/);
+    assert.ok(android.includes('"/api/v1/postcards/manifest".equals(uri.getEncodedPath())'));
+    assert.ok(android.includes('/api/v1/postcards/assets/[0-9a-f]{64}'));
+    assert.match(android,/isApi\(uri\) && API_HOST\.equals\(uri\.getEncodedAuthority\(\)\) && uri\.getEncodedQuery\(\) == null && uri\.getEncodedFragment\(\) == null/);
+    const html=read('index.html');assert.match(html,/script-src 'self';/);assert.match(html,/img-src 'self' data:;/);
+    assert.ok(read('online-server/Dockerfile').includes('online-server/public-postcards.cjs'));
+});
 test('Android Google launch only opens exact one-time HTTPS link after a main-frame user gesture',()=>{
     const android=read('android/src/main/java/pl/zwrotnica/game/GameActivity.java');
     assert.match(android,/request\.isForMainFrame\(\) && request\.hasGesture\(\) && "GET"\.equals\(request\.getMethod\(\)\) && isGoogleLaunch\(uri\)/);
