@@ -13,6 +13,7 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
         await page.route('**/*',route=>{if(!route.request().url().startsWith(url)){external.push(route.request().url());return route.abort()}return route.continue()});
         await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
         assert.equal(await page.evaluate(()=>Object.values(regionPostcards).reduce((sum,country)=>sum+Object.keys(country).length,0)),17);
+        assert.ok(await page.evaluate(()=>Object.values(regionPostcards).every(country=>Object.values(country).every(region=>region.places.length>=3&&region.places.every(place=>place.length===5&&place.every(Boolean))))));
         await page.route('**/postcard-bison.webp',route=>route.abort());
         assert.deepEqual(await page.evaluate(async()=>{const c=document.createElement('canvas');return [await postcardArt(c,'bison'),c.dataset.postcardArt,c.width,c.height]}),[false,'fallback',160,92]);
         await page.unroute('**/postcard-bison.webp');
@@ -22,14 +23,14 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
             const c=document.createElement('canvas'),success=await postcardArt(c,scene);
             return {scene,success,size:[c.width,c.height],data:c.toDataURL()};
         })));
-        assert.equal(art.length,35);assert.equal(new Set(art.map(a=>a.data)).size,35);
+        assert.equal(art.length,54);assert.equal(new Set(art.map(a=>a.data)).size,54);
         assert.ok(art.every(a=>a.success&&a.size[0]>=320&&a.size[0]/a.size[1]===16/9),JSON.stringify(art.map(({scene,success,size})=>({scene,success,size}))));
         await page.locator('#homeCampaigns').tap();await page.locator('[data-campaign=city]').tap();
         const initialProgress=await page.evaluate(()=>JSON.stringify(loadCampaignProgress()));
         assert.equal(await page.locator('#region-postcard strong').innerText(),city);
         await page.locator('#region-postcard').tap();assert.equal(await page.locator('#modalName').innerText(),city);
-        assert.equal(await page.locator('.postcard-figures canvas').count(),2);
-        await page.waitForFunction(()=>document.querySelectorAll('.postcard-figures canvas[data-postcard-art="illustrated"]').length===2);
+        assert.equal(await page.locator('.postcard-figures canvas').count(),3);
+        await page.waitForFunction(()=>document.querySelectorAll('.postcard-figures canvas[data-postcard-art="illustrated"]').length===3);
         await page.locator('#postcard-back').tap();
         assert.equal(await page.evaluate(()=>JSON.stringify(loadCampaignProgress())),initialProgress);
         // Prepopulate seven completed routes; final route is won through real simulation.
@@ -50,8 +51,8 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
         if(locale==='pl-PL')await page.locator('#discover-new-region').tap();
         else await page.locator('#next-campaign').tap();
         assert.equal(await page.locator('#modalName').innerText(),mountain);
-        assert.equal(await page.locator('.postcard-figures canvas').count(),2);
-        await page.waitForFunction(()=>document.querySelectorAll('.postcard-figures canvas[data-postcard-art="illustrated"]').length===2);
+        assert.equal(await page.locator('.postcard-figures canvas').count(),3);
+        await page.waitForFunction(()=>document.querySelectorAll('.postcard-figures canvas[data-postcard-art="illustrated"]').length===3);
         assert.equal(await page.evaluate(()=>postcardSeen('mountain')),true);
         assert.equal(await page.evaluate(()=>JSON.stringify(loadCampaignProgress())),before);
         if(process.env.POSTCARD_SCREENSHOT)await page.screenshot({path:process.env.POSTCARD_SCREENSHOT+'-'+locale+'.png'});
@@ -67,7 +68,7 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
             await page.evaluate(()=>{for(const region of campaignList.slice(0,4))for(let i=0;i<8;i++)awardCampaign(campaignProgress,region.id,i,3,200);saveCampaignProgress(campaignProgress);showHome()});
             await page.locator('#homeCampaigns').tap();
             await page.locator('[data-region=podlasie]').tap();await page.locator('#region-postcard').tap();
-            await page.waitForFunction(()=>document.querySelectorAll('.postcard-figures canvas[data-postcard-art="illustrated"]').length===2);
+            await page.waitForFunction(()=>document.querySelectorAll('.postcard-figures canvas[data-postcard-art="illustrated"]').length===3);
             assert.equal(await page.locator('#modalName').innerText(),'Podlasie');
             if(process.env.POSTCARD_SCREENSHOT)await page.screenshot({path:process.env.POSTCARD_SCREENSHOT+'-podlasie.png'});
         }else{
@@ -75,6 +76,15 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
         }
         await page.evaluate(()=>{for(const region of campaignList.slice(0,5))for(let i=0;i<8;i++)awardCampaign(campaignProgress,region.id,i,3,200);saveCampaignProgress(campaignProgress);showHome()});
         await page.locator('#homeCampaigns').tap();
+        await page.locator('[data-campaign=port]').tap();
+        await page.locator('#region-postcard').tap();
+        await page.waitForFunction(()=>document.querySelectorAll('.postcard-figures canvas[data-postcard-art="illustrated"]').length===6);
+        assert.equal(await page.locator('.postcard-figures canvas').count(),6);
+        assert.match(await page.locator('.postcard-figures figure').first().innerText(),/Westerplatte/);
+        assert.match(await page.locator('.postcard-figures').innerText(),locale==='pl-PL'?/Żuraw w Gdańsku/:/Gdańsk Crane/);
+        assert.match(await page.locator('.postcard-figures').innerText(),locale==='pl-PL'?/Zamek w Malborku/:/Malbork Castle/);
+        if(process.env.POSTCARD_SCREENSHOT)await page.screenshot({path:process.env.POSTCARD_SCREENSHOT+'-pomorze-'+locale+'.png'});
+        await page.locator('#postcard-back').tap();await page.locator('#go-map').tap();
         await page.locator('[data-region=wielkopolska]').tap();await page.locator('#region-postcard').tap();
         await page.waitForFunction(()=>document.querySelectorAll('.postcard-figures canvas[data-postcard-art="illustrated"]').length===3);
         assert.equal(await page.locator('#modalName').innerText(),locale==='pl-PL'?'Wielkopolska':'Greater Poland');

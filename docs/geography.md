@@ -54,7 +54,7 @@ Natural Earth source SHA-256: `239eec57ac17f100a11e2536cffc56752c318b50ae765b091
 
 ## Regional postcards
 
-Each postcard includes two or three original, stylized pixel-art interpretations of real
+Each postcard includes three to six original, stylized pixel-art interpretations of real
 landmarks; the detailed 16:9 pixel-art illustrations are original generated artwork,
 packaged as local WebP assets and rendered on canvas. A procedural fallback is
 available if an asset cannot be decoded.
@@ -79,6 +79,27 @@ museum and heritage websites:
 - Chicago: [Choose Chicago Loop](https://www.choosechicago.com/neighborhoods/loop/).
 - Colorado: [Denver Union Station](https://www.denverunionstation.com/about/our-history/), [Red Rocks architecture](https://www.redrocksonline.com/our-story/architecture/).
 - Seattle: [Space Needle](https://www.spaceneedle.com/about/), [Pike Place Market](https://www.pikeplacemarket.org/about-pike-place-market/).
+
+### Expanded landmark selection
+All 17 regions now have at least three illustrated landmarks; Pomerania has six.
+The added illustrations use original stylized pixel art, not documentary images.
+Historical and geographic sources for the new cards:
+- Pomerania: [Westerplatte memorial, Museum of the Second World War](https://www.muzeum1939.pl/aktualnosci/obchody-83-rocznicy-wybuchu-ii-wojny-swiatowej-uroczystosci-na-westerplatte-12211), [Gdańsk Crane, National Maritime Museum](https://nmm.pl/zuraw/historia-zurawia/), [UNESCO Malbork](https://whc.unesco.org/en/list/847/), [Polish tourism board: moving dunes](https://www.polska.travel/poznajcie-tajemnice-polskich-parkow-narodowych/).
+- Mazovia: [Chopin birthplace museum](https://muzeum.nifc.pl/pl/muzeum/wizyta-informacje-miejsce/2_the-birthplace-of-fryderyk-chopin-and-park-in-zelazowa-wola/).
+- Journey to the Tatras: [PKP Cargo, railway museum in Chabówka](https://www.pkpcargo.com/skansen-w-chabowce-obchodzi-25-lecie/).
+- Warmia and Masuria: [Wody Polskie, Elbląg Canal](https://www.gov.pl/web/wody-polskie-gdansk/kanal-elblaski-szlakiem-wody--odkrywaj-hydrotechnike-w-wakacje).
+- Podlasie: [Białystok, Branicki Palace and gardens](https://szlaki.bialystok.pl/polski-wersal/).
+- Lower Silesia: [Książ Castle](https://www.ksiaz.walbrzych.pl/turystyka/o_nas).
+- Upper Silesia: [UNESCO Tarnowskie Góry](https://whc.unesco.org/en/list/1539/).
+- Bieszczady region: [Polish tourism board, Solina](https://www.polska.travel/na-styku-trzech-panstw-magia-bieszczad/).
+- West Pomerania: [Visit Szczecin, Wały Chrobrego](https://visitszczecin.eu/pl/kultura/80-waly-chrobrego).
+- Lesser Poland: [Polish tourism board, Pieskowa Skała](https://www.polska.travel/wp-content/uploads/2025/10/ZAMKI_2023_PL.pdf#page=24).
+- London: [St Paul's Cathedral](https://www.stpauls.co.uk/visit-us).
+- Highlands: [Eilean Donan Castle](https://www.eileandonancastle.com/about/).
+- Liverpool: [Liverpool Cathedral](https://liverpoolcathedral.org.uk/plan-your-visit/).
+- Chicago: [City of Chicago, Cloud Gate](https://chicago.gov/city/en/depts/dca/supp_info/chicago_s_publicartcloudgateinmillenniumpark.html).
+- Colorado: [Colorado Railroad Museum](https://coloradorailroadmuseum.org/location/).
+- Washington: [National Park Service, Mount Rainier](https://www.nps.gov/mora/index.htm).
 
 The initial region postcard is accessible from the first route selector, and
 every unlocked region can be revisited from the map. Newly available regions
