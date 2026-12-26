@@ -259,7 +259,22 @@ internal Docker network without publishing a host port. Route
 and preserve all other routes. The isolated handler rejects any other path,
 non-GET request, unknown origin, and query parameter. There are no per-request
 logs. Validate and gracefully reload the proxy without replacing or restarting
-the online-game container. Adapt the normal publish/rollback examples above to
-the name of the content-only container. Do not mount the authoring workspace,
-private data, or other service volumes. No container rebuild or proxy reload
-is needed when publishing a new content revision.
+the online-game container. Run the serving container with read-only root and
+content volume; the publisher gets temporary write access in a separate,
+network-disabled container. Do not mount the authoring workspace, private data,
+or other service volumes. Example for the dedicated Hostinger content volume:
+
+```sh
+# On Hostinger, after transferring a reviewed pack to a new staging directory.
+# The serving container must use the same named volume mounted read-only.
+docker run --rm --network none \
+  -v switchyard-postcards:/data/postcards \
+  -v /path/to/verified-pack:/seed:ro switchyard-postcards:0.9.2 \
+  node online-server/publish-postcards.cjs publish /seed /data/postcards
+# Rollback uses the prior verified content revision (no restart).
+docker run --rm --network none \
+  -v switchyard-postcards:/data/postcards switchyard-postcards:0.9.2 \
+  node online-server/publish-postcards.cjs rollback /data/postcards PREVIOUS_SHA256_REVISION
+```
+
+No container rebuild or proxy reload is needed per content revision.
