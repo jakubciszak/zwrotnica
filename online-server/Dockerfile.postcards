@@ -1,0 +1,9 @@
+FROM node:24-alpine
+WORKDIR /app
+COPY country-map.js ./
+COPY online-server/public-postcards.cjs online-server/publish-postcards.cjs online-server/postcard-server.cjs ./online-server/
+RUN mkdir -p /data/postcards && chown -R node:node /data
+USER node
+ENV NODE_ENV=production POSTCARD_ROOT=/data/postcards PORT=8080
+EXPOSE 8080
+CMD ["node","online-server/postcard-server.cjs"]

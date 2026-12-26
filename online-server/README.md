@@ -162,3 +162,119 @@ The family panel offers an invite-only room without an account. There is one ser
 - State polls occur every 800 ms in the visible co-op panel; there is a separate bounded 180/min seat and 600/min IP budget, and stricter room creation/join limits. A server-clock simulation advances lazily up to the oldest active seat's 5-second heartbeat cut-off, so a connected player cannot unilaterally continue after the other becomes absent. Explicit pause or away resets both ready votes. Both must be present and ready to resume. Browser tab closure/server restart cannot recover a room capability; reconnect from the same running page is supported. Gameplay state, seats, and result expire on room end or within two hours. Maximum 250 rooms, 24,000 simulation ticks, 2,048 rotations per room. No access logs with IP, credentials or body.
 - The pilot uses the existing pixel-art tiles, scenery, switches, stations and locomotives. Portrait rotates the board coordinates so blue/left becomes upper and gold/right becomes lower; orientation and gesture mapping never change authoritative tile indices. A server-computed pose gives locomotive centre and heading from the verified simulation geometry; the client renders discrete snapshots and does not predict motion. Shared countdown and occupancy remain authoritative. Mobile tap/hold and desktop right-click reuse the ordinary turn gesture; the next-turn reverse control is an accessible fallback. No public matchmaking, replay storage, campaign rewards, or persistent co-op results. Levels 9+ and additional switching/role patterns can follow the pilot. Web/mobile assets remain existing online.js/online.css; deploy server with coop-rooms.cjs before client.
 - Tested: two independent mobile Chromium contexts, both touch-rotate separate zones on the same board, see each other's changes, pause/resume by both, solve together under server ticks; API also verifies simultaneous commands, idempotent retry, stale tile/foreign zone rejection, occupied rail rejection, absence cutoff, room expiry, and zero profile/result DB rows. A real Google Play device and production load test are not part of this test.
+
+## Independently publishing regional postcards
+
+The web and Android game includes an offline copy of all 54 illustrations in
+17 regions. A one-time client/server upgrade adds content fetching; subsequent
+postcard changes need **no game release, APK/AAB, server image rebuild or database
+migration**. The server reads public data from the dedicated
+`POSTCARD_ROOT` (default `/data/postcards` in the same persistent Switchyard
+volume). The client restores the cached catalog locally on startup and retrieves
+the same public catalog for every player only when they explicitly open a
+regional postcard (at most once per 30 minutes per running session). Ordinary
+offline play and account screens do not trigger this download. The catalog takes
+effect on the open or next postcard visit once the manifest and every illustration
+are verified and stored atomically in the local cache. No progress, reward state,
+selected region, account, cookie, device ID, referrer or remote code is sent or
+loaded. An unavailable or corrupt update leaves the last verified snapshot
+unchanged; a fresh offline install uses its bundled catalog.
+
+Content authoring uses a plain UTF-8 `regions.json` and WebP files. The existing
+region IDs and two languages (Polish, English) must remain present, but region
+names, intros, place descriptions, images, ordering, and the number of places
+can change. Every place is a five-element array:
+`["slug","Polish title","English title","Polish caption","English caption"]`.
+Its artwork is `postcard-slug.webp`. Slugs are unique lowercase ASCII letters/
+hyphens; keep stable IDs for edits. Use static 16:9 WebP, 320×180 to 1280×720,
+at most 512 KiB per image; 120 places total, up to 12 per region, 16 MiB unique
+images per catalog. No HTML, URLs, animations, control characters, tracking
+parameters, or executable content. Keep facts accurate and illustrations
+original, family-appropriate and geographically truthful.
+
+On the authorized content authoring machine (Node.js 24 and WebP's `dwebp`
+decoder, e.g. `brew install webp` on macOS):
+
+```sh
+# Once: make an editable content workspace from the shipped catalog.
+node online-server/publish-postcards.cjs export ./author-postcards
+# Edit regions.json and postcard-*.webp in that workspace.
+# Each prepare target must be a new directory.
+node online-server/publish-postcards.cjs prepare ./author-postcards ./postcard-pack
+node online-server/publish-postcards.cjs verify ./postcard-pack
+```
+
+Preparation validates every actual WebP using the decoder, checks the schema
+and file limits, emits immutable SHA-256-addressed assets and a content-addressed
+manifest v1. Keep the authoring workspace in the operator's approved source
+repository/storage (not an end-user file upload endpoint). The prepared pack
+contains only data, not JavaScript.
+
+After the one-time backend upgrade has been deployed, transfer the prepared
+pack via the existing authorized SSH/deployment channel to a new temporary
+directory on the Hostinger machine. Example commands on that machine, using
+the already running Switchyard container (adjust staging directory to a
+unique authorized path; do not overwrite existing files):
+
+```sh
+# Obtain the active revision first for rollback, or note there is no catalog.
+docker exec switchyard-online node online-server/publish-postcards.cjs verify /data/postcards
+docker cp ./postcard-pack switchyard-online:/tmp/postcard-pack-NEW
+docker exec switchyard-online node online-server/publish-postcards.cjs verify /tmp/postcard-pack-NEW
+docker exec switchyard-online node online-server/publish-postcards.cjs publish /tmp/postcard-pack-NEW /data/postcards
+# Verify public HTTPS manifest plus one hashed asset:
+curl --fail --silent https://switchyard.srv1201847.hstgr.cloud/api/v1/postcards/manifest
+# Rollback: previous revision printed by verify above, after reviewing result.
+docker exec switchyard-online node online-server/publish-postcards.cjs rollback /data/postcards PREVIOUS_SHA256_REVISION
+```
+
+Publication writes immutable images first, saves the revision manifest, and
+replaces `manifest.json` with a same-filesystem atomic rename last. A corrupt
+or partial staging pack cannot replace the active catalog. Retain revision
+manifests and referenced assets for rollback and in-flight requests; don't
+delete assets during publication. Back up the catalog separately from player
+data. Rollback uses the same validation and atomic rename, and clients accept
+the previous content digest on their next refresh. Content-only CI can invoke
+the same prepare/verify/publish commands after a reviewed content change;
+there is no public PUT/POST upload route. Keep SSH/deployment credentials
+separate from content files. Do not enable per-user/content-view analytics or
+content-access request logs; network addresses are necessarily processed for
+the HTTPS transit.
+
+The public API accepts only exact GET paths
+`/api/v1/postcards/manifest` and
+`/api/v1/postcards/assets/<lowercase-sha256>.webp`, with no query parameters.
+CORS retains existing exact origins, and responses contain no player data.
+The Android WebView allows only those two GET resource paths, not navigation,
+additional origins, scripts or arbitrary URLs from the manifest.
+
+### Isolated deployment (no interruption to private games)
+
+For hosts already running live multiplayer, prefer a separate content-only
+container built once with `online-server/Dockerfile.postcards`. It uses only
+its own persistent `/data/postcards` volume; do not mount the online game's
+player database or credentials. Start it on the existing reverse proxy's
+internal Docker network without publishing a host port. Route
+`/api/v1/postcards/*` before the existing `/api/*` proxy to the content service
+and preserve all other routes. The isolated handler rejects any other path,
+non-GET request, unknown origin, and query parameter. There are no per-request
+logs. Validate and gracefully reload the proxy without replacing or restarting
+the online-game container. Run the serving container with read-only root and
+content volume; the publisher gets temporary write access in a separate,
+network-disabled container. Do not mount the authoring workspace, private data,
+or other service volumes. Example for the dedicated Hostinger content volume:
+
+```sh
+# On Hostinger, after transferring a reviewed pack to a new staging directory.
+# The serving container must use the same named volume mounted read-only.
+docker run --rm --network none \
+  -v switchyard-postcards:/data/postcards \
+  -v /path/to/verified-pack:/seed:ro switchyard-postcards:0.9.2 \
+  node online-server/publish-postcards.cjs publish /seed /data/postcards
+# Rollback uses the prior verified content revision (no restart).
+docker run --rm --network none \
+  -v switchyard-postcards:/data/postcards switchyard-postcards:0.9.2 \
+  node online-server/publish-postcards.cjs rollback /data/postcards PREVIOUS_SHA256_REVISION
+```
+
+No container rebuild or proxy reload is needed per content revision.

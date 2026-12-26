@@ -9,6 +9,7 @@ const {canonical,countryOK,backupFormat,modernBackup}=require('./cloud-campaign.
 const {createFamilyRooms}=require('./family-rooms.cjs');
 const attempts=require('./attempts.cjs');
 const {createCoopRooms}=require('./coop-rooms.cjs');
+const {routePostcards}=require('./public-postcards.cjs');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const day=(date=new Date())=>date.toISOString().slice(0,10);
 const DAY=86400000;
@@ -17,7 +18,7 @@ const dailyConfig=(date,rules=1)=>{
     const seed=parseInt(hash('switchyard-v1:'+date).slice(0,8),16)>>>0;
     return {id:(rules>1?'d'+rules+':':'d:')+date,kind:'daily',level:seed%20,seed,difficulty:'normal',...(rules>1?{rules}:{})};
 };
-function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.github.io','https://appassets.androidplatform.net'],trustProxy=false,clock=()=>new Date(),googleOptions={},playReleaseFile=null}={}){
+function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.github.io','https://appassets.androidplatform.net'],trustProxy=false,clock=()=>new Date(),googleOptions={},playReleaseFile=null,postcardRoot=null}={}){
     const db=new DatabaseSync(dbPath);
     db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
         CREATE TABLE IF NOT EXISTS players(id INTEGER PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL, alias TEXT UNIQUE NOT NULL, created TEXT NOT NULL, last_seen TEXT NOT NULL);
@@ -132,6 +133,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
         const origin=req.headers.origin;
         const send=(status,value)=>{res.statusCode=status;res.end(JSON.stringify(value));};
         if(origin){const ownConfirm=origin===google.confirmOrigin&&req.method==='POST'&&req.url==='/api/v1/auth/google/confirm';if(!allowedOrigins.includes(origin)&&!ownConfirm)return send(403,{error:'origin_not_allowed'});if(allowedOrigins.includes(origin))res.setHeader('access-control-allow-origin',origin);}
+        if(routePostcards(req,res,send,postcardRoot))return;
         if(req.method==='OPTIONS'){
             res.setHeader('access-control-allow-methods','GET,POST,DELETE,OPTIONS');res.setHeader('access-control-allow-headers','Authorization,Content-Type');res.setHeader('access-control-max-age','600');res.statusCode=204;return res.end();
         }
@@ -291,7 +293,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
 }
 if(require.main===module){
     const allowedOrigins=(process.env.ALLOWED_ORIGINS||'https://jakubciszak.github.io,https://appassets.androidplatform.net').split(',').filter(Boolean);
-    const server=createServer({dbPath:process.env.DB_PATH||'/data/switchyard.db',allowedOrigins,trustProxy:process.env.TRUST_PROXY==='1',playReleaseFile:process.env.PLAY_RELEASE_FILE||'/data/play-release.json',googleOptions:{clientId:process.env.GOOGLE_CLIENT_ID,clientSecret:process.env.GOOGLE_CLIENT_SECRET,publicBaseUrl:process.env.GOOGLE_PUBLIC_BASE_URL}});
+    const server=createServer({dbPath:process.env.DB_PATH||'/data/switchyard.db',allowedOrigins,trustProxy:process.env.TRUST_PROXY==='1',playReleaseFile:process.env.PLAY_RELEASE_FILE||'/data/play-release.json',postcardRoot:process.env.POSTCARD_ROOT||'/data/postcards',googleOptions:{clientId:process.env.GOOGLE_CLIENT_ID,clientSecret:process.env.GOOGLE_CLIENT_SECRET,publicBaseUrl:process.env.GOOGLE_PUBLIC_BASE_URL}});
     server.listen(Number(process.env.PORT||8080),process.env.HOST||'0.0.0.0',()=>console.log('Switchyard service ready'));
 }
 module.exports={createServer,dailyConfig};
