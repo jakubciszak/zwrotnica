@@ -148,6 +148,7 @@ function animateHomeTrain(){
 // entry against the Android manifest. The remote feed only carries a published
 // Play version, never code, URLs, account information or installation IDs.
 const releaseHistory=Object.freeze([
+    {code:31,version:'0.9.0',pl:['Android: opcjonalne logowanie Play Games i automatyczna synchronizacja kampanii.','Prywatne pojedynki i kooperacja bez konta; dotychczasowe lokalne postępy pozostają.'],en:['Android: optional Play Games sign-in and automatic campaign synchronization.','Private duels and co-op without a game account; your local progress is preserved.']},
     {code:30,version:'0.8.9',pl:['Terminal kontenerowy: steruj suwnicą, chwyć, przesuń i opuść kontener na wagon.','Kontenery mają proporcjonalne rozmiary na placu, haku i wagonie; zielone pola pokazują poprawne dopasowanie.'],en:['Container terminal: move the crane, grab, carry and lower each container onto the wagon.','Proportionate container sizes in the yard, on the hook and wagon; green cells show valid placement.']},
     {code:29,version:'0.8.8',pl:['Nowy samouczek na prawdziwej planszy prowadzi krok po kroku do pierwszego udanego przejazdu.','Menu główne w stylu kolejowych tablic z ilustracjami pixel art.','Turysta wyróżniony w menu, z niezależnym profilem, własnym awatarem i cywilnymi strojami.'],en:['New playable tutorial guides you step by step through your first successful journey.','Railway sign-inspired main menu with original pixel-art illustrations.','Prominent Tourist mode with a separate avatar profile and civilian outfits.']},
     {code:28,version:'0.8.7',pl:['Stacje pasażerskie: otwieraj i zamykaj drzwi w odpowiednich oknach czasowych.','Terminal kontenerowy: zmieść na wagonie wszystkie kontenery, obracaj je i korzystaj z dźwigu.','Układanki rosną od 3 do 8 kontenerów. W trybie Turysta nadal bez presji czasu.'],en:['Passenger stations: open and close doors in the correct time windows.','Container terminal: use the crane to fit and rotate every container onto the wagon.','Loading puzzles grow from 3 to 8 containers. Tourist mode remains free of time pressure.']},
@@ -578,6 +579,7 @@ function challengePanel(){
 window.SwitchyardGame={
     startChallenge,showCampaigns:picker,
     cloudSafe:()=>homeVisible()&&!onlineActive(),
+    cloudAutoSafe:()=>homeVisible()&&!onlineActive()&&!onboarding&&mode!=='run'&&mode!=='count'&&(mode!=='ready'||moves===0),
     cloudReload:()=>{
         if(!homeVisible()||onlineActive())return;
         campaignProgress=loadCampaignProgress();

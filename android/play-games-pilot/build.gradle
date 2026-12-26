@@ -1,0 +1,57 @@
+plugins { id 'com.android.application' version '8.12.0' }
+// Isolated debug pilot by default; store builds use the established package.
+// Real PGS configuration is injected only for an explicitly selected build.
+def projectId = providers.gradleProperty('pgsProjectId').orElse('0').get()
+def storeBuild = providers.gradleProperty('storeBuild').orElse('false').get() == 'true'
+def version = (file('../src/main/AndroidManifest.xml').text =~ /android:versionCode="(\d+)" android:versionName="([^"]+)"/)[0]
+def keyPath = System.getenv('ZWROTNICA_KEYSTORE')
+def passwordPath = System.getenv('ZWROTNICA_KEYSTORE_PASS_FILE')
+if (!(projectId ==~ /[0-9]{1,20}/)) throw new GradleException('Invalid Play Games project ID')
+android {
+    namespace 'pl.zwrotnica.game'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    defaultConfig {
+        applicationId storeBuild ? 'pl.zwrotnica.game' : 'pl.zwrotnica.game.pgspilot'
+        minSdk 26
+        targetSdk 36
+        versionCode storeBuild ? Integer.parseInt(version[1]) : 31
+        versionName storeBuild ? version[2] : '0.8.8-pgs-pilot.2'
+        manifestPlaceholders = [pgsAppLabel:storeBuild ? '@string/app_name' : 'Switchyard Play Games Pilot']
+        resValue 'bool', 'pgs_store_build', storeBuild.toString()
+        resValue 'string', 'game_services_project_id', projectId
+    }
+    signingConfigs {
+        release {
+            if (keyPath && passwordPath) {
+                storeFile file(keyPath)
+                storePassword file(passwordPath).text.trim()
+                keyAlias 'zwrotnica'
+                keyPassword storePassword
+            }
+        }
+    }
+    buildTypes { release { if (keyPath && passwordPath) signingConfig signingConfigs.release } }
+    sourceSets {
+        main {
+            java.srcDirs += '../src/main/java'
+            res.srcDirs += '../src/main/res'
+            assets.srcDir layout.buildDirectory.dir('pilot-assets')
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}
+dependencies { implementation 'com.google.android.gms:play-services-games-v2:22.1.0' }
+tasks.register('copyPilotAssets', Sync) {
+    from('../..') {
+        include '*.js', '*.css', 'postcard-*.webp'
+        exclude 'play-games-backup.js'
+    }
+    from('../..') {
+        include 'index.html'
+        filter { line -> line.contains('<script src="online.js') ?
+            '    <script src="play-games-pilot-mode.js"></script>\n' + line + '\n    <script src="play-games-backup.js"></script>' : line }
+    }
+    into layout.buildDirectory.dir('pilot-assets')
+}
+tasks.named('preBuild').configure { dependsOn 'copyPilotAssets' }
