@@ -1,9 +1,9 @@
-# Zwrotnica / Switchyard 0.9.0
+# Zwrotnica / Switchyard 0.9.1
 
-- Android: natywne, opcjonalne logowanie Play Games. Postępy kampanii automatycznie synchronizują się z profilem, a grę można nadal uruchamiać bez konta.
-- Synchronizację można wstrzymać; ręczne kopie są w opcjach odzyskiwania. Sprzeczne zapisy i zmiana profilu zatrzymują synchronizację zamiast nadpisywać lokalną kampanię.
-- Zachowane postępy lokalne, regiony, lokomotywy, suwnica i tryb Turysta. Prywatne pojedynki i kooperacja bez konta; dotychczasowe konta i publiczny ranking pozostają w wersji przeglądarkowej (i starszych wydaniach).
+- 19 nowych pocztówek: 54 ilustracje i ciekawostki we wszystkich 17 regionach, dostępne także offline.
+- Pomorze: Westerplatte, Żuraw Gdański, Malbork i ruchome wydmy; nowe miejsca także w pozostałych regionach Polski, Wielkiej Brytanii i USA.
+- Postępy, logowanie i zasady gry bez zmian.
 
-- Android: optional native Play Games sign-in, with automatic campaign sync. Offline and private family play remain available without an account.
-- Sync can be paused; manual checkpoints live under recovery options. Conflicting saves or a changed profile stop sync rather than overwrite local progress.
-- Local campaigns, regions, locomotives, crane and Tourist mode are retained. Private duels and co-op are account-free; existing public rankings and old accounts remain in the browser game and previous releases.
+- 19 new postcards: 54 illustrations and facts across all 17 regions, available offline.
+- Westerplatte, Gdańsk Crane, Malbork and moving dunes in Pomerania; more places across Poland, Great Britain and the USA.
+- Existing progress, sign-in and game rules are unchanged.

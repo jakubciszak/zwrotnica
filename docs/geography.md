@@ -84,7 +84,7 @@ museum and heritage websites:
 All 17 regions now have at least three illustrated landmarks; Pomerania has six.
 The added illustrations use original stylized pixel art, not documentary images.
 Historical and geographic sources for the new cards:
-- Pomerania: [Westerplatte memorial, Museum of the Second World War](https://www.muzeum1939.pl/aktualnosci/obchody-83-rocznicy-wybuchu-ii-wojny-swiatowej-uroczystosci-na-westerplatte-12211), [Gdańsk Crane, National Maritime Museum](https://nmm.pl/zuraw/historia-zurawia/), [UNESCO Malbork](https://whc.unesco.org/en/list/847/), [Polish tourism board: moving dunes](https://www.polska.travel/poznajcie-tajemnice-polskich-parkow-narodowych/).
+- Pomerania: [Westerplatte memorial, Museum of the Second World War](https://www.muzeum1939.pl/aktualnosci/obchody-83-rocznicy-wybuchu-ii-wojny-swiatowej-uroczystosci-na-westerplatte-12211), [Westerplatte station history, Museum of the Second World War](https://www.muzeum1939.pl/aktualnosci/-historiawesterplatte-budynek-zawiadowcy-stacji-12532), [Gdańsk Crane, National Maritime Museum](https://nmm.pl/zuraw/historia-zurawia/), [UNESCO Malbork](https://whc.unesco.org/en/list/847/), [Polish tourism board: moving dunes](https://www.polska.travel/poznajcie-tajemnice-polskich-parkow-narodowych/).
 - Mazovia: [Chopin birthplace museum](https://muzeum.nifc.pl/pl/muzeum/wizyta-informacje-miejsce/2_the-birthplace-of-fryderyk-chopin-and-park-in-zelazowa-wola/).
 - Journey to the Tatras: [PKP Cargo, railway museum in Chabówka](https://www.pkpcargo.com/skansen-w-chabowce-obchodzi-25-lecie/).
 - Warmia and Masuria: [Wody Polskie, Elbląg Canal](https://www.gov.pl/web/wody-polskie-gdansk/kanal-elblaski-szlakiem-wody--odkrywaj-hydrotechnike-w-wakacje).
