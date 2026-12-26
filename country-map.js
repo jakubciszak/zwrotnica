@@ -406,7 +406,10 @@ const regionPostcards=Object.freeze({
             ['mount-rainier','Mount Rainier','Mount Rainier','Pokryty lodowcami czynny wulkan w stanie Waszyngton jest jednym z charakterystycznych szczytów północno-zachodnich Stanów Zjednoczonych.','This glacier-covered active volcano in Washington state is an iconic summit of the Pacific Northwest.']]}
     }
 });
-function postcardFor(country,id){return regionPostcards[country]?.[id]||null}
+// Content snapshots contain only public, bilingual presentation data.
+let postcardSnapshot=null;
+function postcardFor(country,id){return (postcardSnapshot?.manifest.regions||regionPostcards)[country]?.[id]||null}
+function postcardText(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 // Detailed original WebP postcard assets are bundled with the web game and the
 // Android application. Load only the requested scene; the procedural artwork
@@ -415,7 +418,8 @@ const postcardScenes=new Set(Object.values(regionPostcards).flatMap(regions=>
     Object.values(regions).flatMap(region=>region.places.map(place=>place[0]))));
 function postcardArt(canvas,scene){
     const fallback=()=>{fallbackPostcardArt(canvas,scene);canvas.dataset.postcardArt='fallback';return false;};
-    if(!postcardScenes.has(scene))return Promise.resolve(fallback());
+    const remote=postcardSnapshot?.manifest.assets[scene];
+    if(!remote&&!postcardScenes.has(scene))return Promise.resolve(fallback());
     // Reserve the final aspect ratio immediately without flashing the obsolete
     // illustration while the packaged asset is decoded.
     canvas.width=480;canvas.height=270;canvas.dataset.postcardArt='loading';
@@ -430,8 +434,9 @@ function postcardArt(canvas,scene){
             canvas.dataset.postcardArt='illustrated';
             resolve(true);
         };
-        art.onerror=()=>resolve(fallback());
-        art.src='postcard-'+scene+'.webp';
+        let tryBundled=!!remote&&postcardScenes.has(scene);
+        art.onerror=()=>{if(tryBundled){tryBundled=false;art.src='postcard-'+scene+'.webp';}else resolve(fallback());};
+        art.src=remote?postcardDataUrl(postcardSnapshot.images[remote.sha256]):'postcard-'+scene+'.webp';
     });
 }
 // Legacy drawing used exclusively if a packaged illustration is unavailable.
@@ -529,3 +534,172 @@ function fallbackPostcardArt(canvas,scene){
     r('#182c3a',0,0,W,2);r('#182c3a',0,H-2,W,2);r('#182c3a',0,0,2,H);r('#182c3a',W-2,0,2,H);
     for(const [x,y] of [[3,3],[W-11,3],[3,H-5],[W-11,H-5]])r('#f6dbac',x,y,8,2);
 }
+
+// A content revision is data only: fixed region identifiers, plain bilingual
+// strings, and content-addressed WebPs. No URL, script, markup or game state.
+const postcardLimits=Object.freeze({manifest:192*1024,image:512*1024,total:16*1024*1024,count:120,perRegion:12});
+const postcardHash=/^[a-f0-9]{64}$/;
+function postcardManifestOK(m){
+    const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+    const keys=(x,expected)=>object(x)&&Object.keys(x).length===expected.length&&expected.every(k=>Object.hasOwn(x,k));
+    const text=(x,max)=>typeof x==='string'&&x.trim().length>0&&x.length<=max&&!/[<>\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(x);
+    const pair=(x,max)=>Array.isArray(x)&&x.length===2&&x.every(t=>text(t,max));
+    if(!keys(m,['schema','revision','regions','assets'])||m.schema!==1||typeof m.revision!=='string'||!postcardHash.test(m.revision)||!keys(m.regions,Object.keys(regionPostcards))||!object(m.assets))return false;
+    const scenes=new Set(),sizes=new Map();
+    for(const [country,original] of Object.entries(regionPostcards)){
+        const regions=m.regions[country];
+        if(!keys(regions,Object.keys(original)))return false;
+        for(const region of Object.values(regions)){
+            if(!keys(region,['name','intro','places'])||!pair(region.name,120)||!pair(region.intro,800)||!Array.isArray(region.places)||region.places.length<1||region.places.length>postcardLimits.perRegion)return false;
+            for(const place of region.places){
+                if(!Array.isArray(place)||place.length!==5||typeof place[0]!=='string'||!/^[a-z][a-z-]{0,62}[a-z]$|^[a-z]$/.test(place[0])||scenes.has(place[0])||!text(place[1],160)||!text(place[2],160)||!text(place[3],1000)||!text(place[4],1000))return false;
+                scenes.add(place[0]);
+            }
+        }
+    }
+    if(scenes.size>postcardLimits.count||!keys(m.assets,[...scenes]))return false;
+    for(const asset of Object.values(m.assets)){
+        if(!keys(asset,['sha256','size'])||typeof asset.sha256!=='string'||!postcardHash.test(asset.sha256)||!Number.isSafeInteger(asset.size)||asset.size<30||asset.size>postcardLimits.image||sizes.has(asset.sha256)&&sizes.get(asset.sha256)!==asset.size)return false;
+        sizes.set(asset.sha256,asset.size);
+    }
+    return [...sizes.values()].reduce((a,b)=>a+b,0)<=postcardLimits.total;
+}
+function postcardRevisionPayload(m){return JSON.stringify({regions:m.regions,assets:m.assets});}
+function postcardWebpOK(bytes){
+    if(!(bytes instanceof Uint8Array)||bytes.length<30||bytes.length>postcardLimits.image)return false;
+    const ascii=(offset,n)=>String.fromCharCode(...bytes.slice(offset,offset+n)),v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    if(ascii(0,4)!=='RIFF'||ascii(8,4)!=='WEBP'||v.getUint32(4,true)!==bytes.length-8)return false;
+    // Inspect the encoded dimensions before handing untrusted bytes to an image
+    // decoder. Reject animation/oversized pixel allocations and bad chunk sizes.
+    const u24=o=>bytes[o]+bytes[o+1]*256+bytes[o+2]*65536;
+    const dimensions=(w,h)=>w>=320&&w<=1280&&h>=180&&h<=720&&w*9===h*16;
+    let offset=12,headerDimensions=null,pictureDimensions=null;
+    while(offset+8<=bytes.length){
+        const type=ascii(offset,4),n=v.getUint32(offset+4,true),at=offset+8,next=at+n+(n%2);
+        if(next>bytes.length)return false;
+        let w,h;
+        if(type==='VP8X'){
+            if(offset!==12||headerDimensions||n!==10||(bytes[at]&0x02))return false;
+            w=u24(at+4)+1;h=u24(at+7)+1;if(!dimensions(w,h))return false;headerDimensions=[w,h];
+        }else if(type==='VP8L'){
+            if(pictureDimensions||n<5||bytes[at]!==0x2f)return false;
+            const bits=v.getUint32(at+1,true);w=(bits&0x3fff)+1;h=((bits>>>14)&0x3fff)+1;
+            if(!dimensions(w,h))return false;pictureDimensions=[w,h];
+        }else if(type==='VP8 '){
+            if(pictureDimensions||n<10||(bytes[at]&1)||ascii(at+3,3)!=='\x9d\x01\x2a')return false;
+            w=v.getUint16(at+6,true)&0x3fff;h=v.getUint16(at+8,true)&0x3fff;
+            if(!dimensions(w,h))return false;pictureDimensions=[w,h];
+        }else if(type==='ANIM'||type==='ANMF')return false;
+        offset=next;
+    }
+    return offset===bytes.length&&!!pictureDimensions&&(!headerDimensions||pictureDimensions[0]===headerDimensions[0]&&pictureDimensions[1]===headerDimensions[1]);
+}
+const postcardContentBase='https://switchyard.srv1201847.hstgr.cloud/api/v1/postcards/';
+function postcardDataUrl(bytes){
+    let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    return 'data:image/webp;base64,'+btoa(binary);
+}
+async function postcardDigest(bytes){
+    return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function postcardDecodeOK(bytes){
+    const dimensions=(w,h)=>w>=320&&w<=1280&&h>=180&&h<=720&&w*9===h*16;
+    if(typeof createImageBitmap!=='function')return new Promise(resolve=>{
+        const art=new Image();art.onload=()=>resolve(dimensions(art.naturalWidth,art.naturalHeight));art.onerror=()=>resolve(false);art.src=postcardDataUrl(bytes);
+    });
+    const bitmap=await createImageBitmap(new Blob([bytes],{type:'image/webp'}));
+    try{return dimensions(bitmap.width,bitmap.height);}finally{bitmap.close();}
+}
+async function postcardReadBounded(response,max,mime){
+    if(!response.ok||response.redirected||String(response.headers.get('content-type')||'').split(';')[0].trim()!==mime)throw Error('postcard response');
+    const declared=response.headers.get('content-length');
+    if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>max))throw Error('postcard length');
+    const reader=response.body?.getReader();if(!reader)throw Error('postcard stream unavailable');
+    let chunks=[],size=0;
+    try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>max)throw Error('postcard size');chunks.push(value);}}
+    catch(e){await reader.cancel().catch(()=>{});throw e;}finally{reader.releaseLock();}
+    const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+    return bytes;
+}
+async function postcardFetch(path,max,mime,signal){
+    const response=await fetch(postcardContentBase+path,{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal});
+    return postcardReadBounded(response,max,mime);
+}
+function postcardOpenCache(){
+    return new Promise((resolve,reject)=>{
+        const request=indexedDB.open('switchyard-public-postcards-v1',1);
+        request.onupgradeneeded=()=>request.result.createObjectStore('snapshot');
+        request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);request.onblocked=()=>reject(Error('postcard cache blocked'));
+    });
+}
+async function postcardReadCache(){
+    const db=await postcardOpenCache();
+    try{return await new Promise((resolve,reject)=>{const request=db.transaction('snapshot','readonly').objectStore('snapshot').get('current');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
+    finally{db.close();}
+}
+async function postcardWriteCache(snapshot){
+    const db=await postcardOpenCache();
+    try{await new Promise((resolve,reject)=>{const tx=db.transaction('snapshot','readwrite');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('postcard cache aborted'));tx.objectStore('snapshot').put(snapshot,'current');});}
+    finally{db.close();}
+}
+async function postcardCheckManifest(m){
+    return postcardManifestOK(m)&&await postcardDigest(new TextEncoder().encode(postcardRevisionPayload(m)))===m.revision;
+}
+async function postcardCheckImage(bytes,asset,decode){
+    return bytes instanceof Uint8Array&&bytes.length===asset.size&&postcardWebpOK(bytes)&&await postcardDigest(bytes)===asset.sha256&&(!decode||await postcardDecodeOK(bytes));
+}
+async function postcardRestore(){
+    try{
+        const saved=await postcardReadCache();
+        if(!saved||!await postcardCheckManifest(saved.manifest)||!saved.images)return;
+        for(const asset of Object.values(saved.manifest.assets))if(!await postcardCheckImage(saved.images[asset.sha256],asset,false))return;
+        postcardSnapshot=saved;
+    }catch{} // unavailable/corrupt caches never prevent bundled offline play
+}
+let postcardRestoreTask=null,postcardRefreshTask=null;
+function restorePostcardsOnce(){return postcardRestoreTask||(postcardRestoreTask=postcardRestore());}
+function refreshPostcardContent(){
+    if(postcardRefreshTask)return postcardRefreshTask;
+    postcardRefreshTask=(async()=>{
+        await restorePostcardsOnce();
+        const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);
+        try{
+            const bytes=await postcardFetch('manifest',postcardLimits.manifest,'application/json',controller.signal);
+            const manifest=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+            if(!await postcardCheckManifest(manifest))throw Error('postcard manifest');
+            if(postcardSnapshot?.manifest.revision===manifest.revision)return true;
+            const images={},unique=[...new Map(Object.values(manifest.assets).map(a=>[a.sha256,a])).values()];
+            let next=0;
+            async function worker(){
+                while(next<unique.length){
+                    if(controller.signal.aborted)throw Error('postcard cancelled');
+                    const asset=unique[next++];
+                    const prior=postcardSnapshot?.images[asset.sha256];
+                    const data=prior||await postcardFetch('assets/'+asset.sha256+'.webp',asset.size,'image/webp',controller.signal);
+                    if(!await postcardCheckImage(data,asset,!prior))throw Error('postcard image');
+                    images[asset.sha256]=data;
+                }
+            }
+            await Promise.all(Array.from({length:Math.min(4,unique.length)},worker));
+            const candidate={manifest,images};
+            // All assets are verified before the one IndexedDB transaction. If
+            // persistence fails (e.g. low storage), keep the previous snapshot.
+            await postcardWriteCache(candidate);
+            postcardSnapshot=candidate;return true;
+        }catch{return false;}finally{controller.abort();clearTimeout(timeout);}
+    })().finally(()=>{postcardRefreshTask=null;});
+    return postcardRefreshTask;
+}
+// Local-only restoration at startup. Fetch public content only on an explicit
+// postcard visit, retaining the zero-network guarantee of ordinary offline play
+// and age-gated account screens. Every visitor gets the same catalog.
+function publicPostcardsEnabled(){return typeof location!=='undefined'&&typeof indexedDB!=='undefined'&&['https://jakubciszak.github.io','https://appassets.androidplatform.net'].includes(location.origin);}
+let lastPostcardCheck=0;
+function maybeRefreshPostcards(){
+    if(!publicPostcardsEnabled())return Promise.resolve(false);
+    if(postcardRefreshTask)return postcardRefreshTask;
+    if(Date.now()-lastPostcardCheck<30*60*1000)return restorePostcardsOnce();
+    lastPostcardCheck=Date.now();return refreshPostcardContent();
+}
+if(publicPostcardsEnabled())setTimeout(restorePostcardsOnce,0);
+if(typeof module!=='undefined'&&module.exports)module.exports={regionPostcards,postcardLimits,postcardManifestOK,postcardRevisionPayload,postcardWebpOK};

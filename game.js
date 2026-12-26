@@ -2428,19 +2428,29 @@ function postcardPreview(id,celebrate=false){
     const data=postcardFor(gameCountry,id),lang=gameLanguage==='pl'?0:1;
     if(!data)return '';
     return '<button class="postcard-preview'+(celebrate?' postcard-new':'')+'" id="'+(celebrate?'discover-new-region':'region-postcard')+'">'+
-        postcardCanvas(data.places[0][0])+'<span><small>'+postcardLabel(celebrate?'NOWY REGION ODBLOKOWANY!':'POCZTÓWKA Z PODRÓŻY',celebrate?'NEW REGION UNLOCKED!':'TRAVEL POSTCARD')+'</small><strong>'+data.name[lang]+'</strong><span>'+postcardLabel('Poznaj region','Discover the region')+' ›</span></span></button>';
+        postcardCanvas(data.places[0][0])+'<span><small>'+postcardLabel(celebrate?'NOWY REGION ODBLOKOWANY!':'POCZTÓWKA Z PODRÓŻY',celebrate?'NEW REGION UNLOCKED!':'TRAVEL POSTCARD')+'</small><strong>'+postcardText(data.name[lang])+'</strong><span>'+postcardLabel('Poznaj region','Discover the region')+' ›</span></span></button>';
 }
-function showRegionPostcard(id,{celebrate=false,play=()=>campaignPicker(id),back=()=>campaignPicker(id)}={}){
+function showRegionPostcard(id,{celebrate=false,play=()=>campaignPicker(id),back=()=>campaignPicker(id),refresh=true}={}){
     const data=postcardFor(gameCountry,id);
     if(!data||!playAvailable(id))return;
     const lang=gameLanguage==='pl'?0:1;
     markPostcardSeen(id);
-    show(data.name[lang],'<div class="postcard-intro"><span class="postcard-stamp">'+countryById(gameCountry).flag+' '+postcardLabel(celebrate?'ODŁÓŻ BILET, CZAS ODKRYWAĆ!':'PRZYSTANEK W PODRÓŻY',celebrate?'TICKET IN HAND, TIME TO EXPLORE!':'A STOP ALONG THE JOURNEY')+'</span><p>'+data.intro[lang]+'</p></div>'+
-        '<div class="postcard-figures">'+data.places.map(place=>'<figure>'+postcardCanvas(place[0])+'<figcaption><strong>'+place[1+lang]+'</strong><p>'+place[3+lang]+'</p></figcaption></figure>').join('')+'</div>'+
+    show(data.name[lang],'<div class="postcard-intro"><span class="postcard-stamp">'+countryById(gameCountry).flag+' '+postcardLabel(celebrate?'ODŁÓŻ BILET, CZAS ODKRYWAĆ!':'PRZYSTANEK W PODRÓŻY',celebrate?'TICKET IN HAND, TIME TO EXPLORE!':'A STOP ALONG THE JOURNEY')+'</span><p>'+postcardText(data.intro[lang])+'</p></div>'+
+        '<div class="postcard-figures">'+data.places.map(place=>'<figure>'+postcardCanvas(place[0])+'<figcaption><strong>'+postcardText(place[1+lang])+'</strong><p>'+postcardText(place[3+lang])+'</p></figcaption></figure>').join('')+'</div>'+
         '<p class="postcard-note">'+postcardLabel('Ilustracje pixel art inspirowane rzeczywistymi miejscami.','Pixel-art illustrations inspired by real places.')+'</p>'+
         choice('postcard-play',postcardLabel(celebrate?'Rozpocznij kampanię':'Wybierz trasę',celebrate?'Start campaign':'Choose a route'))+
         choice('postcard-back',postcardLabel('Wróć','Back'),false),back);
     paintPostcards();$('#postcard-play').onclick=play;$('#postcard-back').onclick=back;
+    if(refresh){
+        const view=modal.querySelector('.postcard-intro'),country=gameCountry;
+        maybeRefreshPostcards().then(()=>{
+            if(!modal.open||country!==gameCountry||modal.querySelector('.postcard-intro')!==view||postcardFor(country,id)===data)return;
+            const scroll=modal.scrollTop,focus=document.activeElement?.id;
+            showRegionPostcard(id,{celebrate,play,back,refresh:false});
+            if(focus&&['postcard-play','postcard-back','close'].includes(focus))$('#'+focus)?.focus({preventScroll:true});
+            modal.scrollTop=scroll;
+        });
+    }
 }
 // Named route facts are local presentation only, never achievements or sync.
 const routeFactsKey='zwrotnica:real-route-facts:v1';
