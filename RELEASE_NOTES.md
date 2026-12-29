@@ -1,7 +1,7 @@
-# Zwrotnica / Switchyard 0.9.3
+# Zwrotnica / Switchyard 0.9.4
 
-- Po przejściu do pierwszej trasy nowego regionu pocztówka z ciekawostkami pojawia się automatycznie, również w trybie Turysta. Obejrzane pocztówki pozostają dostępne z mapy bez ponownych automatycznych wyświetleń.
-- Bez zmian w punktacji, zapisach kampanii i logowaniu.
+- Graj online otwiera bezpośrednio menu wyzwania dnia, prywatnych pojedynków i kooperacji na żywo.
+- Bez dodatkowego okna o grze bez konta; zasady prywatności pozostają widoczne. Play Games i zapisy kampanii bez zmian.
 
-- Regional postcards open automatically before the first route in a new region, including Tourist mode. Previously viewed postcards remain available on demand.
-- Scoring, campaign saves and sign-in are unchanged.
+- Play online opens the daily challenge, private duels and live co-op directly.
+- No redundant guest dialog; privacy information remains visible. Play Games and campaign saves are unchanged.

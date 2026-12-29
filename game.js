@@ -148,6 +148,7 @@ function animateHomeTrain(){
 // entry against the Android manifest. The remote feed only carries a published
 // Play version, never code, URLs, account information or installation IDs.
 const releaseHistory=Object.freeze([
+    {code:35,version:'0.9.4',pl:['Graj online otwiera od razu wyzwanie dnia, prywatne pojedynki i kooperację. Play Games nadal synchronizuje postępy kampanii.'],en:['Play online opens daily challenges, private duels and co-op directly. Play Games still syncs campaign progress.']},
     {code:34,version:'0.9.3',pl:['Przed pierwszą trasą w nowym regionie ciekawostki otwierają się automatycznie po przejściu dalej, także w trybie Turysta.'],en:['Regional postcards open automatically when continuing to the first route in a new region, including Tourist mode.']},
     {code:33,version:'0.9.2',pl:['Pocztówki mogą być teraz aktualizowane bez instalowania nowej wersji gry.','Pobrane opisy i ilustracje są dostępne także offline.'],en:['Regional postcards can now be updated without installing a new game version.','Downloaded descriptions and illustrations remain available offline.']},
     {code:32,version:'0.9.1',pl:['19 nowych pocztówek z ciekawostkami w Polsce, Wielkiej Brytanii i USA.','Westerplatte, Żuraw, Malbork, ruchome wydmy i wiele innych miejsc.'],en:['19 new illustrated postcards across Poland, Great Britain and the USA.','Discover Westerplatte, Gdańsk Crane, Malbork, moving dunes and many more places.']},
@@ -716,7 +717,7 @@ function missionDetails(){
     else if(!onlineActive()||challengeConfig.rules>=2)details.push(tr('Po ukończeniu trasy otrzymasz do 600 pkt premii za małą liczbę ruchów oraz 4 pkt za każdą pełną sekundę z pierwotnego licznika pozostałą w chwili odjazdu. Dodatkowy czas z warsztatu nie zwiększa tej premii.'));
     else details.push(tr('Ten pojedynek korzysta ze starszej punktacji: przy remisie wygrywa gracz z mniejszą liczbą ruchów.'));
     show(tr('Cele trasy'),(currentRouteInfo()?routeManifest(currentRouteInfo())+'<p class="route-disclaimer">'+routeDisclaimer()+'</p>':'')+tally()+scoreGradeSummary(mode==='won')+'<div class="rules">'+details.map(t=>'<p>'+t+'</p>').join('')+'</div>'+
-        (onlineActive()?'<p>'+tr('Wynik wyzwania trafia do rankingu online.')+'</p>':practice?tr('<p>Trening bez zapisu</p>'):tr('<p>Rekord poziomu <strong>')+stageBest()+tr(' pkt</strong></p>'))+
+        (onlineActive()?'<p>'+tr(challengeConfig.family?(challengeConfig.kind==='daily'?'Wynik pozostaje na tym urządzeniu.':'Wynik widzą tylko uczestnicy pojedynku.'):'Wynik wyzwania trafia do rankingu online.')+'</p>':practice?tr('<p>Trening bez zapisu</p>'):tr('<p>Rekord poziomu <strong>')+stageBest()+tr(' pkt</strong></p>'))+
         (!onlineActive()&&mechanicsForRun().length?choice('missionMechanics',guideLang(lessonText('Pokaż instruktaże','Show mechanic guides')),false):'')+choice('back',tr('Wróć do gry')));
     $('#back').onclick=dismiss;
     if($('#missionMechanics'))$('#missionMechanics').onclick=()=>mechanicLibrary(mechanicsForRun(),missionDetails);
@@ -2398,7 +2399,7 @@ function picker(back=exitPicker){
         '<span><strong>★ '+total.stars+'/'+(total.total*3)+'</strong>'+tr('Gwiazdki')+'</span>'+
         '<span><strong>'+total.points+'</strong>'+tr('Punkty')+'</span></div>'+
         (touristMode()?'<p class="tourist-note">'+tr('Tryb Turysta zapisuje tylko lokalne postępy zwiedzania. Nie przyznaje waluty, lokomotyw ani odznak.')+'</p>':'<p class="currency-balance">'+currencyBalanceLabel()+'</p>')+campaignMap()+
-        (window.SwitchyardOnline?.open?'<button class="campaign-card campaign-online" id="online"><span class="campaign-mark" aria-hidden="true">◎</span><span class="campaign-info"><strong>'+tr('Graj online')+'</strong><span>'+tr('Wyzwanie dnia, ranking i pojedynki ze znajomymi')+'</span></span><span aria-hidden="true">❯</span></button>':'')+
+        (window.SwitchyardOnline?.open?'<button class="campaign-card campaign-online" id="online"><span class="campaign-mark" aria-hidden="true">◎</span><span class="campaign-info"><strong>'+tr('Graj online')+'</strong><span>'+tr(window.SwitchyardPlayGamesPilot===true&&location.origin==='https://appassets.androidplatform.net'?'Wyzwanie dnia i gra ze znajomymi':'Wyzwanie dnia, ranking i pojedynki ze znajomymi')+'</span></span><span aria-hidden="true">❯</span></button>':'')+
         choice('profile',tr('Kolekcja lokomotyw'),false)+choice('classic',tr('Klasyczne 20 poziomów'),false)+
         practiceHtml()+choice('back',tr(homeVisible()?'Wróć do menu':'Wróć do gry'),false),
         back);
