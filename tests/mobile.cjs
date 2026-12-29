@@ -176,6 +176,7 @@ test('offline game UI, native-size layouts, controls, translations and persisted
             assert.equal(await page.locator('[data-campaign]:enabled').count(),3);
             await page.locator('[data-campaign="port"]').tap();
             await page.locator('[data-stage="0"]').tap();
+            await page.locator('#postcard-play').tap();
             assert.equal(await page.evaluate(()=>campaignId),'port');
             assert.equal(await page.locator('body').getAttribute('data-theme'),'port');
             await page.locator('#levels').tap();

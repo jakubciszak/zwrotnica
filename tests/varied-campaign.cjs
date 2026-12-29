@@ -75,6 +75,7 @@ test('Actual mobile mountain entry: varied branch-only and stepped loops have tr
         const page=await browser.newPage({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));await page.route('**/*',r=>{if(r.request().url().startsWith(url))return r.continue();external.push(r.request().url());return r.abort()});await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
         await page.evaluate(wantLoop=>{for(let i=0;i<8;i++)awardCampaign(campaignProgress,'city',i,3,100);for(let seed=1;seed<1000;seed++){campaignProgress.layoutSeed=seed;const b=campaignLoopBoard(campaignBoard('mountain',0,campaignProgress).board);if(!!b.optionalLoop===wantLoop&&b.detour.shape==='stepped')break;}saveCampaignProgress(campaignProgress)},wantLoop);
         await page.locator('#homeCampaigns').tap();await page.locator('[data-campaign=mountain]').tap();await page.locator('[data-stage="0"]').tap();
+        await page.locator('#postcard-play').tap();
         assert.equal(await page.evaluate(()=>!!l.optionalLoop),wantLoop);assert.equal(await page.evaluate(()=>l.detour.shape),'stepped');
         const board=await page.evaluate(()=>l);assert.equal(board.sw[board.detour.left].length,wantLoop?3:2);
         assert.match(await page.locator('#objective').innerText(),locale==='pl-PL'?/Wymagany objazd/:/Required detour/);

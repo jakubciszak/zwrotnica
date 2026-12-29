@@ -148,6 +148,7 @@ function animateHomeTrain(){
 // entry against the Android manifest. The remote feed only carries a published
 // Play version, never code, URLs, account information or installation IDs.
 const releaseHistory=Object.freeze([
+    {code:34,version:'0.9.3',pl:['Przed pierwszą trasą w nowym regionie ciekawostki otwierają się automatycznie po przejściu dalej, także w trybie Turysta.'],en:['Regional postcards open automatically when continuing to the first route in a new region, including Tourist mode.']},
     {code:33,version:'0.9.2',pl:['Pocztówki mogą być teraz aktualizowane bez instalowania nowej wersji gry.','Pobrane opisy i ilustracje są dostępne także offline.'],en:['Regional postcards can now be updated without installing a new game version.','Downloaded descriptions and illustrations remain available offline.']},
     {code:32,version:'0.9.1',pl:['19 nowych pocztówek z ciekawostkami w Polsce, Wielkiej Brytanii i USA.','Westerplatte, Żuraw, Malbork, ruchome wydmy i wiele innych miejsc.'],en:['19 new illustrated postcards across Poland, Great Britain and the USA.','Discover Westerplatte, Gdańsk Crane, Malbork, moving dunes and many more places.']},
     {code:31,version:'0.9.0',pl:['Android: opcjonalne logowanie Play Games i automatyczna synchronizacja kampanii.','Prywatne pojedynki i kooperacja bez konta; dotychczasowe lokalne postępy pozostają.'],en:['Android: optional Play Games sign-in and automatic campaign synchronization.','Private duels and co-op without a game account; your local progress is preserved.']},
@@ -294,7 +295,7 @@ function showHome(skipCloud=false){
 function enterGame(){homeScreen.hidden=true;gameScreen.hidden=false;}
 function resumeCurrent(){
     const info=currentRouteInfo();
-    if(mode==='ready'&&info?.card&&!routeFactSeen(campaignId,campaignStage)){openCampaignRoute(campaignId,campaignStage,showHome);return;}
+    if(mode==='ready'&&campaignId&&(shouldIntroduceRegion(campaignId,campaignStage)||info?.card&&!routeFactSeen(campaignId,campaignStage))){openCampaignRoute(campaignId,campaignStage,showHome);return;}
     enterGame();
     if(mode==='won'&&!onlineActive()&&!practice){
         const last=playLast();
@@ -2479,9 +2480,20 @@ function routeFact(info,{play=null,back=dismiss}={}){
     if(play)$('#route-play').onclick=play;
     $('#route-back').onclick=back;
 }
+// The first deliberate departure into an unvisited region shows its postcard,
+// regardless of the path taken to get there (including Tourist mode and a
+// restored session). Local seen state prevents repeats; no progress is granted.
+function shouldIntroduceRegion(id,stage){
+    return stage===0&&id!==campaignList[0]?.id&&playAvailable(id)&&
+        !playRoutes(id).length&&!postcardSeen(id)&&!!postcardFor(gameCountry,id);
+}
 function openCampaignRoute(id,stage,back=()=>campaignPicker(id)){
     const info=campaignRouteInfo(gameCountry,id,stage);
     if(!info||!playAvailable(id)||stage>playUnlocked(id))return;
+    if(shouldIntroduceRegion(id,stage)){
+        showRegionPostcard(id,{celebrate:!touristMode(),play:()=>openCampaignRoute(id,stage,back),back});
+        return;
+    }
     if(info.card&&!routeFactSeen(id,stage))routeFact(info,{play:()=>{rememberRouteFact(id,stage);startCampaign(id,stage);},back});
     else startCampaign(id,stage);
 }
@@ -2780,7 +2792,7 @@ function result(){
     paintPostcards();
     const openNewRegion=id=>showRegionPostcard(id,{celebrate:true,play:()=>openCampaignRoute(id,playUnlocked(id),result),back:result});
     if($('#discover-new-region'))$('#discover-new-region').onclick=()=>openNewRegion(newRegion);
-    if($('#next-campaign'))$('#next-campaign').onclick=()=>newRegions.includes(nextRegion.id)&&!postcardSeen(nextRegion.id)?openNewRegion(nextRegion.id):openCampaignRoute(nextRegion.id,playUnlocked(nextRegion.id),result);
+    if($('#next-campaign'))$('#next-campaign').onclick=()=>openCampaignRoute(nextRegion.id,playUnlocked(nextRegion.id),result);
     if($('#next'))$('#next').onclick=()=>campaignId?openCampaignRoute(campaignId,campaignStage+1,result):startClassic(level+1);
     if($('#browse'))$('#browse').onclick=()=>picker(result);
     if($('#again'))$('#again').onclick=retry;
