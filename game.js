@@ -449,9 +449,9 @@ function driverPicker(back=showHome){
         return '<button class="driver-uniform '+(progress.unlocked?'':'locked')+'" data-uniform="'+uniform.id+'" aria-pressed="'+(draft.uniform===uniform.id)+'" '+(progress.unlocked?'':'disabled')+'><canvas width="64" height="64" aria-hidden="true"></canvas><strong>'+(country?country.flag+' ':'')+tr(uniform.name)+'</strong><small>'+(uniform.goal?progress.value+'/'+uniform.goal+' '+tr('tras'):tr('Dostępny'))+'</small></button>';
     }).join('');
     show(tr(visiting?'Profil turysty':'Twój profil'),'<div class="driver-hero'+(visiting?' tourist-hero':'')+'"><canvas id="driverPreview" width="64" height="64" aria-hidden="true"></canvas><div><label for="driverName">'+tr('Imię postaci')+'</label><input id="driverName" maxlength="24" autocomplete="off" placeholder="'+tr('Imię postaci')+'"><small>'+tr(visiting?'Twój turysta ma osobny wygląd i imię, zapisane tylko na tym urządzeniu.':'Imię i awatar pozostają na tym urządzeniu.')+'</small></div></div>'+
-        options('title','Jak Cię nazywać?')+options('face','Kształt twarzy')+options('skin','Karnacja')+options('hair','Fryzura')+options('hairColor','Kolor włosów')+options('facialHair','Zarost')+options('accessory','Dodatki')+
+        '<div class="driver-editor">'+options('title','Jak Cię nazywać?')+options('face','Kształt twarzy')+options('skin','Karnacja')+options('hair','Fryzura')+options('hairColor','Kolor włosów')+options('facialHair','Zarost')+options('accessory','Dodatki')+
         '<h3>'+tr('Garderoba')+'</h3><p>'+tr(visiting?'Wybierz swobodny strój na podróż. Garderoba maszynisty pozostaje bez zmian.':'Zdobywaj stroje z epok kolejowych w każdym kraju. Odblokowane stroje możesz nosić wszędzie.')+'</p><div class="driver-wardrobe">'+uniforms+'</div>'+
-        choice('saveDriver',tr('Zapisz profil'))+choice('driverBack',tr('Wróć do menu'),false),back);
+        choice('saveDriver',tr('Zapisz profil'))+choice('driverBack',tr('Wróć do menu'),false)+'</div>',back);
     $('#driverName').value=draft.name;
     function draw(){
         ctx($('#driverPreview')).clearRect(0,0,64,64);
@@ -1311,7 +1311,7 @@ function workshopEquipmentLabels(data,skin){
 }
 function workshopPurchaseFeedback(notice){
     if(!notice)return '';
-    if(typeof notice==='string')return '<p class="workshop-purchase-error" role="alert" tabindex="-1">'+tr(notice)+'</p>';
+    if(notice.error)return '<p class="workshop-purchase-error" role="alert" tabindex="-1">'+tr(notice.error)+'</p>';
     const u=workshopUpgrades.find(v=>v.id===notice.id);
     return '<div class="workshop-purchase-success" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">'+
         '<strong>✓ '+tr('Ulepszenie kupione!')+'</strong><span>'+tr(u.name)+' · '+tr('Poziom')+' '+notice.rank+'/3</span>'+
@@ -1391,24 +1391,38 @@ function bindWorkshopCarousel(models,skin,back){
     track.addEventListener('pointercancel',cancel);
     track.addEventListener('lostpointercapture',cancel);
 }
-function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=''){
+function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=null){
     if(onlineActive())return;
     // Retired generic liveries stay readable in old saves, but only the
     // currently selected legacy engine (if any) remains visible to its owner.
     const models=campaignSkins.filter(s=>s.unlocked(campaignProgress)&&(locomotiveById(s.id)||s.id===campaignProgress.skin));
     if(!models.some(m=>m.id===skin))skin=campaignProgress.skin;
     const balance=workshopBalance(campaignProgress),ranks=workshopRanks(campaignProgress,skin),equipped=workshopEquipment(campaignProgress,skin);
-    show(tr('Warsztat'),'<div class="workshop-balance"><strong>'+formatGameCurrency(balance)+'</strong></div>'+workshopPurchaseFeedback(notice)+'<p>'+currencyHelpText()+'</p>'+
+    show(tr('Warsztat'),'<div class="workshop-balance"><strong>'+formatGameCurrency(balance)+'</strong></div><p>'+currencyHelpText()+'</p>'+
         workshopCarousel(models,skin)+
         workshopEquipmentLabels(campaignProgress,skin)+'<p class="workshop-shared-note">'+tr('Ulepszenia kupujesz raz dla całego kraju. Wszystkie działają automatycznie na każdej lokomotywie.')+'</p>'+
         '<p>'+tr('Wyposażenie: ')+equipped.length+'/'+workshopUpgrades.length+'</p><div class="workshop-list">'+workshopUpgrades.map(u=>{
             const rank=ranks[u.id]||0,active=equipped.includes(u.id),cost=u.costs[rank];
-            return '<article class="'+(active?'fitted':'')+'"><strong>'+tr(u.name)+' · '+rank+'/3</strong>'+(active?'<span class="workshop-fitted-tag">✓ '+tr('Aktywne')+'</span>':'')+ '<p>'+tr(u.description)+'</p>'+'<button class="key '+(rank<3&&balance>=cost?'gold':'')+'" data-buy-upgrade="'+u.id+'" '+(rank===3||balance<cost?'disabled':'')+'>'+ (rank===3?'✓ '+tr('Maksymalny poziom'):formatGameCurrency(cost)+' · '+tr('Ulepsz'))+'</button>'+
+            return '<article class="'+(active?'fitted':'')+'"><strong>'+tr(u.name)+' · '+rank+'/3</strong>'+(active?'<span class="workshop-fitted-tag">✓ '+tr('Aktywne')+'</span>':'')+ '<p>'+tr(u.description)+'</p>'+workshopPurchaseFeedback(notice?.id===u.id?notice:null)+'<button class="key '+(rank<3&&balance>=cost?'gold':'')+'" data-buy-upgrade="'+u.id+'" '+(rank===3||balance<cost?'disabled':'')+'>'+ (rank===3?'✓ '+tr('Maksymalny poziom'):formatGameCurrency(cost)+' · '+tr('Ulepsz'))+'</button>'+
             (rank<3&&balance<cost?'<small class="workshop-price-gap">'+tr('Brakuje: ')+formatGameCurrency(cost-balance)+'</small>':'')+'</article>';
         }).join('')+'</div><p>'+tr('Ulepszenia działają automatycznie od następnej próby w kampanii i swobodnej grze. Online, trening i tryb Turysta pozostają bez bonusów. Żetony kolejowe to wyłącznie nagrody w grze: nie są pieniędzmi, nie można ich kupić, wypłacić ani wymieniać między krajami.')+'</p>'+
         (skin!==campaignProgress.skin?choice('workshop-equip',tr('Wybierz do gry')):'')+choice('workshop-back',tr('Wróć'),false),back);
     drawCollectionArt();
-    if(notice)modal.querySelector('.workshop-purchase-success,.workshop-purchase-error')?.focus();
+    if(notice){
+        // Re-anchor the actual purchased control, not the old scroll offset:
+        // the freshly updated equipment list and feedback can change the
+        // height of earlier rows. Only move as far as needed to show feedback.
+        const button=modal.querySelector('[data-buy-upgrade="'+notice.id+'"]');
+        const feedback=modal.querySelector('.workshop-purchase-success,.workshop-purchase-error');
+        if(button&&feedback){
+            modal.scrollTop+=button.getBoundingClientRect().top-notice.buttonTop;
+            const top=modal.querySelector('.modal-heading').getBoundingClientRect().bottom+8;
+            const bottom=modal.getBoundingClientRect().bottom-8;
+            if(button.getBoundingClientRect().bottom>bottom)modal.scrollTop+=button.getBoundingClientRect().bottom-bottom;
+            if(feedback.getBoundingClientRect().top<top)modal.scrollTop-=top-feedback.getBoundingClientRect().top;
+            feedback.focus({preventScroll:true});
+        }
+    }
     bindWorkshopCarousel(models,skin,back);
     $('#workshop-back').onclick=back;
     if($('#workshop-equip'))$('#workshop-equip').onclick=()=>{selectLocomotive(skin);workshopPicker(back,skin)};
@@ -1416,14 +1430,14 @@ function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=''){
         // Recalculate from durable balance immediately before purchase.
         // Never display success until the single-country save commits.
         const current=loadCampaignProgress();
-        const id=button.dataset.buyUpgrade,before=workshopBalance(current);
+        const id=button.dataset.buyUpgrade,before=workshopBalance(current),buttonTop=button.getBoundingClientRect().top;
         const purchased=workshopPurchase(current,skin,id);
         if(!purchased||!saveCampaignProgress(purchased)){
-            workshopPicker(back,skin,'Nie udało się zapisać zakupu. Spróbuj ponownie.');return;
+            workshopPicker(back,skin,{id,buttonTop,error:'Nie udało się zapisać zakupu. Spróbuj ponownie.'});return;
         }
         campaignProgress=purchased;
         const rank=workshopRanks(purchased,skin)[id],after=workshopBalance(purchased);
-        updateWorkshopHome();paintHomeTrain();workshopPicker(back,skin,{id,rank,before,after,cost:before-after});
+        updateWorkshopHome();paintHomeTrain();workshopPicker(back,skin,{id,rank,before,after,cost:before-after,buttonTop});
     });
 }
 function hint(){
