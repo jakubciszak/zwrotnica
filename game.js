@@ -21,12 +21,12 @@ const playbackRates=[1,2,4];
 const offlineDifficulties={...difficulties,tourist:{name:'Turysta',speed:difficulties.easy.speed}};
 const touristMode=()=>difficulty==='tourist'&&!onlineActive();
 const playTimetable=(n,id)=>id==='tourist'?{...timetable(n,'easy'),limit:0}:timetable(n,id);
-let runWorkshop={owned:{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,routeGain:0,starGain:0,skin:'classic'};
-const workshopManual=['switchman','brake','warning','undo'];
+let runWorkshop={owned:{},used:{},bonus:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,routeGain:0,starGain:0,skin:'classic'};
+const workshopLimited=['switchman','brake','warning','undo','shield'];
 const workshopActive=()=>!onlineActive()&&!practice&&!touristMode();
 const workshopRank=id=>workshopActive()?(runWorkshop.owned[id]||0):0;
 const hasWorkshop=id=>workshopRank(id)>0;
-const workshopCharges=id=>id==='warning'?1:workshopRank(id);
+const workshopCharges=id=>id==='warning'&&hasWorkshop(id)?1:workshopRank(id);
 const workshopRemaining=id=>Math.max(0,workshopCharges(id)-(runWorkshop.used[id]||0));
 const workshopBonus=()=>hasWorkshop('precision')?runWorkshop.bonus:0;
 const workshopCargoActive=()=>hasWorkshop('freight')&&['port','zachodnie-pomorze'].includes(campaignId);
@@ -148,6 +148,7 @@ function animateHomeTrain(){
 // entry against the Android manifest. The remote feed only carries a published
 // Play version, never code, URLs, account information or installation IDs.
 const releaseHistory=Object.freeze([
+    {code:37,version:'0.9.6',pl:['Kupione ulepszenia uruchamiają się same w odpowiednich sytuacjach.','Żetony kolejowe zastępują symbole prawdziwych walut. Zachowano wszystkie salda i zakupy.','Warsztat pozostaje przy kupowanym ulepszeniu, a awatar jest widoczny podczas przewijania garderoby.'],en:['Purchased upgrades trigger automatically in appropriate situations.','Rail tokens replace real-money currency symbols. All balances and purchases are preserved.','The workshop stays at the purchased upgrade and the avatar stays visible while browsing wardrobes.']},
     {code:36,version:'0.9.5',pl:['Pocztówki w trybie Turysta i kampanii mają osobną historię. Odblokowanie regionu w kampanii pokaże ciekawostki niezależnie od wcześniejszego zwiedzania.'],en:['Tourist and campaign postcards have separate viewing histories. Unlocking a campaign region now shows its postcard even after a Tourist visit.']},
     {code:35,version:'0.9.4',pl:['Graj online otwiera od razu wyzwanie dnia, prywatne pojedynki i kooperację. Play Games nadal synchronizuje postępy kampanii.'],en:['Play online opens daily challenges, private duels and co-op directly. Play Games still syncs campaign progress.']},
     {code:34,version:'0.9.3',pl:['Przed pierwszą trasą w nowym regionie ciekawostki otwierają się automatycznie po przejściu dalej, także w trybie Turysta.'],en:['Regional postcards open automatically when continuing to the first route in a new region, including Tourist mode.']},
@@ -413,7 +414,7 @@ function finishTutorial(forceHome=false){
 function campaignCity(id){return internationalCountryMaps[gameCountry].places[campaignList.findIndex(c=>c.id===id)]?.city||''}
 function countryPicker(back=showHome){
     if(onlineActive())return;
-    show(tr('Wybierz kraj'),'<p>'+tr('Każdy kraj ma własną mapę, trasy, kolekcję i walutę gry. Postępy i saldo zapisują się osobno.')+'</p><div class="country-options">'+countryList.map(country=>'<button class="campaign-card country-option" data-country="'+country.id+'" aria-pressed="'+(gameCountry===country.id)+'"><span class="country-flag">'+country.flag+'</span><span class="campaign-info"><strong>'+tr(country.name)+'</strong><small>'+country.cities.map(tr).join(' → ')+' · '+countryCurrency[country.id]+'</small></span><span aria-hidden="true">'+(gameCountry===country.id?'✓':'›')+'</span></button>').join('')+'</div>'+choice('country-back',tr('Wróć'),false),back);
+    show(tr('Wybierz kraj'),'<p>'+tr('Każdy kraj ma własną mapę, trasy, kolekcję i żetony kolejowe. Postępy i saldo zapisują się osobno.')+'</p><div class="country-options">'+countryList.map(country=>'<button class="campaign-card country-option" data-country="'+country.id+'" aria-pressed="'+(gameCountry===country.id)+'"><span class="country-flag">'+country.flag+'</span><span class="campaign-info"><strong>'+tr(country.name)+'</strong><small>'+country.cities.map(tr).join(' → ')+' · '+countryCurrency[country.id]+'</small></span><span aria-hidden="true">'+(gameCountry===country.id?'✓':'›')+'</span></button>').join('')+'</div>'+choice('country-back',tr('Wróć'),false),back);
     modal.querySelectorAll('[data-country]').forEach(button=>button.onclick=()=>{
         const next=button.dataset.country;
         if(next!==gameCountry){
@@ -448,9 +449,9 @@ function driverPicker(back=showHome){
         return '<button class="driver-uniform '+(progress.unlocked?'':'locked')+'" data-uniform="'+uniform.id+'" aria-pressed="'+(draft.uniform===uniform.id)+'" '+(progress.unlocked?'':'disabled')+'><canvas width="64" height="64" aria-hidden="true"></canvas><strong>'+(country?country.flag+' ':'')+tr(uniform.name)+'</strong><small>'+(uniform.goal?progress.value+'/'+uniform.goal+' '+tr('tras'):tr('Dostępny'))+'</small></button>';
     }).join('');
     show(tr(visiting?'Profil turysty':'Twój profil'),'<div class="driver-hero'+(visiting?' tourist-hero':'')+'"><canvas id="driverPreview" width="64" height="64" aria-hidden="true"></canvas><div><label for="driverName">'+tr('Imię postaci')+'</label><input id="driverName" maxlength="24" autocomplete="off" placeholder="'+tr('Imię postaci')+'"><small>'+tr(visiting?'Twój turysta ma osobny wygląd i imię, zapisane tylko na tym urządzeniu.':'Imię i awatar pozostają na tym urządzeniu.')+'</small></div></div>'+
-        options('title','Jak Cię nazywać?')+options('face','Kształt twarzy')+options('skin','Karnacja')+options('hair','Fryzura')+options('hairColor','Kolor włosów')+options('facialHair','Zarost')+options('accessory','Dodatki')+
+        '<div class="driver-editor">'+options('title','Jak Cię nazywać?')+options('face','Kształt twarzy')+options('skin','Karnacja')+options('hair','Fryzura')+options('hairColor','Kolor włosów')+options('facialHair','Zarost')+options('accessory','Dodatki')+
         '<h3>'+tr('Garderoba')+'</h3><p>'+tr(visiting?'Wybierz swobodny strój na podróż. Garderoba maszynisty pozostaje bez zmian.':'Zdobywaj stroje z epok kolejowych w każdym kraju. Odblokowane stroje możesz nosić wszędzie.')+'</p><div class="driver-wardrobe">'+uniforms+'</div>'+
-        choice('saveDriver',tr('Zapisz profil'))+choice('driverBack',tr('Wróć do menu'),false),back);
+        choice('saveDriver',tr('Zapisz profil'))+choice('driverBack',tr('Wróć do menu'),false)+'</div>',back);
     $('#driverName').value=draft.name;
     function draw(){
         ctx($('#driverPreview')).clearRect(0,0,64,64);
@@ -826,7 +827,7 @@ function reset(n=level,training=practice,boardData=null){
     $('#difficultyName').textContent=name;
     $('#difficulty').setAttribute('aria-label',tr('Poziom trudności: ')+name+tr('. Zmień trudność'));
     tiles=Array.from(l.grid,v=>v==='.'?-1:Number(v));
-    runWorkshop={owned:workshopActive()?workshopLoadout(campaignProgress,campaignProgress.skin):{},used:{},bonus:0,selected:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,routeGain:0,starGain:0,skin:campaignProgress.skin};
+    runWorkshop={owned:workshopActive()?workshopLoadout(campaignProgress,campaignProgress.skin):{},used:{},bonus:0,warning:null,lastTurn:null,tileEntries:new Map(),goldGain:0,routeGain:0,starGain:0,skin:campaignProgress.skin};
     $('#workshopPanel').hidden=true;
     // Brake and preparation upgrades have no role in Tourist: stops are a
     // separate unlimited control and there is no departure countdown.
@@ -1083,7 +1084,7 @@ function rotate(i,sign=1,target=null,workshop=false){
     tiles[i]=next;
     rotated.set(i,{time:stageT,sign,help:target!==null});
     if(target!==null&&!workshop)hints--;
-    nameCell(i);moves++;updateNumbers();syncWorkshopControls();
+    nameCell(i);if(!workshop)moves++;updateNumbers();syncWorkshopControls();
     tone(600,.052,.045,'triangle',0,200);tone(175,.067,.04,'triangle',.04,90);
     if(onboarding){
         const step=tutorialMoves[onboarding.step];
@@ -1219,89 +1220,81 @@ function corrections(){
     return [...plan()].filter(([i,goal])=>tiles[i]!==goal.need&&!occupied.has(i));
 }
 function solved(){return corrections().length===0}
-// Abilities are snapshotted at reset and never applied to ranked challenges
-// or unsaved training. The selected train may be queued, but only a moving
-// train can brake. Switchman respects occupancy and earlier trains' plan.
-function workshopTarget(f,onlySwitch,scan=0){
-    if(!f||f.arrived||f.exiting||f.next.i<0)return null;
-    const route=plannedRoute(f);
-    if(route.path[f.cursor]!==f.next.i)return null;
-    const expected=plan(),found=[];
-    for(let j=f.cursor;j<Math.min(route.path.length,scan?f.cursor+scan:Infinity);j++){
-        const i=route.path[j],need=Number(route.turns[j]);
-        if(onlySwitch&&!l.sw?.[i])continue;
-        if(tiles[i]===need)continue;
-        // Never skip an obstructed first relevant switch to alter a distant
-        // route. A different train might still need the current position.
-        if(occupied.has(i)||expected.get(i)?.owner!==f.id||i===l.gate?.bridge){if(scan)continue;return null;}
-        if(scan)found.push(i);else return {i,need};
-    }
-    return scan?(found.length?found:null):null;
-}
+// Purchased assists are snapshotted at reset. Never alter ranked, practice
+// or Tourist play, occupied blocks, or a switch reserved for another train.
+// Act just before physical entry so optional detour choices remain available.
 function workshopUndoable(){
     const turn=runWorkshop.lastTurn;
-    // A previous orientation cannot be restored once any train has physically
-    // entered the tile since that rotation, even after it vacates the tile.
     return !!turn&&tiles[turn.i]===turn.after&&!occupied.has(turn.i)&&(runWorkshop.tileEntries.get(turn.i)||0)===turn.entries;
 }
-function workshopCanUse(id,f){
-    if(!workshopManual.includes(id)||!hasWorkshop(id)||workshopRemaining(id)===0||paused||finished)return false;
-    if(id==='undo')return ['ready','count','run'].includes(mode)&&workshopUndoable();
-    if(!f||f.arrived||f.exiting)return false;
-    if(id==='brake')return mode==='run'&&f.launched&&!f.shieldStopped&&elapsed>=f.release&&f.pos>=0&&elapsed>=f.brakeUntil;
-    return ['ready','count','run'].includes(mode)&&!!workshopTarget(f,id==='switchman',id==='warning'?2*workshopRank(id):0);
-}
-function activateWorkshop(id,train){
-    const f=fleet[train];
-    if(!workshopCanUse(id,f))return false;
-    // Do not debit a charge until its effect is actually applicable.
-    if(id==='undo'){
-        const {i,before}=runWorkshop.lastTurn;
-        rotate(i,1,before,true);
-        showMessage(tr('Cofnięto ostatni obrót toru.'),1800);
-    }else if(id==='switchman'){
-        const {i,need}=workshopTarget(f,true);
-        rotate(i,1,need,true);
-        showMessage(tr('Nastawniczy ustawił rozjazd dla pociągu ')+f.letter,1800);
-    }else if(id==='brake'){
-        f.brakeUntil=elapsed+3;
-        showMessage(tr('Zatrzymano na 3 sekundy pociąg ')+f.letter,1800);
-    }else{
-        const cells=workshopTarget(f,false,2*workshopRank(id));
-        runWorkshop.warning={cells,until:stageT+4};
-        showMessage(tr('Sprawdź podświetlony tor pociągu ')+f.letter,1800);
-    }
+function workshopConsume(id){
     runWorkshop.used[id]=(runWorkshop.used[id]||0)+1;
-    $('#workshopPanel').hidden=true;
-    syncWorkshopControls();paint();return true;
+}
+function workshopAutoAlign(f,i,from){
+    if(!workshopActive()||(!workshopRemaining('undo')&&!workshopRemaining('switchman'))||mode!=='run'||paused||finished||i<0||i===l.gate?.bridge||occupied.has(i)||plannedRoute(f).path[f.cursor]!==i)return false;
+    const goal=plan().get(i);
+    const connects=t=>from===t%4||from===(t%4+(t>=4?2:1))%4;
+    if(!goal||goal.owner!==f.id||goal.need===tiles[i]||!connects(goal.need))return false;
+    const turn=runWorkshop.lastTurn;
+    if(workshopRemaining('undo')&&workshopUndoable()&&turn.i===i&&turn.before===goal.need){
+        rotate(i,1,turn.before,true);workshopConsume('undo');
+        showMessage(tr('Cofnięto ostatni obrót toru.'),1800);return true;
+    }
+    if(workshopRemaining('switchman')&&l.sw?.[i]?.includes(goal.need)){
+        rotate(i,1,goal.need,true);workshopConsume('switchman');
+        showMessage(tr('Nastawniczy ustawił rozjazd dla pociągu ')+f.letter,1800);return true;
+    }
+    return false;
+}
+function workshopAutoWarning(f){
+    if(!workshopRemaining('warning')||f.exiting||f.arrived||f.edge-f.pos>1.5)return;
+    const route=plannedRoute(f);
+    if(route.path[f.cursor]!==f.next.i)return;
+    const expected=plan(),cells=[];
+    for(let j=f.cursor;j<Math.min(route.path.length,f.cursor+2*workshopRank('warning'));j++){
+        const i=route.path[j],goal=expected.get(i);
+        if(tiles[i]!==Number(route.turns[j])&&goal?.owner===f.id&&!occupied.has(i)&&i!==l.gate?.bridge)cells.push(i);
+    }
+    if(!cells.length)return;
+    runWorkshop.warning={cells,until:stageT+4};workshopConsume('warning');
+    showMessage(tr('Sprawdź podświetlony tor pociągu ')+f.letter,1800);
+}
+function workshopAutoBrake(f,i,from){
+    if(!workshopRemaining('brake')||i<0||tiles[i]<0||tiles[i]===undefined||i===l.gate?.bridge)return false;
+    const collision=occupied.has(i),gap=!trackConnects(i,from);
+    if(!collision&&(!gap||workshopRemaining('shield')))return false;
+    // One charge per encounter: a still-blocked tile after three seconds
+    // must be repaired or clear naturally, not burn all remaining charges.
+    if(f.brakeEncounter===f.edge)return false;
+    f.brakeEncounter=f.edge;f.pos=f.edge-.001;f.brakeUntil=elapsed+3;
+    workshopConsume('brake');
+    showMessage(tr('Hamulec awaryjny zatrzymał pociąg ')+f.letter,2600);return true;
 }
 let workshopControlsSignature='';
 function syncWorkshopControls(){
     const toggle=$('#workshopToggle'),panel=$('#workshopPanel');
-    const active=!!fleet&&workshopActive()&&!paused&&!finished&&!homeVisible()&&['ready','count','run'].includes(mode)&&workshopManual.some(hasWorkshop);
+    const active=!!fleet&&workshopActive()&&!paused&&!finished&&!homeVisible()&&['ready','count','run'].includes(mode)&&Object.keys(runWorkshop.owned).length>0;
     toggle.hidden=!active;toggle.disabled=!active;
     if(!active)panel.hidden=true;
     toggle.setAttribute('aria-expanded',String(!panel.hidden));
     if(!active||panel.hidden)return;
-    const f=fleet[runWorkshop.selected];
-    const available=workshopManual.filter(hasWorkshop);
-    const signature=[runWorkshop.selected,fleet.map(t=>t.arrived||t.exiting).join(','),...available.map(id=>id+':'+workshopRemaining(id)+':'+workshopCanUse(id,f))].join(';');
+    const available=workshopUpgrades.filter(u=>hasWorkshop(u.id));
+    const signature=available.map(u=>u.id+':'+workshopRemaining(u.id)).join(';');
     if(signature===workshopControlsSignature&&$('#workshopActions').children.length)return;
     workshopControlsSignature=signature;
-    $('#workshopTrains').innerHTML=fleet.map(t=>'<button class="key" data-workshop-train="'+t.id+'" aria-label="'+tr('Pociąg ')+t.letter+'" aria-pressed="'+(t.id===runWorkshop.selected)+'" '+(t.arrived||t.exiting?'disabled':'')+'>'+t.letter+'</button>').join('');
-    $('#workshopActions').innerHTML=available.map(id=>{
-        const left=workshopRemaining(id),used=left===0,enabled=workshopCanUse(id,f);
-        return '<button class="key" data-workshop-action="'+id+'" '+(enabled?'':'disabled')+'><span>'+tr(workshopUpgrades.find(u=>u.id===id).name)+'</span><small>'+tr(used?'Zużyte':enabled?'Użyj':'Niedostępne teraz')+' · '+left+'/'+workshopCharges(id)+'</small></button>';
+    $('#workshopActions').innerHTML=available.map(u=>{
+        const limited=workshopLimited.includes(u.id),left=workshopRemaining(u.id);
+        return '<div class="workshop-auto-status" data-workshop-status="'+u.id+'"><strong>'+tr(u.name)+'</strong><small>'+tr(limited?'Pozostało: ':'Automatycznie')+(limited?left+'/'+workshopCharges(u.id):'')+'</small></div>';
     }).join('');
-    $('#workshopNote').textContent=tr('Gra nie jest wstrzymana. Uważaj na pozostałe składy!');
+    $('#workshopNote').textContent=tr('Ulepszenia uruchamiają się same. Tu sprawdzisz tylko pozostałe użycia. Gra nie jest wstrzymana.');
 }
-function currencyBalanceLabel(){return tr('Saldo: ')+formatGameCurrency(workshopBalance(campaignProgress));}
+function currencyBalanceLabel(){return tr('Żetony kolejowe')+' · '+formatGameCurrency(workshopBalance(campaignProgress));}
 function currencyHelpText(){
-    return tr('Za ukończenie trasy: od {min} do {max}, zależnie od punktów bez premii warsztatu i poziomu trasy. Każda nowa gwiazdka: {star}. Powtórka wypłaca tylko różnicę do lepszego wyniku. Saldo ({currency}) jest osobne dla każdego kraju.')
+    return tr('Żetony kolejowe zdobywasz za grę: od {min} do {max} za trasę, zależnie od wyniku bez premii warsztatu i poziomu trasy. Nowa gwiazdka: {star}. Powtórka daje tylko różnicę do lepszego wyniku. Każdy kraj ma osobne saldo ({currency}).')
         .replace('{min}',formatGameCurrency(15)).replace('{max}',formatGameCurrency(25)).replace('{star}',formatGameCurrency(5)).replace('{currency}',countryCurrency[gameCountry]);
 }
 function updateWorkshopHome(){
-    $('#homeGold').textContent=formatGameCurrency(workshopBalance(campaignProgress))+' · '+tr('Ulepsz lokomotywy');
+    $('#homeGold').textContent=formatGameCurrency(workshopBalance(campaignProgress))+' · '+tr('Żetony kolejowe');
     $('#homeWorkshop').disabled=onlineActive();
 }
 function workshopLoadout(data,skin){
@@ -1318,7 +1311,7 @@ function workshopEquipmentLabels(data,skin){
 }
 function workshopPurchaseFeedback(notice){
     if(!notice)return '';
-    if(typeof notice==='string')return '<p class="workshop-purchase-error" role="alert" tabindex="-1">'+tr(notice)+'</p>';
+    if(notice.error)return '<p class="workshop-purchase-error" role="alert" tabindex="-1">'+tr(notice.error)+'</p>';
     const u=workshopUpgrades.find(v=>v.id===notice.id);
     return '<div class="workshop-purchase-success" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">'+
         '<strong>✓ '+tr('Ulepszenie kupione!')+'</strong><span>'+tr(u.name)+' · '+tr('Poziom')+' '+notice.rank+'/3</span>'+
@@ -1398,24 +1391,38 @@ function bindWorkshopCarousel(models,skin,back){
     track.addEventListener('pointercancel',cancel);
     track.addEventListener('lostpointercapture',cancel);
 }
-function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=''){
+function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=null){
     if(onlineActive())return;
     // Retired generic liveries stay readable in old saves, but only the
     // currently selected legacy engine (if any) remains visible to its owner.
     const models=campaignSkins.filter(s=>s.unlocked(campaignProgress)&&(locomotiveById(s.id)||s.id===campaignProgress.skin));
     if(!models.some(m=>m.id===skin))skin=campaignProgress.skin;
     const balance=workshopBalance(campaignProgress),ranks=workshopRanks(campaignProgress,skin),equipped=workshopEquipment(campaignProgress,skin);
-    show(tr('Warsztat'),'<div class="workshop-balance"><strong>'+formatGameCurrency(balance)+'</strong></div>'+workshopPurchaseFeedback(notice)+'<p>'+currencyHelpText()+'</p>'+
+    show(tr('Warsztat'),'<div class="workshop-balance"><strong>'+formatGameCurrency(balance)+'</strong></div><p>'+currencyHelpText()+'</p>'+
         workshopCarousel(models,skin)+
         workshopEquipmentLabels(campaignProgress,skin)+'<p class="workshop-shared-note">'+tr('Ulepszenia kupujesz raz dla całego kraju. Wszystkie działają automatycznie na każdej lokomotywie.')+'</p>'+
         '<p>'+tr('Wyposażenie: ')+equipped.length+'/'+workshopUpgrades.length+'</p><div class="workshop-list">'+workshopUpgrades.map(u=>{
             const rank=ranks[u.id]||0,active=equipped.includes(u.id),cost=u.costs[rank];
-            return '<article class="'+(active?'fitted':'')+'"><strong>'+tr(u.name)+' · '+rank+'/3</strong>'+(active?'<span class="workshop-fitted-tag">✓ '+tr('Aktywne')+'</span>':'')+ '<p>'+tr(u.description)+'</p>'+'<button class="key '+(rank<3&&balance>=cost?'gold':'')+'" data-buy-upgrade="'+u.id+'" '+(rank===3||balance<cost?'disabled':'')+'>'+ (rank===3?'✓ '+tr('Maksymalny poziom'):formatGameCurrency(cost)+' · '+tr('Ulepsz'))+'</button>'+
+            return '<article class="'+(active?'fitted':'')+'"><strong>'+tr(u.name)+' · '+rank+'/3</strong>'+(active?'<span class="workshop-fitted-tag">✓ '+tr('Aktywne')+'</span>':'')+ '<p>'+tr(u.description)+'</p>'+workshopPurchaseFeedback(notice?.id===u.id?notice:null)+'<button class="key '+(rank<3&&balance>=cost?'gold':'')+'" data-buy-upgrade="'+u.id+'" '+(rank===3||balance<cost?'disabled':'')+'>'+ (rank===3?'✓ '+tr('Maksymalny poziom'):formatGameCurrency(cost)+' · '+tr('Ulepsz'))+'</button>'+
             (rank<3&&balance<cost?'<small class="workshop-price-gap">'+tr('Brakuje: ')+formatGameCurrency(cost-balance)+'</small>':'')+'</article>';
-        }).join('')+'</div><p>'+tr('Ulepszenia działają od następnej próby w kampanii i swobodnej grze. Ranking online i trening pozostają bez bonusów. Walut gry nie można kupić za prawdziwe pieniądze ani wymieniać między krajami.')+'</p>'+
+        }).join('')+'</div><p>'+tr('Ulepszenia działają automatycznie od następnej próby w kampanii i swobodnej grze. Online, trening i tryb Turysta pozostają bez bonusów. Żetony kolejowe to wyłącznie nagrody w grze: nie są pieniędzmi, nie można ich kupić, wypłacić ani wymieniać między krajami.')+'</p>'+
         (skin!==campaignProgress.skin?choice('workshop-equip',tr('Wybierz do gry')):'')+choice('workshop-back',tr('Wróć'),false),back);
     drawCollectionArt();
-    if(notice)modal.querySelector('.workshop-purchase-success,.workshop-purchase-error')?.focus();
+    if(notice){
+        // Re-anchor the actual purchased control, not the old scroll offset:
+        // the freshly updated equipment list and feedback can change the
+        // height of earlier rows. Only move as far as needed to show feedback.
+        const button=modal.querySelector('[data-buy-upgrade="'+notice.id+'"]');
+        const feedback=modal.querySelector('.workshop-purchase-success,.workshop-purchase-error');
+        if(button&&feedback){
+            modal.scrollTop+=button.getBoundingClientRect().top-notice.buttonTop;
+            const top=modal.querySelector('.modal-heading').getBoundingClientRect().bottom+8;
+            const bottom=modal.getBoundingClientRect().bottom-8;
+            if(button.getBoundingClientRect().bottom>bottom)modal.scrollTop+=button.getBoundingClientRect().bottom-bottom;
+            if(feedback.getBoundingClientRect().top<top)modal.scrollTop-=top-feedback.getBoundingClientRect().top;
+            feedback.focus({preventScroll:true});
+        }
+    }
     bindWorkshopCarousel(models,skin,back);
     $('#workshop-back').onclick=back;
     if($('#workshop-equip'))$('#workshop-equip').onclick=()=>{selectLocomotive(skin);workshopPicker(back,skin)};
@@ -1423,14 +1430,14 @@ function workshopPicker(back=showHome,skin=campaignProgress.skin,notice=''){
         // Recalculate from durable balance immediately before purchase.
         // Never display success until the single-country save commits.
         const current=loadCampaignProgress();
-        const id=button.dataset.buyUpgrade,before=workshopBalance(current);
+        const id=button.dataset.buyUpgrade,before=workshopBalance(current),buttonTop=button.getBoundingClientRect().top;
         const purchased=workshopPurchase(current,skin,id);
         if(!purchased||!saveCampaignProgress(purchased)){
-            workshopPicker(back,skin,'Nie udało się zapisać zakupu. Spróbuj ponownie.');return;
+            workshopPicker(back,skin,{id,buttonTop,error:'Nie udało się zapisać zakupu. Spróbuj ponownie.'});return;
         }
         campaignProgress=purchased;
         const rank=workshopRanks(purchased,skin)[id],after=workshopBalance(purchased);
-        updateWorkshopHome();paintHomeTrain();workshopPicker(back,skin,{id,rank,before,after,cost:before-after});
+        updateWorkshopHome();paintHomeTrain();workshopPicker(back,skin,{id,rank,before,after,cost:before-after,buttonTop});
     });
 }
 function hint(){
@@ -1808,9 +1815,9 @@ function progress(dt){
                 }
             }
         }
+        workshopAutoWarning(f);
         while(f.pos>=f.edge&&!f.exiting){
-            const {i,from}=f.next,t=tiles[i];
-            const a=t%4,b=(a+(t>=4?2:1))%4;
+            const {i,from}=f.next;
             if(i===-2){
                 incident(f,fleet.some(other=>other.route.end===f.next.wrong&&other.exiting)?'collision':'station');return;
             }
@@ -1818,6 +1825,9 @@ function progress(dt){
             if(i===l.gate?.bridge&&!bridgeOpen){
                 incident(f,'bridge');return;
             }
+            if(!occupied.has(i))workshopAutoAlign(f,i,from);
+            if(workshopAutoBrake(f,i,from))break;
+            const t=tiles[i],a=t%4,b=(a+(t>=4?2:1))%4;
             if(occupied.has(i)){
                 incident(f,'collision');return;
             }
@@ -2313,7 +2323,7 @@ function chooseDifficulty(back=dismiss){
         '<div class="pace-note">'+tr('Mnożnik × oznacza prędkość pociągów względem poziomu Normalnego. ×1,00 to prędkość bazowa (100%).')+'</div>'+
         '<div class="pace-head" aria-hidden="true"><span>'+tr('Trudność')+'</span><span>'+tr('Do odjazdu')+'</span><span>'+tr('Prędkość')+'</span></div>'+options+
         '<p>'+tr('Turysta: pociągi ruszają tylko na Twoje polecenie. Dowolnie zatrzymuj i wznawiaj każdy skład. Bez premii za czas i ulepszeń warsztatu; zadania i bezpieczeństwo torów pozostają ważne.')+'</p>'+
-        '<p>'+tr('Tryb Turysta zapisuje tylko lokalne postępy zwiedzania. Nie przyznaje waluty, lokomotyw ani odznak.')+'</p>'+
+        '<p>'+tr('Tryb Turysta zapisuje tylko lokalne postępy zwiedzania. Nie przyznaje żetonów, lokomotyw ani odznak.')+'</p>'+
         '<p>'+(running?tr('Zmiana trudności rozpocznie tę samą planszę od początku.'):tr('Poza trybem Turysta zegar ruszy po pierwszym obrocie toru.'))+'</p>'+
         choice('back',tr('Wróć do gry'),false),back);
     function applyMode(id){
@@ -2399,7 +2409,7 @@ function picker(back=exitPicker){
         '<button class="key country-select" id="mapMode" '+(onlineActive()?'disabled':'')+'>'+tr('Tryb gry')+': '+tr(offlineDifficulties[difficulty].name)+' ▾</button><button class="key country-select" id="mapCountry" '+(onlineActive()?'disabled':'')+'>'+countryById(gameCountry).flag+' '+tr(countryById(gameCountry).name)+' ▾</button><div class="campaign-summary"><span><strong>'+total.completed+'/'+total.total+'</strong>'+tr('Trasy')+'</span>'+
         '<span><strong>★ '+total.stars+'/'+(total.total*3)+'</strong>'+tr('Gwiazdki')+'</span>'+
         '<span><strong>'+total.points+'</strong>'+tr('Punkty')+'</span></div>'+
-        (touristMode()?'<p class="tourist-note">'+tr('Tryb Turysta zapisuje tylko lokalne postępy zwiedzania. Nie przyznaje waluty, lokomotyw ani odznak.')+'</p>':'<p class="currency-balance">'+currencyBalanceLabel()+'</p>')+campaignMap()+
+        (touristMode()?'<p class="tourist-note">'+tr('Tryb Turysta zapisuje tylko lokalne postępy zwiedzania. Nie przyznaje żetonów, lokomotyw ani odznak.')+'</p>':'<p class="currency-balance">'+currencyBalanceLabel()+'</p>')+campaignMap()+
         (window.SwitchyardOnline?.open?'<button class="campaign-card campaign-online" id="online"><span class="campaign-mark" aria-hidden="true">◎</span><span class="campaign-info"><strong>'+tr('Graj online')+'</strong><span>'+tr(window.SwitchyardPlayGamesPilot===true&&location.origin==='https://appassets.androidplatform.net'?'Wyzwanie dnia i gra ze znajomymi':'Wyzwanie dnia, ranking i pojedynki ze znajomymi')+'</span></span><span aria-hidden="true">❯</span></button>':'')+
         choice('profile',tr('Kolekcja lokomotyw'),false)+choice('classic',tr('Klasyczne 20 poziomów'),false)+
         practiceHtml()+choice('back',tr(homeVisible()?'Wróć do menu':'Wróć do gry'),false),
@@ -2772,13 +2782,13 @@ function result(){
     if(win&&campaignId&&!onlineActive()&&!practice&&!touristMode()){
         const record=playRoutes(campaignId)[campaignStage];
         const maxed=campaignRouteReward(record)===25&&record?.stars===3;
-        const message=runWorkshop.goldGain?'Nagroda za nowe postępy kampanii.':maxed?'Odebrano maksymalną nagrodę za tę trasę.':'Popraw swój wynik lub liczbę gwiazdek, aby zdobyć więcej waluty.';
+        const message=runWorkshop.goldGain?'Nagroda za nowe postępy kampanii.':maxed?'Odebrano maksymalną nagrodę za tę trasę.':'Popraw swój wynik lub liczbę gwiazdek, aby zdobyć więcej żetonów.';
         body+='<div class="workshop-reward"><strong>+'+formatGameCurrency(runWorkshop.goldGain)+'</strong><small>'+tr(message)+'</small><small>'+tr('Trasa i wynik: ')+'+'+formatGameCurrency(runWorkshop.routeGain)+' · '+tr('Nowe gwiazdki: ')+'+'+formatGameCurrency(runWorkshop.starGain)+'</small><small>'+tr('Najlepsza nagroda za trasę: ')+formatGameCurrency(campaignRouteReward(record))+' / '+formatGameCurrency(25)+'</small><small>'+currencyBalanceLabel()+'</small>'+choice('reward-workshop',tr('Otwórz warsztat'),false)+'</div>';
     }
     if(onlineActive()&&challengeConfig.rules===3&&!(challengeConfig.family&&challengeConfig.kind==='daily'))body+='<p id="rankedResult"></p>';
     if(onlineActive())body+='<p>'+tr(win?'Wynik wyzwania jest rozliczany online.':'Powtórz tę samą trasę, aby poprawić wynik.')+'</p>';
     if(win&&ratingNow<3&&!offlineScoreGrading())body+=tr('<p>Zdobądź 3 gwiazdki w maksymalnie ')+starLimit()+tr(' ruchach bez podpowiedzi.</p>');
-    if(touristMode()&&!practice)body+='<p class="tourist-note">'+tr('Tryb Turysta zapisuje tylko lokalne postępy zwiedzania. Nie przyznaje waluty, lokomotyw ani odznak.')+'</p>';
+    if(touristMode()&&!practice)body+='<p class="tourist-note">'+tr('Tryb Turysta zapisuje tylko lokalne postępy zwiedzania. Nie przyznaje żetonów, lokomotyw ani odznak.')+'</p>';
     if(practice)body+=tr('<p>Trening nie zmienia wyniku kampanii.</p>');
     const failure=issue==='operation-missed'?tr('Pominięto zadanie kolejowe!'):issue==='mountain-detour'?tr('Pominięto obowiązkowy objazd!'):issue==='bridge'?tr('Most zamknięty!'):issue==='collision'?tr('Tor zajęty!'):issue==='station'?tr('Nie ta stacja!'):tr('Koniec toru!');
     show(final?tr('Kampania ukończona!'):win?(fleet.length===1?tr('Pociąg na stacji!'):tr('Wszystkie na miejscu!')):failure,body+
@@ -2863,8 +2873,6 @@ document.addEventListener('keydown',e=>{
         e.preventDefault();e.stopImmediatePropagation();
     }
 },true);
-$('#workshopTrains').onclick=e=>{const b=e.target.closest('[data-workshop-train]');if(!b||b.disabled)return;runWorkshop.selected=Number(b.dataset.workshopTrain);syncWorkshopControls()};
-$('#workshopActions').onclick=e=>{const b=e.target.closest('[data-workshop-action]');if(!b||b.disabled)return;activateWorkshop(b.dataset.workshopAction,runWorkshop.selected)};
 $('#privacyLink').onclick=e=>{if(window.SwitchyardOnline?.openPrivacy){e.preventDefault();window.SwitchyardOnline.openPrivacy();}};
 $('#homeSettings').onclick=homeSettings;
 $('#homeRelease').onclick=()=>releaseShow();
@@ -3005,7 +3013,7 @@ const mechanicLessons=Object.freeze([
     {id:'station',icon:'▣',title:lessonText('Postój pasażerski','Passenger stop'),intro:lessonText('Wyznaczony skład sam zatrzyma się przy przystanku. Otwórz drzwi i zamknij je w zielonych oknach, aby zdobyć premię. W trybie Turysta nie ma limitów czasu.','The designated train stops at the platform. Open and close the doors in the green windows for a bonus. Tourist mode has no time limits.'),steps:[lessonText('Doprowadź skład do oznaczonego przystanku.','Guide the train to the marked platform.'),lessonText('Otwórz drzwi, gdy pojawi się zielony sygnał. Poczekaj na zakończenie wsiadania.','Open the doors when the green signal appears. Wait for boarding to finish.'),lessonText('Zamknij drzwi w zielonym oknie, by kontynuować trasę.','Close the doors in the green window to continue.')]},
     {id:'cargo',icon:'▤',title:lessonText('Załadunek kontenerów','Container loading'),intro:lessonText('Pociąg zatrzymuje się przy terminalu. Ułóż kontenery na wagonie i ręcznie wypuść go do stacji.','The train stops at the terminal. Fit the containers on its wagon, then dispatch it to the station.'),steps:[lessonText('Doprowadź wyznaczony pociąg do terminalu.','Route the designated train to the terminal.'),lessonText('Przesuń hak nad kontener, chwyć go, przesuń nad wagon i opuść. Obróć w razie potrzeby.','Move the hook over a container, grab it, move it above the wagon and lower it. Rotate if needed.'),lessonText('Po załadunku naciśnij Wypuść skład.','After loading, press Dispatch train.')]},
     {id:'cargo-branch',icon:'▤↻',title:lessonText('Terminal na bocznym torze','Side-track terminal'),intro:lessonText('Na tej trasie terminal znajduje się na objazdzie lub pętli. Skrót omija załadunek, więc nie kończy zadania.','On this route the terminal is on the detour or loop. The shortcut misses loading and cannot complete the operation.'),steps:[lessonText('Zaplanuj objazd albo pełną pętlę powrotną.','Plan a detour or a full return loop.'),lessonText('Zatrzymaj skład w terminalu, załaduj kontenery.','Stop at the terminal and load containers.'),lessonText('Po zakończeniu załadunku wyprowadź go do stacji.','Once loading finishes, route the train to its station.')]},
-    {id:'workshop',icon:'⚒',title:lessonText('Ulepszenia na trasie','Upgrades on a route'),intro:lessonText('Wyposażenie działa w rozgrywce offline. Otwórz warsztat podczas jazdy, wybierz skład i użyj dostępnej zdolności, zgodnie z jej limitem.','Equipment works in offline play. Open the workshop during the run, select a train and use an available ability within its limit.'),steps:[lessonText('Kliknij przycisk ⚒, aby pokazać aktywne ulepszenia.','Press ⚒ to show active upgrades.'),lessonText('Wybierz pociąg i zdolność, np. hamulec, jeśli jest kupiony.','Choose the train and ability, e.g. brake if purchased.'),lessonText('Sprawdź pozostałe użycia i kontynuuj trasę.','Check remaining uses and continue the route.')]},
+    {id:'workshop',icon:'⚒',title:lessonText('Automatyczne ulepszenia','Automatic upgrades'),intro:lessonText('Kupione wyposażenie samo reaguje na sytuację na trasie. Zabezpieczenia mają limity użyć, a premie działają bez klikania.','Purchased equipment responds automatically to events on the route. Protection has usage limits; bonuses need no taps.'),steps:[lessonText('Nastawniczy poprawi wolny rozjazd, gdy nadjedzie skład.','The signalman fixes a free switch as a train approaches.'),lessonText('Hamulec, sygnał i tarcza zadziałają w odpowiednich sytuacjach.','The brake, warning and shield trigger in appropriate situations.'),lessonText('Przycisk ⚒ pokazuje pozostałe użycia. Niczego nie trzeba aktywować.','The ⚒ button shows remaining uses. No activation is needed.')]},
     {id:'speed',icon:'4×',title:lessonText('Przyspieszenie jazdy','Faster travel'),intro:lessonText('Po odjeździe poza wyzwaniami online możesz przełączyć tempo na 1×, 2× lub 4×. Przy zadaniu wymagającym reakcji gra wróci do 1×.','After departure outside online challenges, choose 1×, 2× or 4× travel speed. The game returns to 1× near time-sensitive operations.'),steps:[lessonText('1× — normalna prędkość wybranej trudności.','1× — normal speed for the selected difficulty.'),lessonText('2× — szybsza jazda, jeśli tory są gotowe.','2× — faster travel when the tracks are ready.'),lessonText('4× — bardzo szybko; uważaj na rozjazdy i operacje.','4× — much faster; watch the switches and operations.')]}
 ]);
 const mechanicLessonMap=new Map(mechanicLessons.map(x=>[x.id,x]));

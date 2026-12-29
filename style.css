@@ -448,12 +448,21 @@ header{gap:clamp(8px,2vw,18px)}
 .driver-home{min-width:0;gap:5px;min-height:44px;font-size:13px;overflow:hidden}
 .driver-home canvas{width:36px;height:36px;flex-shrink:0;image-rendering:pixelated}
 .home-avatar-copy{min-width:0;display:flex;flex-direction:column;text-align:left;gap:3px;overflow:hidden}.home-avatar-copy small{color:#adc9d9;font-size:10px;font-weight:600;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tourist-home .home-avatar-copy small{color:#b4edc6}.driver-home #homeDriverName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.driver-hero{display:grid;grid-template-columns:105px minmax(0,1fr);gap:10px;align-items:center;text-align:left;background:#24374a;border:1px solid #5b778b;padding:12px;border-radius:8px}
+/* Avatar and name are outside the scrolling options pane. This avoids
+   sticky elements overlapping focus targets and keeps the preview visible in
+   both driver and tourist profiles, including narrow and landscape phones. */
+#modal:has(.driver-hero)[open]{display:flex;flex-direction:column;height:min(91dvh,780px);overflow:hidden}
+#modal:has(.driver-hero) .modal-heading{flex-shrink:0}
+#modal:has(.driver-hero) #content{display:flex;flex-direction:column;flex:1;min-height:0;gap:8px;overflow:hidden}
+.driver-editor{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:8px;padding:2px;touch-action:pan-y}
+.driver-hero{flex-shrink:0;display:grid;grid-template-columns:105px minmax(0,1fr);gap:10px;align-items:center;text-align:left;background:#24374a;border:1px solid #5b778b;padding:12px;border-radius:8px}
 .driver-hero.tourist-hero{background:#254b43;border-color:#8aba9f}.tourist-hero canvas{background:#1b352f}
 .driver-hero canvas{width:100%;image-rendering:pixelated;background:#18283d;border:1px solid #637d8b;border-radius:4px}
 .driver-hero label,.driver-hero small{display:block;color:#ffdd80}
 .driver-hero input{margin:5px 0;width:100%;min-width:0;background:#172439;color:#fff4d8;border:1px solid #708ca7;border-radius:5px;font:inherit;padding:8px}
 .driver-hero small{font-size:11px;color:#b6cadd}
+@media(max-height:540px){.driver-hero{grid-template-columns:64px minmax(0,1fr);padding:6px;gap:8px}.driver-hero input{padding:4px;margin:2px 0}}
+
 .driver-options{padding:10px;margin:12px 0;border:1px solid #5b778b;border-radius:6px;text-align:left}
 .driver-options legend{color:#ffdd80;font-weight:800}.driver-options div{display:flex;flex-wrap:wrap;gap:6px}
 .driver-option{border:1px solid #6b8090;background:#263b50;color:#fff4d8;border-radius:5px;min-height:44px;padding:6px;font:inherit;font-size:13px;display:flex;align-items:center;gap:4px}
@@ -526,6 +535,15 @@ header{gap:clamp(8px,2vw,18px)}
 .workshop-transaction b{font-size:19px;color:#ffe28c}
 .workshop-transaction span{font-size:14px;font-weight:800}
 .workshop-purchase-success small{font-size:12px}
+/* Keep confirmation beside the purchased upgrade and compact enough for
+   the same controls to remain visible on a mobile screen. */
+.workshop-list .workshop-purchase-success{gap:4px;padding:8px;margin:9px 0 4px;box-shadow:none}
+.workshop-list .workshop-purchase-success>strong{font-size:15px;color:#c4ffce}
+.workshop-list .workshop-purchase-success>span{font-size:13px}
+.workshop-list .workshop-transaction{grid-template-columns:auto 1fr;gap:8px;padding-top:4px;text-align:right}
+.workshop-list .workshop-transaction b{font-size:16px}
+.workshop-list .workshop-transaction span{font-size:12px}
+
 .workshop-purchase-success:focus,.workshop-purchase-error:focus{outline:2px solid #d5fce1;outline-offset:3px}
 #content .workshop-purchase-error{color:#ffe7c0;background:#65373e;padding:12px;border:2px solid #d78273;border-radius:8px}
 .workshop-list article.fitted{border-color:#82c3a9}
@@ -544,11 +562,9 @@ header{gap:clamp(8px,2vw,18px)}
 #workshopPanel[hidden]{display:none}
 .workshop-panel-heading{position:sticky;top:0;z-index:3;background:var(--surface);display:flex;justify-content:space-between;align-items:center;font-size:14px}
 #workshopClose{width:44px;height:44px;font-size:23px}
-#workshopTrains{display:flex;gap:8px;margin:8px 0;justify-content:center}
-#workshopTrains button{width:44px;height:44px}
-#workshopTrains button[aria-pressed=true]{color:#ffe08c;outline:2px solid #ffe08c}
-#workshopActions{display:grid;gap:7px}
-#workshopActions .key{width:100%;height:auto;min-height:44px;flex-direction:column;justify-content:center;padding:6px;font-size:14px}
+#workshopActions{display:grid;gap:7px;margin:8px 0}
+.workshop-auto-status{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px;border:1px solid #6c839d;border-radius:4px;background:var(--surface);font-size:13px}
+.workshop-auto-status small{color:#b4edc7;white-space:nowrap}
 #workshopNote{display:block;color:#ffdd91;margin:7px 0 0;font-size:12px}
 .car.braking{color:#ffc86d}
 @media(max-width:600px) and (orientation:portrait){

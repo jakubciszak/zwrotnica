@@ -1,7 +1,9 @@
-# Zwrotnica / Switchyard 0.9.5
+# Zwrotnica / Switchyard 0.9.6
 
-- Historia pocztówek jest niezależna w kampanii i trybie Turysta. Wcześniejsze zwiedzanie nie pomija prezentacji nowo odblokowanego regionu.
-- Dotychczasowe wyniki, zapisy i nagrody pozostają bez zmian.
+- Kupione ulepszenia uruchamiają się automatycznie. Panel podczas jazdy pokazuje pozostałe użycia.
+- Żetony kolejowe zastępują realne symbole walut. Wszystkie salda, zakupy i postępy pozostają bez zmian.
+- Warsztat nie przewija do góry po zakupie, a podgląd awatara pozostaje widoczny podczas przewijania garderoby.
 
-- Campaign and Tourist mode now keep separate postcard viewing histories. A previous Tourist visit no longer skips the newly unlocked campaign region introduction.
-- Existing progress, saves and rewards are preserved.
+- Purchased upgrades trigger automatically. The in-game panel shows remaining uses.
+- Rail tokens replace real-world currency symbols. Existing balances, purchases and progress are preserved.
+- The workshop stays at the purchased upgrade; the avatar preview stays visible when scrolling through wardrobes.
