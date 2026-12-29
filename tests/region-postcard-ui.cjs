@@ -48,8 +48,8 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
         assert.equal(await page.locator('#discover-new-region strong').innerText(),mountain);
         const before=await page.evaluate(()=>JSON.stringify(loadCampaignProgress()));
         if(await page.locator('#reward-open-all').count())await page.locator('#reward-open-all').tap();
-        if(locale==='pl-PL')await page.locator('#discover-new-region').tap();
-        else await page.locator('#next-campaign').tap();
+        if(locale==='en-GB')await page.evaluate(()=>{newRegions=[];result()});
+        await page.locator('#next-campaign').tap();
         assert.equal(await page.locator('#modalName').innerText(),mountain);
         assert.equal(await page.locator('.postcard-figures canvas').count(),3);
         await page.waitForFunction(()=>document.querySelectorAll('.postcard-figures canvas[data-postcard-art="illustrated"]').length===3);
@@ -58,7 +58,12 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
         if(process.env.POSTCARD_SCREENSHOT)await page.screenshot({path:process.env.POSTCARD_SCREENSHOT+'-'+locale+'.png'});
         await page.locator('#postcard-back').tap();
         assert.equal(await page.locator('#discover-new-region').count(),0);
-        await page.locator('#result-home').tap();
+        await page.locator('#next-campaign').tap();
+        assert.equal(await page.locator('.postcard-intro').isVisible(),false);
+        if(await page.locator('#route-play').count())await page.locator('#route-play').tap();
+        assert.equal(await page.evaluate(()=>campaignId),'mountain');
+        assert.equal(await page.evaluate(()=>campaignStage),0);
+        await page.locator('#gameHome').tap();
         await page.reload();await page.locator('#home:not([hidden])').waitFor();assert.equal(await page.evaluate(()=>postcardSeen('mountain')),true);
         await page.locator('#homeCampaigns').tap();await page.locator('[data-campaign=mountain]').tap();
         await page.locator('#region-postcard').tap();assert.equal(await page.locator('#modalName').innerText(),mountain);
@@ -91,6 +96,26 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
         assert.match(await page.locator('.postcard-figures').innerText(),locale==='pl-PL'?/Parowozownia Wolsztyn/:/Wolsztyn Steam Locomotive Depot/);
         if(process.env.POSTCARD_SCREENSHOT){await page.locator('.postcard-figures figure').last().scrollIntoViewIfNeeded();await page.screenshot({path:process.env.POSTCARD_SCREENSHOT+'-wielkopolska-'+locale+'.png'});}
 
+        // Tourist can visit any region. Its first route must also introduce
+        // an unseen region without first unlocking or clicking its postcard tile.
+        await page.evaluate(()=>showHome());
+        await page.locator('#homeCountry').tap();await page.locator('[data-country=us]').tap();
+        await page.locator('#homeTourist').tap();
+        await page.locator('#homeCampaigns').tap();await page.locator('[data-campaign=mountain]').tap();
+        const touristBefore=await page.evaluate(()=>JSON.stringify(touristProgress));
+        await page.locator('[data-stage="0"]').tap();
+        assert.equal(await page.locator('.postcard-intro').count(),1);
+        assert.match(await page.locator('.postcard-stamp').innerText(),locale==='pl-PL'?/PRZYSTANEK W PODRÓŻY/:/A STOP ALONG THE JOURNEY/);
+        assert.equal(await page.evaluate(()=>JSON.stringify(touristProgress)),touristBefore);
+        await page.locator('#postcard-play').tap();
+        if(await page.locator('#route-play').count())await page.locator('#route-play').tap();
+        assert.equal(await page.evaluate(()=>campaignId),'mountain');
+        assert.equal(await page.evaluate(()=>campaignStage),0);
+        assert.equal(await page.locator('.postcard-intro').isVisible(),false);
+        await page.reload();await page.locator('#home:not([hidden])').waitFor();
+        await page.locator('#homePlay').tap();
+        if(await page.locator('#route-play').count())await page.locator('#route-play').tap();
+        assert.equal(await page.locator('.postcard-intro').isVisible(),false);
         await context.close();
     }assert.deepEqual(external,[]);assert.deepEqual(errors,[]);}finally{await browser.close();await new Promise(r=>server.close(r));}
 });

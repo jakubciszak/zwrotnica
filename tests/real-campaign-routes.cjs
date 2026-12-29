@@ -81,7 +81,7 @@ test('Mobile real route map, origin/destinations, one-time fact card, station ar
             assert.equal(await page.locator('[data-stage="0"] .route-card-name').innerText(),'Poznań Główny → Wolsztyn');
             assert.equal(await page.locator('[data-stage="5"] .route-card-name').innerText(),'Wolsztyn → Leszno');
             assert.match(await page.locator('.region-fact').innerText(),/353, 357 i 359/);
-            await page.locator('[data-stage="0"]').tap();await page.locator('#route-play').waitFor();
+            await page.locator('[data-stage="0"]').tap();await page.locator('#postcard-play').tap();await page.locator('#route-play').waitFor();
             assert.match(await page.locator('.route-fact-text').innerText(),/1907.*16,2/);
             assert.match(await page.locator('.route-portrait figcaption').innerText(),/Wolsztyn/);
             assert.equal(await page.evaluate(()=>$('#routePortrait').toDataURL()===drawStationPortrait('pl-wolsztyn').toDataURL()),true);
