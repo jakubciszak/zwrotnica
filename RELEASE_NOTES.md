@@ -1,7 +1,7 @@
-# Zwrotnica / Switchyard 0.9.4
+# Zwrotnica / Switchyard 0.9.5
 
-- Graj online otwiera bezpośrednio menu wyzwania dnia, prywatnych pojedynków i kooperacji na żywo.
-- Bez dodatkowego okna o grze bez konta; zasady prywatności pozostają widoczne. Play Games i zapisy kampanii bez zmian.
+- Historia pocztówek jest niezależna w kampanii i trybie Turysta. Wcześniejsze zwiedzanie nie pomija prezentacji nowo odblokowanego regionu.
+- Dotychczasowe wyniki, zapisy i nagrody pozostają bez zmian.
 
-- Play online opens the daily challenge, private duels and live co-op directly.
-- No redundant guest dialog; privacy information remains visible. Play Games and campaign saves are unchanged.
+- Campaign and Tourist mode now keep separate postcard viewing histories. A previous Tourist visit no longer skips the newly unlocked campaign region introduction.
+- Existing progress, saves and rewards are preserved.

@@ -148,6 +148,7 @@ function animateHomeTrain(){
 // entry against the Android manifest. The remote feed only carries a published
 // Play version, never code, URLs, account information or installation IDs.
 const releaseHistory=Object.freeze([
+    {code:36,version:'0.9.5',pl:['Pocztówki w trybie Turysta i kampanii mają osobną historię. Odblokowanie regionu w kampanii pokaże ciekawostki niezależnie od wcześniejszego zwiedzania.'],en:['Tourist and campaign postcards have separate viewing histories. Unlocking a campaign region now shows its postcard even after a Tourist visit.']},
     {code:35,version:'0.9.4',pl:['Graj online otwiera od razu wyzwanie dnia, prywatne pojedynki i kooperację. Play Games nadal synchronizuje postępy kampanii.'],en:['Play online opens daily challenges, private duels and co-op directly. Play Games still syncs campaign progress.']},
     {code:34,version:'0.9.3',pl:['Przed pierwszą trasą w nowym regionie ciekawostki otwierają się automatycznie po przejściu dalej, także w trybie Turysta.'],en:['Regional postcards open automatically when continuing to the first route in a new region, including Tourist mode.']},
     {code:33,version:'0.9.2',pl:['Pocztówki mogą być teraz aktualizowane bez instalowania nowej wersji gry.','Pobrane opisy i ilustracje są dostępne także offline.'],en:['Regional postcards can now be updated without installing a new game version.','Downloaded descriptions and illustrations remain available offline.']},
@@ -2413,7 +2414,9 @@ function picker(back=exitPicker){
     bindPractice();
 }
 // Local presentation state only: synced progress can unlock a region but never triggers a celebration.
-const regionPostcardKey='zwrotnica:postcards-seen:v1';
+// The v1 list has no mode provenance: leave it untouched, but do not import
+// ambiguous views into either mode. Completed routes already suppress intros.
+const regionPostcardKey='zwrotnica:postcards-seen:v2';
 function postcardLabel(pl,en){return gameLanguage==='pl'?pl:en}
 function regionPostcardsSeen(){
     try{const saved=JSON.parse(localStorage.getItem(regionPostcardKey)||'[]');
@@ -2421,9 +2424,10 @@ function regionPostcardsSeen(){
     catch{return new Set()}
 }
 let seenPostcards=regionPostcardsSeen();
-function postcardSeen(id){return seenPostcards.has(gameCountry+':'+id)}
+const postcardViewKey=id=>gameCountry+':'+(touristMode()?'tourist':'campaign')+':'+id;
+function postcardSeen(id){return seenPostcards.has(postcardViewKey(id))}
 function markPostcardSeen(id){
-    seenPostcards.add(gameCountry+':'+id);
+    seenPostcards.add(postcardViewKey(id));
     try{localStorage.setItem(regionPostcardKey,JSON.stringify([...seenPostcards]));}catch{}
 }
 function postcardCanvas(scene){return '<canvas data-postcard-scene="'+scene+'" aria-hidden="true"></canvas>'}
