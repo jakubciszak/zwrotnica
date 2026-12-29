@@ -148,6 +148,7 @@ function animateHomeTrain(){
 // entry against the Android manifest. The remote feed only carries a published
 // Play version, never code, URLs, account information or installation IDs.
 const releaseHistory=Object.freeze([
+    {code:38,version:'0.9.7',pl:['Automatyczny nastawniczy i cofnięcie obrotu nie przerywają wybranych pętli ani objazdów. Nadal poprawiają błędnie ustawione rozjazdy.'],en:['Automatic signalman and undo no longer interrupt chosen loops or detours. They still correct misaligned switches.']},
     {code:37,version:'0.9.6',pl:['Kupione ulepszenia uruchamiają się same w odpowiednich sytuacjach.','Żetony kolejowe zastępują symbole prawdziwych walut. Zachowano wszystkie salda i zakupy.','Warsztat pozostaje przy kupowanym ulepszeniu, a awatar jest widoczny podczas przewijania garderoby.'],en:['Purchased upgrades trigger automatically in appropriate situations.','Rail tokens replace real-money currency symbols. All balances and purchases are preserved.','The workshop stays at the purchased upgrade and the avatar stays visible while browsing wardrobes.']},
     {code:36,version:'0.9.5',pl:['Pocztówki w trybie Turysta i kampanii mają osobną historię. Odblokowanie regionu w kampanii pokaże ciekawostki niezależnie od wcześniejszego zwiedzania.'],en:['Tourist and campaign postcards have separate viewing histories. Unlocking a campaign region now shows its postcard even after a Tourist visit.']},
     {code:35,version:'0.9.4',pl:['Graj online otwiera od razu wyzwanie dnia, prywatne pojedynki i kooperację. Play Games nadal synchronizuje postępy kampanii.'],en:['Play online opens daily challenges, private duels and co-op directly. Play Games still syncs campaign progress.']},
@@ -1230,8 +1231,18 @@ function workshopUndoable(){
 function workshopConsume(id){
     runWorkshop.used[id]=(runWorkshop.used[id]||0)+1;
 }
+// A connected branch at an optional detour or key-loop endpoint is a
+// player's routing decision, not an alignment error. The canonical plan
+// describes one successful exit, not every possible lap of a loop.
+function workshopRouteChoice(f,i,from){
+    const detour=l.detour,gate=l.gate;
+    const endpoint=(detour?.train===f.id&&(i===detour.left||i===detour.right))||
+        (gate?.loop&&gate.from===f.id&&(i===gate.left||i===gate.right));
+    return !!endpoint&&!!l.sw?.[i]?.includes(tiles[i])&&trackConnects(i,from);
+}
 function workshopAutoAlign(f,i,from){
     if(!workshopActive()||(!workshopRemaining('undo')&&!workshopRemaining('switchman'))||mode!=='run'||paused||finished||i<0||i===l.gate?.bridge||occupied.has(i)||plannedRoute(f).path[f.cursor]!==i)return false;
+    if(workshopRouteChoice(f,i,from))return false;
     const goal=plan().get(i);
     const connects=t=>from===t%4||from===(t%4+(t>=4?2:1))%4;
     if(!goal||goal.owner!==f.id||goal.need===tiles[i]||!connects(goal.need))return false;
@@ -1253,7 +1264,8 @@ function workshopAutoWarning(f){
     const expected=plan(),cells=[];
     for(let j=f.cursor;j<Math.min(route.path.length,f.cursor+2*workshopRank('warning'));j++){
         const i=route.path[j],goal=expected.get(i);
-        if(tiles[i]!==Number(route.turns[j])&&goal?.owner===f.id&&!occupied.has(i)&&i!==l.gate?.bridge)cells.push(i);
+        const from=j===f.cursor?f.next.from:[-l.w,1,l.w,-1].indexOf(route.path[j-1]-i);
+        if(tiles[i]!==Number(route.turns[j])&&goal?.owner===f.id&&!occupied.has(i)&&i!==l.gate?.bridge&&!workshopRouteChoice(f,i,from))cells.push(i);
     }
     if(!cells.length)return;
     runWorkshop.warning={cells,until:stageT+4};workshopConsume('warning');
@@ -3013,7 +3025,7 @@ const mechanicLessons=Object.freeze([
     {id:'station',icon:'▣',title:lessonText('Postój pasażerski','Passenger stop'),intro:lessonText('Wyznaczony skład sam zatrzyma się przy przystanku. Otwórz drzwi i zamknij je w zielonych oknach, aby zdobyć premię. W trybie Turysta nie ma limitów czasu.','The designated train stops at the platform. Open and close the doors in the green windows for a bonus. Tourist mode has no time limits.'),steps:[lessonText('Doprowadź skład do oznaczonego przystanku.','Guide the train to the marked platform.'),lessonText('Otwórz drzwi, gdy pojawi się zielony sygnał. Poczekaj na zakończenie wsiadania.','Open the doors when the green signal appears. Wait for boarding to finish.'),lessonText('Zamknij drzwi w zielonym oknie, by kontynuować trasę.','Close the doors in the green window to continue.')]},
     {id:'cargo',icon:'▤',title:lessonText('Załadunek kontenerów','Container loading'),intro:lessonText('Pociąg zatrzymuje się przy terminalu. Ułóż kontenery na wagonie i ręcznie wypuść go do stacji.','The train stops at the terminal. Fit the containers on its wagon, then dispatch it to the station.'),steps:[lessonText('Doprowadź wyznaczony pociąg do terminalu.','Route the designated train to the terminal.'),lessonText('Przesuń hak nad kontener, chwyć go, przesuń nad wagon i opuść. Obróć w razie potrzeby.','Move the hook over a container, grab it, move it above the wagon and lower it. Rotate if needed.'),lessonText('Po załadunku naciśnij Wypuść skład.','After loading, press Dispatch train.')]},
     {id:'cargo-branch',icon:'▤↻',title:lessonText('Terminal na bocznym torze','Side-track terminal'),intro:lessonText('Na tej trasie terminal znajduje się na objazdzie lub pętli. Skrót omija załadunek, więc nie kończy zadania.','On this route the terminal is on the detour or loop. The shortcut misses loading and cannot complete the operation.'),steps:[lessonText('Zaplanuj objazd albo pełną pętlę powrotną.','Plan a detour or a full return loop.'),lessonText('Zatrzymaj skład w terminalu, załaduj kontenery.','Stop at the terminal and load containers.'),lessonText('Po zakończeniu załadunku wyprowadź go do stacji.','Once loading finishes, route the train to its station.')]},
-    {id:'workshop',icon:'⚒',title:lessonText('Automatyczne ulepszenia','Automatic upgrades'),intro:lessonText('Kupione wyposażenie samo reaguje na sytuację na trasie. Zabezpieczenia mają limity użyć, a premie działają bez klikania.','Purchased equipment responds automatically to events on the route. Protection has usage limits; bonuses need no taps.'),steps:[lessonText('Nastawniczy poprawi wolny rozjazd, gdy nadjedzie skład.','The signalman fixes a free switch as a train approaches.'),lessonText('Hamulec, sygnał i tarcza zadziałają w odpowiednich sytuacjach.','The brake, warning and shield trigger in appropriate situations.'),lessonText('Przycisk ⚒ pokazuje pozostałe użycia. Niczego nie trzeba aktywować.','The ⚒ button shows remaining uses. No activation is needed.')]},
+    {id:'workshop',icon:'⚒',title:lessonText('Automatyczne ulepszenia','Automatic upgrades'),intro:lessonText('Kupione wyposażenie samo reaguje na sytuację na trasie. Zabezpieczenia mają limity użyć, a premie działają bez klikania.','Purchased equipment responds automatically to events on the route. Protection has usage limits; bonuses need no taps.'),steps:[lessonText('Nastawniczy poprawi błędny wolny rozjazd, ale zostawi wybrane pętle i objazdy.','The signalman fixes a misaligned free switch but preserves chosen loops and detours.'),lessonText('Hamulec, sygnał i tarcza zadziałają w odpowiednich sytuacjach.','The brake, warning and shield trigger in appropriate situations.'),lessonText('Przycisk ⚒ pokazuje pozostałe użycia. Niczego nie trzeba aktywować.','The ⚒ button shows remaining uses. No activation is needed.')]},
     {id:'speed',icon:'4×',title:lessonText('Przyspieszenie jazdy','Faster travel'),intro:lessonText('Po odjeździe poza wyzwaniami online możesz przełączyć tempo na 1×, 2× lub 4×. Przy zadaniu wymagającym reakcji gra wróci do 1×.','After departure outside online challenges, choose 1×, 2× or 4× travel speed. The game returns to 1× near time-sensitive operations.'),steps:[lessonText('1× — normalna prędkość wybranej trudności.','1× — normal speed for the selected difficulty.'),lessonText('2× — szybsza jazda, jeśli tory są gotowe.','2× — faster travel when the tracks are ready.'),lessonText('4× — bardzo szybko; uważaj na rozjazdy i operacje.','4× — much faster; watch the switches and operations.')]}
 ]);
 const mechanicLessonMap=new Map(mechanicLessons.map(x=>[x.id,x]));

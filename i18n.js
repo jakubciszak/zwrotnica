@@ -113,7 +113,7 @@ const english = Object.freeze({
     "Pozostałe użycia tarczy: ": "Shield uses remaining: ",
 
     "Premia za pierwszy poprawny przejazd każdego składu przez rozjazd: +10 / 20 / 30%.": "Bonus on each train's first correct traversal of a switch: +10 / 20 / 30%.",
-    "Przed nadjeżdżającym składem automatycznie ustawia błędny wolny rozjazd zgodnie z jego trasą. 1 / 2 / 3 użycia na trasę.": "Automatically aligns a misaligned, unoccupied switch on the approaching train’s route. 1 / 2 / 3 uses per route.",
+    "Przed nadjeżdżającym składem automatycznie poprawia błędny wolny rozjazd, nie zmieniając wybranych objazdów ani pętli. 1 / 2 / 3 użycia na trasę.": "Automatically corrects a misaligned, unoccupied switch without overriding chosen detours or loops. 1 / 2 / 3 uses per route.",
     "Automatycznie zatrzymuje skład na 3 sekundy przed zajętym lub błędnie połączonym torem, jeśli inne zabezpieczenie nie pomoże. Pozostałe jadą dalej. 1 / 2 / 3 użycia.": "Automatically stops a train for 3 seconds before an occupied or disconnected track when other protection cannot help. Other trains keep moving. 1 / 2 / 3 uses.",
     "Automatycznie podświetla błędy w najbliższych 2 / 4 / 6 polach trasy jadącego składu przez 4 sekundy gry. Jedno użycie na trasę.": "Automatically highlights mistakes in the moving train’s next 2 / 4 / 6 tiles for 4 seconds of game time. Once per route.",
     "Dodatkowe 3 / 6 / 10 sekund na ustawienie torów przed odjazdem.": "3 / 6 / 10 additional seconds to set tracks before departure.",

@@ -456,7 +456,7 @@ function awardTourist(data,id,stage,stars,points){
 // Purchases and bounded route rewards live in the same versioned country save.
 const workshopUpgrades=Object.freeze([
     {id:'precision',name:'Precyzyjny rozjazd',description:'Premia za pierwszy poprawny przejazd każdego składu przez rozjazd: +10 / 20 / 30%.',legacyCosts:Object.freeze([20,35,55]),costs:Object.freeze([45,90,150])},
-    {id:'switchman',name:'Automatyczny nastawniczy',description:'Przed nadjeżdżającym składem automatycznie ustawia błędny wolny rozjazd zgodnie z jego trasą. 1 / 2 / 3 użycia na trasę.',legacyCosts:Object.freeze([35,55,80]),costs:Object.freeze([65,125,200])},
+    {id:'switchman',name:'Automatyczny nastawniczy',description:'Przed nadjeżdżającym składem automatycznie poprawia błędny wolny rozjazd, nie zmieniając wybranych objazdów ani pętli. 1 / 2 / 3 użycia na trasę.',legacyCosts:Object.freeze([35,55,80]),costs:Object.freeze([65,125,200])},
     {id:'brake',name:'Hamulec awaryjny',description:'Automatycznie zatrzymuje skład na 3 sekundy przed zajętym lub błędnie połączonym torem, jeśli inne zabezpieczenie nie pomoże. Pozostałe jadą dalej. 1 / 2 / 3 użycia.',legacyCosts:Object.freeze([30,45,65]),costs:Object.freeze([55,105,175])},
     {id:'warning',name:'Sygnał ostrzegawczy',description:'Automatycznie podświetla błędy w najbliższych 2 / 4 / 6 polach trasy jadącego składu przez 4 sekundy gry. Jedno użycie na trasę.',legacyCosts:Object.freeze([20,35,50]),costs:Object.freeze([40,80,140])},
     {id:'departure',name:'Lepszy rozruch',description:'Dodatkowe 3 / 6 / 10 sekund na ustawienie torów przed odjazdem.',legacyCosts:Object.freeze([15,30,45]),costs:Object.freeze([40,75,125])},

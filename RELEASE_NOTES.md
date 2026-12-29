@@ -1,9 +1,7 @@
-# Zwrotnica / Switchyard 0.9.6
+# Zwrotnica / Switchyard 0.9.7
 
-- Kupione ulepszenia uruchamiają się automatycznie. Panel podczas jazdy pokazuje pozostałe użycia.
-- Żetony kolejowe zastępują realne symbole walut. Wszystkie salda, zakupy i postępy pozostają bez zmian.
-- Warsztat nie przewija do góry po zakupie, a podgląd awatara pozostaje widoczny podczas przewijania garderoby.
+- Automatyczny nastawniczy i cofnięcie obrotu nie przerywają wybranych pętli ani objazdów. Nadal poprawiają błędnie ustawione rozjazdy.
+- Sygnał ostrzegawczy nie wskazuje poprawnie połączonych rozjazdów na pętlach jako błędów.
 
-- Purchased upgrades trigger automatically. The in-game panel shows remaining uses.
-- Rail tokens replace real-world currency symbols. Existing balances, purchases and progress are preserved.
-- The workshop stays at the purchased upgrade; the avatar preview stays visible when scrolling through wardrobes.
+- Automatic signalman and undo preserve chosen loops and detours while still correcting genuine misalignment.
+- Warning signals no longer flag connected route choices as errors.
