@@ -25,6 +25,15 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
         })));
         assert.equal(art.length,54);assert.equal(new Set(art.map(a=>a.data)).size,54);
         assert.ok(art.every(a=>a.success&&a.size[0]>=320&&a.size[0]/a.size[1]===16/9),JSON.stringify(art.map(({scene,success,size})=>({scene,success,size}))));
+        // See this region as a Tourist before earning it in the regular campaign.
+        await page.locator('#homeTourist').tap();
+        await page.locator('#homeCampaigns').tap();await page.locator('[data-campaign=mountain]').tap();
+        await page.locator('[data-stage="0"]').tap();
+        assert.equal(await page.locator('#modalName').innerText(),mountain);
+        assert.equal(await page.evaluate(()=>postcardSeen('mountain')),true);
+        await page.locator('#postcard-back').tap();
+        await page.evaluate(()=>showHome());await page.locator('#homeTourist').tap();
+        assert.equal(await page.evaluate(()=>postcardSeen('mountain')),false);
         await page.locator('#homeCampaigns').tap();await page.locator('[data-campaign=city]').tap();
         const initialProgress=await page.evaluate(()=>JSON.stringify(loadCampaignProgress()));
         assert.equal(await page.locator('#region-postcard strong').innerText(),city);
@@ -118,4 +127,45 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
         assert.equal(await page.locator('.postcard-intro').isVisible(),false);
         await context.close();
     }assert.deepEqual(external,[]);assert.deepEqual(errors,[]);}finally{await browser.close();await new Promise(r=>server.close(r));}
+});
+
+
+test('Upgrade from 0.9.4: historic Tourist view does not suppress earned Dolny Slask intro',{timeout:45000},async()=>{
+    const server=http.createServer(async(req,res)=>{const f=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!assets.has(f)){res.writeHead(404);res.end();return;}try{res.setHeader('content-type',assets.get(f)+'; charset=utf-8');res.end(await fs.readFile(path.join(__dirname,'..',f)))}catch{res.writeHead(404);res.end()}});
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+    try{
+        const page=await browser.newPage({locale:'pl-PL',viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:'reduce'});
+        await experiencedMechanics(page);
+        const legacy=JSON.stringify(['pl:dolny-slask']);
+        await page.addInitScript(value=>{if(!localStorage.getItem('zwrotnica:postcards-seen:v1'))localStorage.setItem('zwrotnica:postcards-seen:v1',value)},legacy);
+        await page.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
+        await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
+        assert.equal(await page.locator('.postcard-intro').isVisible(),false);
+        // Simulate the final successful run, using endGame's actual awards and unlock path.
+        await page.evaluate(()=>{const index=campaignList.findIndex(r=>r.id==='wielkopolska');for(const region of campaignList.slice(0,index))for(let i=0;i<region.tiers.length;i++)awardCampaign(campaignProgress,region.id,i,3,200);for(let i=0;i<7;i++)awardCampaign(campaignProgress,'wielkopolska',i,3,200);saveCampaignProgress(campaignProgress);startCampaign('wielkopolska',7);endGame(true);result()});
+        assert.equal(await page.locator('#discover-new-region strong').innerText(),'Dolny Śląsk');
+        const progress=await page.evaluate(()=>JSON.stringify(loadCampaignProgress()));
+        await page.locator('#next-campaign').tap();
+        assert.equal(await page.locator('#modalName').innerText(),'Dolny Śląsk');
+        assert.match(await page.locator('.postcard-stamp').innerText(),/ODŁÓŻ BILET/);
+        assert.equal(await page.evaluate(()=>postcardSeen('dolny-slask')),true);
+        assert.equal(await page.evaluate(()=>JSON.stringify(loadCampaignProgress())),progress);
+        assert.equal(await page.evaluate(()=>localStorage.getItem('zwrotnica:postcards-seen:v1')),legacy);
+        await page.locator('#postcard-back').tap();
+        assert.equal(await page.locator('#discover-new-region').count(),0);
+        await page.locator('#next-campaign').tap();assert.equal(await page.locator('.postcard-intro').isVisible(),false);
+        if(await page.locator('#route-play').count())await page.locator('#route-play').tap();
+        await page.evaluate(()=>showHome());await page.reload();await page.locator('#home:not([hidden])').waitFor();
+        assert.equal(await page.evaluate(()=>postcardSeen('dolny-slask')),true);
+        await page.locator('#homeTourist').tap();assert.equal(await page.evaluate(()=>postcardSeen('dolny-slask')),false);
+        await page.locator('#homeCampaigns').tap();await page.locator('[data-region=dolny-slask]').tap();
+        await page.locator('[data-stage="0"]').tap();assert.equal(await page.locator('#modalName').innerText(),'Dolny Śląsk');
+        assert.match(await page.locator('.postcard-stamp').innerText(),/PRZYSTANEK W PODRÓŻY/);
+        assert.equal(await page.evaluate(()=>postcardSeen('dolny-slask')),true);
+        assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('zwrotnica:postcards-seen:v2')).sort()),['pl:campaign:dolny-slask','pl:tourist:dolny-slask']);
+        // Only the expected last-played route may change after starting it.
+        const expected={...JSON.parse(progress),last:{id:'dolny-slask',stage:0}};
+        assert.deepEqual(await page.evaluate(()=>loadCampaignProgress()),expected);
+    }finally{await browser.close();await new Promise(r=>server.close(r));}
 });
