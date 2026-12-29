@@ -10,12 +10,11 @@ const countryList=Object.freeze([
 const countryById=id=>countryList.find(c=>c.id===id);
 // Display units only: progression, prices and balances stay whole fictional
 // game-currency units in their existing independent country saves.
-const countryCurrency=Object.freeze({pl:'PLN',gb:'GBP',us:'USD'});
+const countryCurrency=Object.freeze({pl:'◈ PL',gb:'◈ GB',us:'◈ US'});
 function formatGameCurrency(amount,country=gameCountry,language=gameLanguage){
     return new Intl.NumberFormat(language==='pl'?'pl-PL':'en-GB',{
-        style:'currency',currency:countryCurrency[country],currencyDisplay:'narrowSymbol',
         minimumFractionDigits:0,maximumFractionDigits:0
-    }).format(amount);
+    }).format(amount)+' '+countryCurrency[country];
 }
 
 function defaultCountry(locale){

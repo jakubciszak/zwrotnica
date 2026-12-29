@@ -544,11 +544,9 @@ header{gap:clamp(8px,2vw,18px)}
 #workshopPanel[hidden]{display:none}
 .workshop-panel-heading{position:sticky;top:0;z-index:3;background:var(--surface);display:flex;justify-content:space-between;align-items:center;font-size:14px}
 #workshopClose{width:44px;height:44px;font-size:23px}
-#workshopTrains{display:flex;gap:8px;margin:8px 0;justify-content:center}
-#workshopTrains button{width:44px;height:44px}
-#workshopTrains button[aria-pressed=true]{color:#ffe08c;outline:2px solid #ffe08c}
-#workshopActions{display:grid;gap:7px}
-#workshopActions .key{width:100%;height:auto;min-height:44px;flex-direction:column;justify-content:center;padding:6px;font-size:14px}
+#workshopActions{display:grid;gap:7px;margin:8px 0}
+.workshop-auto-status{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px;border:1px solid #6c839d;border-radius:4px;background:var(--surface);font-size:13px}
+.workshop-auto-status small{color:#b4edc7;white-space:nowrap}
 #workshopNote{display:block;color:#ffdd91;margin:7px 0 0;font-size:12px}
 .car.braking{color:#ffc86d}
 @media(max-width:600px) and (orientation:portrait){

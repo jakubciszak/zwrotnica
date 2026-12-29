@@ -93,13 +93,13 @@ test('new freight rewards depend on route milestones not currency, and old saves
     }
 });
 
-test('country display units and integer formatting are independent of language and retain distinct symbols',()=>{
+test('country display units and integer formatting are independent of language and retain distinct fictional country token labels',()=>{
     const {run}=game('pl-PL');
-    for(const [country,code,symbol] of [['pl','PLN','zł'],['gb','GBP','£'],['us','USD','$']]){
+    for(const [country,code,symbol] of [['pl','◈ PL','◈ PL'],['gb','◈ GB','◈ GB'],['us','◈ US','◈ US']]){
         assert.equal(run(`countryCurrency['${country}']`),code);
         for(const language of ['pl','en']){
             const formatted=run(`formatGameCurrency(12345,'${country}','${language}')`);
-            assert.equal(formatted.replace(/[^0-9]/g,''),'12345');assert.ok(formatted.includes(symbol));
+            assert.equal(formatted.replace(/[^0-9]/g,''),'12345');assert.ok(formatted.includes(symbol));assert.doesNotMatch(formatted,/zł|GBP|USD|PLN|£|\$/);
             assert.equal(formatted.includes(language==='pl'?' ':','),true);
         }
     }

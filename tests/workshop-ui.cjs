@@ -106,33 +106,45 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
             });
             assert.deepEqual(snapshot,{rank:2,during:2,newRank:3});
             const initial=await page.evaluate(()=>{
-                const f=fleet[0],entry=[...plan()].find(([i,g])=>l.sw?.[i]&&g.owner===0);
+                const entry=[...plan()].find(([i,g])=>l.sw?.[i]&&g.owner===0);
                 if(!entry)throw Error('missing switch');const [i,{need}]=entry;
+                function alignExcept(){for(let j=0;j<200;j++){const fix=corrections().find(([k])=>k!==i);if(!fix)break;document.querySelector('[data-i="'+fix[0]+'"]').click()}}
+                alignExcept();
                 if(tiles[i]===need)document.querySelector('[data-i="'+i+'"]').click();
-                return {i,need,old:tiles[i],left:workshopRemaining('switchman')};
+                return {i,need,old:tiles[i],left:workshopRemaining('switchman'),moves};
             });
             assert.notEqual(initial.old,initial.need);assert.equal(initial.left,1);
+            // The panel is informational, not required for activation.
             await page.locator('#workshopToggle').tap();assert.equal(await page.locator('#workshopClose').getAttribute('aria-label'),language==='pl'?'Zamknij':'Close');
+            assert.equal(await page.locator('[data-workshop-action]').count(),0);
+            assert.match(await page.locator('[data-workshop-status="switchman"]').innerText(),/1\/1/);
             await page.keyboard.press('Escape');assert.equal(await page.locator('#workshopPanel').isHidden(),true);
             await page.locator('#workshopToggle').tap();await page.evaluate(()=>closeWorkshopPanel());assert.equal(await page.locator('#workshopPanel').isHidden(),true);
             await page.locator('#workshopToggle').tap();await page.locator('#workshopClose').tap();assert.equal(await page.locator('#workshopPanel').isHidden(),true);
-            await page.locator('#workshopToggle').tap();await page.locator('[data-workshop-action="switchman"]').tap();
-            assert.deepEqual(await page.evaluate(i=>({tile:tiles[i],left:workshopRemaining('switchman'),hints}),initial.i),{tile:initial.need,left:0,hints:3});
-            // Train B can be stopped while A keeps moving; do not corrupt locked tiles.
+            const auto=await page.evaluate(({i,need})=>{
+                document.querySelector('#go').click();
+                for(let j=0;j<2000&&mode==='run'&&workshopRemaining('switchman');j++)advance(.025);
+                return {tile:tiles[i],left:workshopRemaining('switchman'),hints,moves,passed:fleet[0].passed.has(i)};
+            },initial);
+            assert.deepEqual(auto,{tile:initial.need,left:0,hints:3,moves:initial.moves,passed:true});
+            // Create a real disconnected tile immediately ahead of moving B.
+            // A keeps advancing while B stops, with its blocks held.
             const brake=await page.evaluate(()=>{
+                startClassic(7);reset(7,false,generateLevel(7,seededRandom(23)));
                 function align(){for(let j=0;j<200&&corrections().length;j++)document.querySelector('[data-i="'+corrections()[0][0]+'"]').click()}
                 align();document.querySelector('#go').click();
-                for(let i=0;i<2000&&mode==='run'&&!(fleet[1].launched&&fleet[1].pos>=0&&!fleet[0].arrived&&!fleet[0].exiting);i++){align();advance(.025)}
                 const A=fleet[0],B=fleet[1];
-                if(!workshopCanUse('brake',B)||A.arrived||A.exiting)throw Error('no concurrent brake opportunity');
+                for(let j=0;j<2000&&mode==='run'&&!(B.launched&&B.pos>=0&&!A.arrived&&!A.exiting&&!l.sw?.[B.next.i]&&B.next.i>=0&&!occupied.has(B.next.i)&&B.edge-B.pos<.12);j++){align();advance(.025)}
+                const tile=B.next.i,from=B.next.from;
+                if(tile<0||occupied.has(tile)||l.sw?.[tile]||A.arrived||A.exiting)throw Error('no concurrent brake opportunity');
+                const need=tiles[tile];for(let j=0;j<4&&trackConnects(tile,from);j++)document.querySelector('[data-i="'+tile+'"]').click();
+                if(trackConnects(tile,from))throw Error('fixture cannot make a gap');
+                for(let j=0;j<100&&mode==='run'&&workshopRemaining('brake');j++)advance(.025);
                 const before=[A.pos,B.pos],locks=[...occupied].filter(([i,block])=>block.train===1).map(([i])=>i);
-                document.querySelector('#workshopToggle').click();
-                document.querySelector('[data-workshop-train="1"]').click();
-                document.querySelector('[data-workshop-action="brake"]').click();
                 advance(.1);const after=[A.pos,B.pos];
-                return {before,after,left:workshopRemaining('brake'),paused,locks:locks.every(i=>occupied.get(i)?.train===1),bonus:points().workshop};
+                return {before,after,left:workshopRemaining('brake'),paused,locks:locks.every(i=>occupied.get(i)?.train===1),mode,need};
             });
-            assert.ok(brake.after[0]>brake.before[0]);assert.equal(brake.before[1],brake.after[1]);assert.equal(brake.left,0);assert.equal(brake.paused,false);assert.ok(brake.locks);assert.ok(brake.bonus>=2);
+            assert.ok(brake.after[0]>brake.before[0],JSON.stringify(brake));assert.equal(brake.before[1],brake.after[1]);assert.equal(brake.left,0);assert.equal(brake.paused,false);assert.ok(brake.locks);
             // The real local age screen now guards even seeded online profiles.
             await page.evaluate(()=>showHome());await page.locator('#homeOnline').tap();
             const labels=language==='pl'?['Dzień','Miesiąc','Rok','Dalej']:['Day','Month','Year','Continue'];
@@ -146,7 +158,7 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
             const isolation=await page.evaluate(()=>{
                 const gold=workshopBalance(campaignProgress);
                 startChallenge({kind:'daily',level:7,seed:23,difficulty:'normal',id:'d:workshop-fixture'});
-                const challenge={bonus:points().workshop,rank:workshopRank('precision'),time:limit,expected:timetable(7,'normal').limit,active:activateWorkshop('brake',0)};
+                const challenge={bonus:points().workshop,rank:workshopRank('precision'),time:limit,expected:timetable(7,'normal').limit,active:workshopAutoBrake(fleet[0],fleet[0].next.i,fleet[0].next.from)};
                 startTraining(7);
                 return {challenge,gold,after:workshopBalance(campaignProgress),practiceRank:workshopRank('precision')};
             });
@@ -158,24 +170,18 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
                 await page.locator('#homeWorkshop').tap();
                 for(const id of ['undo','undo','shield','shield','perfect'])await page.locator('[data-buy-upgrade="'+id+'"]').tap();
                 assert.deepEqual(await page.evaluate(()=>workshopEquipment(campaignProgress,'pt47')),['precision','switchman','brake','departure','undo','shield','perfect']);
-                // Undo counts a move and cannot restore a tile after a train has entered it.
+                // The last wrong manual rotation is automatically restored
+                // on approach; it must not count as a player's second move.
                 const undo=await page.evaluate(()=>{
                     const setup=()=>{startClassic(0);reset(0,false,generateLevel(0,seededRandom(23)))};
                     setup();
-                    const i=l.services[0].path[0],before=tiles[i];
-                    document.querySelector('[data-i="'+i+'"]').click();
-                    const changed=tiles[i],m=moves;
-                    document.querySelector('#workshopToggle').click();
-                    document.querySelector('[data-workshop-action="undo"]').click();
-                    const restored=tiles[i],left=workshopRemaining('undo'),counted=moves===m+1;
                     function align(){for(let j=0;j<200&&corrections().length;j++)document.querySelector('[data-i="'+corrections()[0][0]+'"]').click()}
-                    align();
-                    // Rotate the entrance manually back to its correct orientation so that it is the last action.
-                    const target=tiles[i];do{document.querySelector('[data-i="'+i+'"]').click()}while(tiles[i]!==target);
-                    const beforeEntry=workshopUndoable();
+                    align();const i=l.services[0].path[0],before=tiles[i];
+                    document.querySelector('[data-i="'+i+'"]').click();
+                    const changed=tiles[i],m=moves,beforeEntry=workshopUndoable();
                     document.querySelector('#go').click();
                     for(let j=0;j<300&&mode==='run'&&(!fleet[0].passed.has(i)||occupied.has(i));j++)advance(.025);
-                    return {before,changed,restored,left,counted,beforeEntry,entered:fleet[0].passed.has(i),occupied:occupied.has(i),afterEntry:workshopUndoable()};
+                    return {before,changed,restored:tiles[i],left:workshopRemaining('undo'),counted:moves===m,beforeEntry,entered:fleet[0].passed.has(i),occupied:occupied.has(i),afterEntry:workshopUndoable()};
                 });
                 assert.notEqual(undo.before,undo.changed);assert.equal(undo.restored,undo.before);assert.equal(undo.left,1);assert.ok(undo.counted&&undo.beforeEntry&&undo.entered&&!undo.occupied&&!undo.afterEntry,JSON.stringify(undo));
                 // Shield holds the consist before exactly the faulty tile and retains its prior blocks.
@@ -186,6 +192,7 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
                     const from=[-l.w,1,l.w,-1].indexOf(previous-i);
                     for(let j=0;j<4&&trackConnects(i,from);j++)document.querySelector('[data-i="'+i+'"]').click();
                     if(trackConnects(i,from))throw Error('fixture cannot make a gap');
+                    runWorkshop.lastTurn=null; // simulate an earlier error, not the last rotation
                     document.querySelector('#go').click();
                     for(let j=0;j<1000&&mode==='run'&&!fleet[0].shieldStopped;j++)advance(.025);
                     const f=fleet[0],stopped=f.shieldStopped,before=f.pos,left=workshopRemaining('shield'),locked=occupied.get(previous)?.train===0;
@@ -209,6 +216,24 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
                     return {mode,stars:rating(),bonus:p.perfect,want:Math.floor(base/10)};
                 });
                 assert.equal(perfect.mode,'won');assert.equal(perfect.stars,3);assert.equal(perfect.bonus,perfect.want);assert.ok(perfect.bonus>0);
+                // Buy a warning from the actual shop. No warning is spent while
+                // planning; it triggers once on approach and then expires.
+                await page.evaluate(()=>showHome());await page.locator('#homeWorkshop').tap();
+                await page.locator('[data-buy-upgrade="warning"]').tap();
+                const warning=await page.evaluate(()=>{
+                    startClassic(0);reset(0,false,generateLevel(0,seededRandom(23)));
+                    for(let j=0;j<200&&corrections().length;j++)document.querySelector('[data-i="'+corrections()[0][0]+'"]').click();
+                    const path=fleet[0].route.path,i=path[1],need=tiles[i];
+                    document.querySelector('[data-i="'+i+'"]').click();
+                    const before=workshopRemaining('warning');document.querySelector('#go').click();
+                    for(let j=0;j<600&&mode==='run'&&workshopRemaining('warning');j++)advance(.025);
+                    const marked=runWorkshop.warning?.cells.includes(i),left=workshopRemaining('warning');
+                    // Repair and let the next four seconds elapse; no second charge.
+                    while(tiles[i]!==need&&!occupied.has(i))document.querySelector('[data-i="'+i+'"]').click();
+                    for(let j=0;j<200&&mode==='run';j++)advance(.025);
+                    return {before,marked,left,after:workshopRemaining('warning'),panel:document.querySelector('#workshopPanel').hidden};
+                });
+                assert.deepEqual(warning,{before:1,marked:true,left:0,after:0,panel:true});
                 // Freight works on any locomotive on cargo routes. Cargo enters
                 // the port manifest, and only actual arrivals award the cargo bonus.
                 await page.evaluate(()=>{while(!locomotiveProgress(locomotiveById('et22'),campaignProgress).unlocked){const {id,stage}=campaignResume(campaignProgress);awardCampaign(campaignProgress,id,stage,3,200)}saveCampaignProgress(campaignProgress);showHome()});await page.locator('#homeWorkshop').tap();

@@ -15,9 +15,9 @@ test('country currencies on actual mobile routes, country switch, map, collectio
         const select=async id=>{await page.locator('#homeCountry').tap();await page.locator('[data-country='+id+']').tap()};
         const cash=(amount,id)=>page.evaluate(([amount,id])=>formatGameCurrency(amount,id),[amount,id]);
         const includes=async(locator,amount,id)=>assert.ok((await locator.innerText()).includes(await cash(amount,id)),await locator.innerText());
-        for(const [id,symbol,code] of [['pl','zł','PLN'],['gb','£','GBP'],['us','$','USD']]){
+        for(const [id,symbol,code] of [['pl','◈ PL','◈ PL'],['gb','◈ GB','◈ GB'],['us','◈ US','◈ US']]){
             await select(id);
-            assert.ok((await cash(12345,id)).includes(symbol));
+            assert.ok((await cash(12345,id)).includes(symbol));assert.doesNotMatch(await cash(12345,id),/zł|GBP|USD|PLN|£|\$/);
             // No conversion or inherited funds from previously played countries.
             assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),0);
             await includes(page.locator('#homeGold'),0,id);
