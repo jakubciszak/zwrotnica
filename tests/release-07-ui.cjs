@@ -80,7 +80,7 @@ test('0.7 integration: legacy progress, real regional routes, new freight and sh
             for(const c of campaignList){if(c.id==='zachodnie-pomorze')break;for(let j=campaignRoutes(campaignProgress,c.id).length;j<c.tiers.length;j++)awardCampaign(campaignProgress,c.id,j,3,200)}
             saveCampaignProgress(campaignProgress);showHome();
         });
-        await page.locator('#homeCampaigns').tap();await page.locator('[data-region="zachodnie-pomorze"]').tap();await page.locator('[data-stage="0"]').tap();
+        await page.locator('#homeCampaigns').tap();await page.locator('[data-region="zachodnie-pomorze"]').tap();await page.locator('[data-stage="0"]').tap();await page.locator('#postcard-play').tap();
         const port=await page.evaluate(()=>{
             const play=()=>{
                 const fix=()=>{for(let j=0;j<300&&corrections().length;j++)document.querySelector('[data-i="'+corrections()[0][0]+'"]').click()};
