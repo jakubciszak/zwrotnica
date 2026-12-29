@@ -73,6 +73,10 @@ test('Phone junction exercise: simultaneous departures, red holds and safe manua
         assert.equal(new Set(fixture.starts).size,3);
         assert.equal(await page.locator('#signalControls .rail-signal').count(),3);
         await page.locator('#go').tap();
+        // Drive this scenario via deterministic physics ticks. The real touch
+        // controls still dispatch normally; avoid a RAF consuming a green
+        // signal between two Playwright observations.
+        await page.evaluate(()=>{last=performance.now()+1e8;});
         let held=await page.evaluate(()=>{for(let j=0;j<1500&&mode==='run'&&!fleet.every(f=>f.signalWaiting);j++)advance(.025);return {mode,wait:fleet.map(f=>f.signalWaiting),launched:fleet.map(f=>f.launched),released:fleet.map(f=>f.release)};});
         assert.deepEqual(held,{mode:'run',wait:[true,true,true],launched:[true,true,true],released:[0,0,0]});
         assert.match(await page.locator('[data-signal-train="0"]').innerText(),/STOP/);
