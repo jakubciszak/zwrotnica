@@ -29,7 +29,11 @@ test('Play Games pilot works with mock native channel, keeps family identity pri
         assert.equal(await page.locator('#homePgsBackup').isVisible(),true);
         assert.equal(await page.locator('#homeGoogle').isHidden(),true);
         await page.locator('#homeOnline').tap();
-        await page.getByText('Play without an account',{exact:true}).waitFor();
+        await page.getByRole('heading',{name:'Play online',exact:true}).waitFor();
+        await page.getByRole('button',{name:'Play daily challenge',exact:true}).waitFor();
+        assert.equal(await page.getByRole('button',{name:'New duel',exact:true}).count(),1);
+        assert.equal(await page.getByRole('button',{name:'Live co-op',exact:true}).count(),1);
+        assert.deepEqual(external,[]);
         assert.equal(await page.getByLabel('Date of birth').count(),0);
         await page.getByRole('button',{name:'Return to game'}).tap();
         await page.locator('#homePgsBackup').tap();

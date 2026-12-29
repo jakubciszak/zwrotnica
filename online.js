@@ -323,7 +323,8 @@
         if(r.attempt!==attempt||r.status!=='open'||!Number.isInteger(r.failures))throw Error('invalid_attempt');
         issueNonce=null;offered={attempt,status:r.status,failures:r.failures};
     }
-    function start(config){if(!allowedChallenge(config)||!configOK(config))return;work(async()=>{await reserve(config);if(!dialog?.open||!allowedChallenge(config)){offered=null;return;}close(true);window.SwitchyardGame?.startChallenge(config);});}
+    async function launch(config){if(!allowedChallenge(config)||!configOK(config))return;await reserve(config);if(!dialog?.open||!allowedChallenge(config)){offered=null;return;}close(true);window.SwitchyardGame?.startChallenge(config);}
+    function start(config){return work(()=>launch(config));}
     async function restart(){
         if(busy||!modern(current))return;
         busy=true;const config={...current};window.SwitchyardGame?.pause();
@@ -808,10 +809,14 @@
     }
     async function loadFamily(){
         if(!familyActive)return showFamilyIntro();
-        header(txt('Tryb rodzinny online','Family online mode'));
+        header(familyOnlyPilot?txt('Graj online','Play online'):txt('Tryb rodzinny online','Family online mode'));
         let daily;
-        try{daily=await familyRequest('/daily');}
-        catch(e){body.append(note(message(e),'sw-online-error'));body.append(button(txt('Połącz ponownie','Reconnect'),()=>work(loadFamily),true));return;}
+        // Native Play Games and anonymous multiplayer are separate. Render the lobby
+        // locally; only a chosen online action contacts the server.
+        if(!familyOnlyPilot){
+            try{daily=await familyRequest('/daily');}
+            catch(e){body.append(note(message(e),'sw-online-error'));body.append(button(txt('Połącz ponownie','Reconnect'),()=>work(loadFamily),true));return;}
+        }
         if(!familyActive||!dialog.open)return;
         if(familySession){
             try{
@@ -821,13 +826,14 @@
             }catch(e){if(e.status===404){familySession=null;familyPending=null;}else body.append(note(message(e),'sw-online-error'));}
         }
         if(!familyActive||!dialog.open)return;
-        body.append(note(txt('Bez konta · wyłącznie ty i zaproszona osoba. Nie ma publicznych wyników ani rozmów.','No account · only you and the invited person. No public scores or messaging.')));
+        body.append(note(familyOnlyPilot?txt('Zagraj w wyzwanie dnia lub zaproś znajomego do pojedynku albo kooperacji. Rozgrywki są prywatne, bez czatu i publicznego rankingu.','Play the daily challenge or invite a friend to a duel or co-op. Matches are private, with no chat or public leaderboard.'):txt('Bez konta · wyłącznie ty i zaproszona osoba. Nie ma publicznych wyników ani rozmów.','No account · only you and the invited person. No public scores or messaging.')));
+        if(familyOnlyPilot)body.append(note(txt('Kod udostępniaj tylko znanym osobom. Serwer przechowuje sesję i wyniki w pamięci do 2 godzin, bez danych Google; adres IP służy chwilowo do ochrony przed nadużyciami.','Share codes only with people you know. The server holds sessions and scores in memory for up to 2 hours, without Google data; IP addresses are temporarily used to prevent abuse.')));
         if(lastStatus)body.append(note(lastStatus,'sw-online-status'));
         const d=section(txt('Wyzwanie dnia','Daily challenge'));
-        d.append(note(daily.date+' UTC · '+txt('plansza ','board ')+(daily.config.level+1)));
+        if(daily)d.append(note(daily.date+' UTC · '+txt('plansza ','board ')+(daily.config.level+1)));
         d.append(note(txt('Ta sama plansza dla wszystkich. Wynik nie jest wysyłany.','Same board for everyone. Your score is not uploaded.')));
-        if((daily.config.rules??1)<2)d.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
-        d.append(button(txt('Zagraj wyzwanie dnia','Play daily challenge'),()=>start(daily.config),true));
+        if(daily&&(daily.config.rules??1)<2)d.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
+        d.append(button(txt('Zagraj wyzwanie dnia','Play daily challenge'),()=>daily?start(daily.config):work(async()=>{const result=await familyRequest('/daily');if(dialog.open)await launch(result.config);}),true));
         const f=section(txt('Prywatny pojedynek','Private duel'));
         if(familySession){
             const room=familySession,cfg=room.config,card=el('div',undefined,'sw-online-duel');
@@ -853,6 +859,7 @@
         body.append(button(coopSession?txt('Wróć do kooperacji','Return to co-op'):txt('Kooperacja na żywo','Live co-op'),showCoop,true));
         body.append(note(txt('Dostęp do sesji znika po zamknięciu aplikacji, restarcie serwera lub upływie 2 godzin. Możesz też zakończyć pojedynek wcześniej.','Access to your session is lost when the app closes, the server restarts or 2 hours pass. You can also end the duel earlier.')));
         if(adult())body.append(button(txt('Ranking i profil Google','Rankings and Google profile'),()=>{familyActive=false;showAccess();}));
+        if(familyOnlyPilot)body.append(button(txt('Prywatność i usunięcie danych','Privacy and deleting data'),showLocalPrivacy));
         body.append(button(txt('Wróć do gry','Return to game'),()=>close()));
     }
     function showOffline(){
@@ -886,6 +893,7 @@
         body.append(button(txt('Prywatność i usunięcie danych','Privacy and deleting data'),()=>{day.value=month.value=year.value='';showLocalPrivacy();}));
     }
     function showAccess(){
+        if(familyOnlyPilot){familyActive=true;work(loadFamily);return;}
         if(ageMode==='restricted'){if(familyActive)work(loadFamily);else showOffline();return;}
         if(!adult()){showAgeGate();return;}
         if(familyActive&&!googleEntry){work(loadFamily);return;}
