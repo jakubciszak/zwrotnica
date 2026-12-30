@@ -59,11 +59,17 @@ final class GameTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let landscapeReady = NSPredicate { _, _ in
             let frame = app.webViews.firstMatch.frame
-            return frame.width > frame.height && self.button("Dołącz do kooperacji", in: app).isHittable
+            return frame.width > frame.height
         }
         let landscape = XCTNSPredicateExpectation(predicate: landscapeReady, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 15), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 20), .completed)
+        // The interface orientation changes before its animation finishes.
+        // Capture the settled frame, not the transitional screenshot.
+        Thread.sleep(forTimeInterval: 1.5)
         capture("co-op-landscape", app)
+        let join = button("Dołącz do kooperacji", in: app)
+        XCTAssertTrue(join.waitForExistence(timeout: 10))
+        XCTAssertTrue(join.isHittable, "Landscape join must be visible: \(join.frame); web: \(app.webViews.firstMatch.frame)")
         XCUIDevice.shared.orientation = .portrait
     }
 }

@@ -178,6 +178,7 @@ const releaseNative=location.hostname==='appassets.androidplatform.net';
 // The packaged Android WebView retains its original layout contract.
 const responsiveWeb=!releaseNative;
 if(responsiveWeb)document.documentElement.classList.add('web-responsive');
+if(window.SwitchyardIOS===true)document.documentElement.classList.add('ios-native');
 const releaseText=(pl,en)=>gameLanguage==='pl'?pl:en;
 const releaseRead=k=>{try{return localStorage.getItem(k)}catch{return null}};
 const releaseWrite=(k,v)=>{try{localStorage.setItem(k,String(v));return true}catch{return false}};

@@ -37,7 +37,14 @@ test('iOS family mode: offline startup, no sign-in, PL/EN and native bridge co-o
             return p;
         }
         const a=await open('en-GB',{width:390,height:844}),b=await open('pl-PL',{width:834,height:1194});
-        assert.deepEqual(calls,[]);await a.getByRole('button',{name:'New co-op room',exact:true}).tap();
+        assert.deepEqual(calls,[]);
+        await a.setViewportSize({width:750,height:381});
+        const join=a.getByRole('button',{name:'Join co-op',exact:true});
+        await join.waitFor();
+        const rect=await join.boundingBox();
+        assert.ok(rect.y>=0&&rect.y+rect.height<=382,JSON.stringify(rect));
+        await a.setViewportSize({width:390,height:844});
+        await a.getByRole('button',{name:'New co-op room',exact:true}).tap();
         await a.getByLabel('Co-op code',{exact:true}).waitFor();const code=await a.getByLabel('Co-op code',{exact:true}).inputValue();
         await a.getByRole('button',{name:'Copy link',exact:true}).tap();
         assert.equal(copies[0],'https://zwrotnica.miedzykodem.dev/coop?code='+code);
