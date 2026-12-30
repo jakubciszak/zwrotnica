@@ -1,11 +1,9 @@
-# Zwrotnica / Switchyard 0.9.7
+# Zwrotnica / Switchyard 0.9.8
 
-- Nowe trasy z dwoma lub trzema osobnymi odjazdami, wspólnymi i różnymi stacjami końcowymi oraz sterowaniem semaforami. Pojawiają się w drugiej połowie kampanii.
-- Równoczesne odjazdy i kolizje, animowany instruktaż, zachowane wcześniejsze plansze i postępy.
-- Automatyczny nastawniczy i cofnięcie obrotu nie przerywają wybranych pętli ani objazdów. Nadal poprawiają błędnie ustawione rozjazdy.
-- Sygnał ostrzegawczy nie wskazuje poprawnie połączonych rozjazdów na pętlach jako błędów.
+- Linki zaproszeń do kooperacji otwierające konkretny prywatny pokój w aplikacji lub web. Jeśli trwa inna sesja, gra nie porzuca jej bez decyzji gracza.
+- Przeprojektowane menu online: czytelne wyzwanie dnia, pojedynki i kooperacja oraz większa wspólna plansza, panel gotowości i ekran zwycięstwa.
+- Reset lokalnych postępów w ustawieniach wymaga potwierdzenia. Konto, wygląd postaci i ustawienia pozostają; istniejąca kopia chmurowa jest zachowana, a synchronizacja zostaje wstrzymana.
 
-- New later-campaign junctions with two or three origins, shared/separate destinations and individual STOP/GO signals.
-- Simultaneous departures, collision risk, animated guide and preserved earlier boards and progress.
-- Automatic signalman and undo preserve chosen loops and detours while still correcting genuine misalignment.
-- Warning signals no longer flag connected route choices as errors.
+- Co-op invitation links open the specific private room in the app or browser, without silently abandoning another active room.
+- Redesigned online menu: distinct daily challenge, duels and co-op, plus clearer shared board, readiness controls and victory state.
+- Confirmed local progress reset in settings preserves account, character appearance and preferences; existing cloud backup remains intact and sync is paused.
