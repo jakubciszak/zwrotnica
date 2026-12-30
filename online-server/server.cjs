@@ -18,7 +18,7 @@ const dailyConfig=(date,rules=1)=>{
     const seed=parseInt(hash('switchyard-v1:'+date).slice(0,8),16)>>>0;
     return {id:(rules>1?'d'+rules+':':'d:')+date,kind:'daily',level:seed%20,seed,difficulty:'normal',...(rules>1?{rules}:{})};
 };
-function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.github.io','https://appassets.androidplatform.net'],trustProxy=false,clock=()=>new Date(),googleOptions={},playReleaseFile=null,postcardRoot=null}={}){
+function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.github.io','https://appassets.androidplatform.net','https://zwrotnica.miedzykodem.dev'],trustProxy=false,clock=()=>new Date(),googleOptions={},playReleaseFile=null,postcardRoot=null}={}){
     const db=new DatabaseSync(dbPath);
     db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
         CREATE TABLE IF NOT EXISTS players(id INTEGER PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL, alias TEXT UNIQUE NOT NULL, created TEXT NOT NULL, last_seen TEXT NOT NULL);
@@ -292,7 +292,7 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
     return server;
 }
 if(require.main===module){
-    const allowedOrigins=(process.env.ALLOWED_ORIGINS||'https://jakubciszak.github.io,https://appassets.androidplatform.net').split(',').filter(Boolean);
+    const allowedOrigins=(process.env.ALLOWED_ORIGINS||'https://jakubciszak.github.io,https://appassets.androidplatform.net,https://zwrotnica.miedzykodem.dev').split(',').filter(Boolean);
     const server=createServer({dbPath:process.env.DB_PATH||'/data/switchyard.db',allowedOrigins,trustProxy:process.env.TRUST_PROXY==='1',playReleaseFile:process.env.PLAY_RELEASE_FILE||'/data/play-release.json',postcardRoot:process.env.POSTCARD_ROOT||'/data/postcards',googleOptions:{clientId:process.env.GOOGLE_CLIENT_ID,clientSecret:process.env.GOOGLE_CLIENT_SECRET,publicBaseUrl:process.env.GOOGLE_PUBLIC_BASE_URL}});
     server.listen(Number(process.env.PORT||8080),process.env.HOST||'0.0.0.0',()=>console.log('Switchyard service ready'));
 }

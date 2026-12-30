@@ -175,9 +175,10 @@ test('Native path rejects wrong nonce, expires, and cannot bypass ordinary web c
 });
 
 const webOrigin='https://jakubciszak.github.io',webReturn=webOrigin+'/zwrotnica/#google-return=';
-async function beginWeb(f,token,data={}){
-    const r=await f.req(prefix+'/web-start',{method:'POST',data,token,requestOrigin:webOrigin});
-    assert.equal(r.status,200);assert.equal(r.headers.get('access-control-allow-origin'),webOrigin);
+const finishWeb=(f,data,requestOrigin=webOrigin)=>f.req(prefix+'/finish',{method:'POST',data,requestOrigin});
+async function beginWeb(f,token,data={},requestOrigin=webOrigin){
+    const r=await f.req(prefix+'/web-start',{method:'POST',data,token,requestOrigin});
+    assert.equal(r.status,200);assert.equal(r.headers.get('access-control-allow-origin'),requestOrigin);
     assert.equal(r.headers.get('cache-control'),'no-store');const b=await r.json();
     assert.deepEqual(Object.keys(b).sort(),['browserUrl','expiresIn','pollSecret']);
     assert.equal(b.expiresIn,600);assert.match(b.pollSecret,/^[A-Za-z0-9_-]{43}$/);
@@ -191,7 +192,7 @@ test('Browser sign-in allows only the exact game origin, shares the start rate l
     const guest=await(await f.req('/api/v1/players',{method:'POST',data:{}})).json();
     const a=await beginWeb(f,guest.token,{redirectUri:'https://attacker.example',returnUrl:'https://attacker.example'});
     const b=await beginWeb(f);
-    assert.equal((await f.post('/finish',{pollSecret:a.pollSecret})).status,202);
+    assert.equal((await finishWeb(f,{pollSecret:a.pollSecret})).status,202);
     const first=await f.verifyFlow(a,'browser-user'),second=await f.verifyFlow(b,'browser-user-two');
     assert.equal(first.valid.status,303);assert.equal(second.valid.status,303);
     const returned=first.valid.headers.get('location'),url=new URL(returned),proof=url.hash.slice('#google-return='.length),otherProof=new URL(second.valid.headers.get('location')).hash.slice('#google-return='.length);
@@ -201,15 +202,15 @@ test('Browser sign-in allows only the exact game origin, shares the start rate l
     assert.equal((await f.req(new URL(a.browserUrl).pathname+new URL(a.browserUrl).search)).status,400);
     assert.equal((await f.req(first.cb,{cookie:first.cookie})).status,400);
     assert.equal((await f.req(prefix+'/app-return?proof='+proof)).status,400);
-    assert.equal((await f.post('/finish',{pollSecret:a.pollSecret})).status,403);
-    assert.equal((await f.post('/finish',{pollSecret:a.pollSecret,proof:otherProof})).status,403);
-    assert.equal((await f.post('/finish',{pollSecret:b.pollSecret,proof})).status,403);
-    assert.equal((await f.post('/finish',{pollSecret:'x'.repeat(43),proof})).status,410);
-    const complete=await f.post('/finish',{pollSecret:a.pollSecret,proof});assert.equal(complete.status,200);
+    assert.equal((await finishWeb(f,{pollSecret:a.pollSecret})).status,403);
+    assert.equal((await finishWeb(f,{pollSecret:a.pollSecret,proof:otherProof})).status,403);
+    assert.equal((await finishWeb(f,{pollSecret:b.pollSecret,proof})).status,403);
+    assert.equal((await finishWeb(f,{pollSecret:'x'.repeat(43),proof})).status,410);
+    const complete=await finishWeb(f,{pollSecret:a.pollSecret,proof});assert.equal(complete.status,200);
     const linked=await complete.json();assert.equal(linked.alias,guest.alias);assert.equal(linked.retainedGuest,true);
     assert.deepEqual(await(await f.req('/api/v1/me',{token:linked.token})).json(),{alias:guest.alias,googleLinked:true,googleSession:true});
-    assert.equal((await f.post('/finish',{pollSecret:a.pollSecret,proof})).status,410);
-    assert.equal((await f.post('/finish',{pollSecret:b.pollSecret,proof:otherProof})).status,200);
+    assert.equal((await finishWeb(f,{pollSecret:a.pollSecret,proof})).status,410);
+    assert.equal((await finishWeb(f,{pollSecret:b.pollSecret,proof:otherProof})).status,200);
     for(let i=0;i<6;i++)await f.begin();
     assert.equal((await f.req(prefix+'/web-start',{method:'POST',data:{},requestOrigin:webOrigin})).status,429);
 });
@@ -221,11 +222,11 @@ test('Browser cancellation and failed OIDC exchange redirect only a cookie-bound
     assert.equal((await f.req(cb)).status,400);assert.equal((await f.req(cb,{cookie:'__Host-switchyard-google='+'x'.repeat(43)})).status,400);
     const cancelled=await f.req(cb,{cookie});assert.equal(cancelled.status,303);assert.equal(cancelled.headers.get('location'),webReturn+'cancelled');
     assert.equal((await f.req(cb,{cookie})).status,400);assert.equal(f.getExchanges(),0);
-    assert.equal((await f.post('/finish',{pollSecret:a.pollSecret})).status,400);
-    assert.equal((await f.post('/finish',{pollSecret:a.pollSecret})).status,410);
+    assert.equal((await finishWeb(f,{pollSecret:a.pollSecret})).status,400);
+    assert.equal((await finishWeb(f,{pollSecret:a.pollSecret})).status,410);
     const b=await beginWeb(f),invalid=await f.verifyFlow(b,'browser-user',{nonce:'wrong'});
     assert.equal(invalid.valid.status,303);assert.equal(invalid.valid.headers.get('location'),webReturn+'cancelled');
-    assert.equal((await f.post('/finish',{pollSecret:b.pollSecret,proof:'x'.repeat(43)})).status,400);
+    assert.equal((await finishWeb(f,{pollSecret:b.pollSecret,proof:'x'.repeat(43)})).status,400);
 });
 test('Existing SQLite Google flow schema migrates additively without changing legacy or native flags',async t=>{
     const dir=mkdtempSync(join(tmpdir(),'switchyard-web-migration-')),dbPath=join(dir,'test.db');t.after(()=>rmSync(dir,{recursive:true,force:true}));
@@ -238,8 +239,25 @@ test('Existing SQLite Google flow schema migrates additively without changing le
     const migrated=new DatabaseSync(dbPath);assert.deepEqual({...migrated.prepare('SELECT native,web,sub FROM google_flows').get()},{native:0,web:0,sub:'legacy-user'});migrated.close();
     assert.equal((await f.post('/finish',{pollSecret})).status,200);
     const a=await beginWeb(f);const {valid}=await f.verifyFlow(a,'new-browser-user');assert.equal(valid.status,303);
-    assert.equal((await f.post('/finish',{pollSecret:a.pollSecret})).status,403);
-    assert.equal((await f.post('/finish',{pollSecret:a.pollSecret,proof:new URL(valid.headers.get('location')).hash.slice('#google-return='.length)})).status,200);
+    assert.equal((await finishWeb(f,{pollSecret:a.pollSecret})).status,403);
+    assert.equal((await finishWeb(f,{pollSecret:a.pollSecret,proof:new URL(valid.headers.get('location')).hash.slice('#google-return='.length)})).status,200);
+});
+
+test('Custom origin returns only to the bound destination on success and cancellation; cross-origin finish fails',async t=>{
+    const f=await fixture(t),custom='https://zwrotnica.miedzykodem.dev',destination=custom+'/#google-return=';
+    for(const requestOrigin of [custom+'.evil.test','http://zwrotnica.miedzykodem.dev','https://evil.miedzykodem.dev'])assert.equal((await f.req(prefix+'/web-start',{method:'POST',data:{},requestOrigin})).status,403);
+    const a=await beginWeb(f,undefined,{returnUrl:webOrigin},custom),b=await beginWeb(f),r=await f.verifyFlow(a,'custom-user'),legacy=await f.verifyFlow(b,'old-user');
+    const proof=new URL(r.valid.headers.get('location')).hash.slice('#google-return='.length),oldProof=new URL(legacy.valid.headers.get('location')).hash.slice('#google-return='.length);
+    assert.equal(r.valid.headers.get('location'),destination+proof);assert.equal(legacy.valid.headers.get('location'),webReturn+oldProof);
+    assert.equal((await finishWeb(f,{pollSecret:a.pollSecret,proof})).status,403);
+    assert.equal((await finishWeb(f,{pollSecret:b.pollSecret,proof:oldProof},custom)).status,403);
+    assert.equal((await f.post('/finish',{pollSecret:a.pollSecret,proof})).status,403);
+    assert.equal((await finishWeb(f,{pollSecret:a.pollSecret,proof:oldProof},custom)).status,403);
+    assert.equal((await finishWeb(f,{pollSecret:a.pollSecret,proof},custom)).status,200);
+    assert.equal((await finishWeb(f,{pollSecret:a.pollSecret,proof},custom)).status,410);
+    assert.equal((await finishWeb(f,{pollSecret:b.pollSecret,proof:oldProof})).status,200);
+    const c=await beginWeb(f,undefined,{},custom),failed=await f.verifyFlow(c,'custom-user',{nonce:'wrong'});assert.equal(failed.valid.headers.get('location'),destination+'cancelled');
+    assert.equal((await finishWeb(f,{pollSecret:c.pollSecret},custom)).status,400);
 });
 
 test('private campaign backups are Google-session-only, revision-safe, restored across sessions and cascade on deletion',async t=>{
