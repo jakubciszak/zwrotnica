@@ -644,7 +644,7 @@
             body.append(button(txt('Wróć do gry','Return to game'),()=>close(),true));return;
         }
         body.append(note(txt('Twórca: Jakub Ciszak, j.ciszak@gmail.com. Gra lokalna nie wymaga konta. Postępy są lokalne, chyba że dorosły użytkownik zaloguje się przez Google i włączy kopię kampanii. Imię i wygląd maszynisty oraz ustawienia pozostają na urządzeniu. Nie ma reklam ani śledzenia reklamowego.','Developer: Jakub Ciszak, j.ciszak@gmail.com. Local play needs no account. Progress stays local unless an adult signs in with Google and enables campaign backup. Driver name and appearance and settings stay on your device. There are no ads or advertising tracking.')));
-        body.append(note(txt('Datę urodzenia wykorzystujemy tylko na urządzeniu, aby dobrać funkcje. Nie zapisujemy ani nie wysyłamy daty. Nieznany wiek oznacza grę lokalną. Tryb rodzinny online jest dostępny bez konta, a wyniki pojedynków wygasają po 2 godzinach.','Birth date is used only on the device to choose appropriate features. We do not save or send the date. Unknown age means local play. Family online mode needs no account and duel scores expire after 2 hours.')));
+        body.append(note(isWeb?txt('Gra bez konta nie wymaga podawania wieku ani daty urodzenia. Przy wyborze profilu online pytamy wyłącznie o kategorię wieku; wybór jest przetwarzany lokalnie. Tryb rodzinny online jest dostępny bez konta, a wyniki pojedynków wygasają po 2 godzinach.','Account-free play does not require age or birth date. Only account-backed features ask for an age group, processed locally. Family online mode needs no account and duel scores expire after 2 hours.'):txt('Datę urodzenia wykorzystujemy tylko na urządzeniu, aby dobrać funkcje. Nie zapisujemy ani nie wysyłamy daty. Nieznany wiek oznacza grę lokalną. Tryb rodzinny online jest dostępny bez konta, a wyniki pojedynków wygasają po 2 godzinach.','Birth date is used only on the device to choose appropriate features. We do not save or send the date. Unknown age means local play. Family online mode needs no account and duel scores expire after 2 hours.')));
         body.append(note(txt('Jeśli masz już konto online, możesz poprosić o jego usunięcie bez logowania lub tworzenia nowego konta. Poproś rodzica lub opiekuna o kontakt z twórcą: j.ciszak@gmail.com. Podaj publiczny pseudonim, jeżeli go znasz. Nigdy nie wysyłaj hasła, tokenu ani kodu logowania. Twórca może poprosić o potwierdzenie własności.','If you already have an online account, you can request deletion without signing in or creating another account. Ask a parent or guardian to contact the developer at j.ciszak@gmail.com. Provide your public alias if known. Never send passwords, tokens or login codes. The developer may request ownership confirmation.')));
         if(profile)body.append(note(txt('Pseudonim zapisany na tym urządzeniu: ','Alias saved on this device: ')+profile.alias));
         body.append(note(txt('Opcjonalny profil online przechowuje publiczny losowy pseudonim, wyniki, pojedynki i token sesji; Google OpenID może połączyć stały identyfikator konta. Wyniki dzienne wygasają po 120 dniach, pojedynki po 30 dniach. Serwer tymczasowo używa adresu IP do ograniczania nadużyć. Nie pobiera imienia, e-maila ani awatara z Google.','An optional online profile stores a random public alias, scores, duels and a session token; Google OpenID can link a stable account ID. Daily scores expire after 120 days, duels after 30 days. The server temporarily uses IP addresses to limit abuse. It does not retrieve a name, email or avatar from Google.')));
@@ -920,6 +920,28 @@
         body.append(button(txt('Wróć do gry','Return to game'),()=>close()));
         body.append(button(txt('Prywatność i usunięcie danych','Privacy and deleting data'),showLocalPrivacy));
     }
+    // Web visitors can use private family play without providing any age data.
+    // Account-backed ranking and Google OpenID still use a neutral local adult
+    // declaration; the choice does not preselect or advertise either outcome.
+    function showWebEntry(){
+        header(txt('Graj online','Play online'));
+        body.append(button(txt('Tryb rodzinny online','Family online mode'),showFamilyIntro,true));
+        body.append(button(txt('Ranking i profil Google','Rankings and Google profile'),showWebAgeChoice));
+        body.append(button(txt('Prywatność i usunięcie danych','Privacy and deleting data'),showLocalPrivacy));
+        body.append(button(txt('Wróć do gry','Return to game'),()=>close()));
+    }
+    function showWebAgeChoice(){
+        header(txt('Wybór kategorii','Choose age group'));
+        body.append(note(txt('Wybierz swoją kategorię. Nie prosimy o datę urodzenia. Ta informacja nie jest wysyłana.','Choose your age group. We do not ask for your birth date or send this information.')));
+        body.append(button(txt('Poniżej 18 lat','Under 18'),()=>{
+            ageMode='restricted';write(restrictionKey,true);googleEntry=false;clearGoogleFlow();cloudLabel();showOffline();
+        }));
+        body.append(button(txt('18 lat lub więcej','18 or older'),()=>{
+            ageMode='adult';familyActive=false;cloudLabel();showAccess();
+        }));
+        body.append(button(txt('Wróć do gry','Return to game'),()=>close()));
+        body.append(button(txt('Prywatność i usunięcie danych','Privacy and deleting data'),showLocalPrivacy));
+    }
     function showAgeGate(){
         header(txt('Data urodzenia','Date of birth'));
         body.append(note(txt('Wprowadź swoją datę urodzenia, aby dopasować funkcje gry. Data nie zostanie zapisana ani wysłana. Możesz także wrócić do gry.','Enter your date of birth to tailor game features. The date will not be saved or sent. You can also return to the game.')));
@@ -946,7 +968,7 @@
     function showAccess(){
         if(familyOnlyPilot){familyActive=true;work(loadFamily);return;}
         if(ageMode==='restricted'){if(familyActive)work(loadFamily);else showOffline();return;}
-        if(!adult()){showAgeGate();return;}
+        if(!adult()){if(isWeb){if(googleEntry)showWebAgeChoice();else if(familyActive)work(loadFamily);else showWebEntry();}else showAgeGate();return;}
         if(familyActive&&!googleEntry){work(loadFamily);return;}
         if(heldReturn){const proof=heldReturn;heldReturn=null;nativeReturn(proof);return;}
         if(googleEntry&&!profile?.googleSession){googleEntry=false;work(()=>googleStart(false));return;}

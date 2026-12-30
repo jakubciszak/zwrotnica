@@ -69,10 +69,10 @@ test('all modal close controls stay reachable; nested panels return safely and k
             // Closing the age form is a pure cancellation; DOB is erased and no provider is contacted.
             await page.locator('#homeOnline').tap();
             const online=page.locator('#switchyard-online-dialog'),onlineClose=online.locator('.sw-online-close');
-            await page.getByLabel(locale==='en'?'Day':'Dzień',{exact:true}).fill('12');
+            await online.getByRole('button',{name:locale==='en'?'Rankings and Google profile':'Ranking i profil Google'}).tap();assert.equal(await online.locator('input').count(),0);
             await assertControl(online,onlineClose,'#sw-online-title',true);await onlineClose.tap();
             assert.equal(await online.isVisible(),false);assert.equal(network.length,0);
-            await page.locator('#homeOnline').tap();assert.equal(await page.getByLabel(locale==='en'?'Day':'Dzień',{exact:true}).inputValue(),'');
+            await page.locator('#homeOnline').tap();assert.equal(await online.locator('input').count(),0);
             await online.getByRole('button',{name:locale==='en'?'Privacy and deleting data':'Prywatność i usunięcie danych'}).tap();await assertControl(online,onlineClose,'#sw-online-title',true);
             await page.setViewportSize({width:873,height:393});await assertControl(online,onlineClose,'#sw-online-title',true);await onlineClose.tap();assert.equal(await online.isVisible(),false);
             await page.setViewportSize({width:393,height:873});

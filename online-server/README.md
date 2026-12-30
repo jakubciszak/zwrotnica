@@ -156,7 +156,7 @@ internal testing:
 
     {"schema":1,"internal":{"code":18,"version":"0.7.7"},"production":null}
 
-Never advertise an uploaded draft or a version still in review. Before the
+For legacy preproduction clients, `internal` is the latest **verified active test release announcement**, whether the release is on the internal track or closed Alpha. Track-specific facts may be retained separately in the backing file as `internalTrack` and `alpha` (not returned by the schema-1 API). Update the announcement promptly when Alpha becomes active. This does not claim that a particular account is eligible; Google Play confirms eligibility. Never advertise an uploaded draft or a version still in review. Before the
 public launch, change releaseChannel in the client to production and maintain
 only the confirmed public version in the production field. Preserve the
 other channel when updating either field. The UI explicitly says the store

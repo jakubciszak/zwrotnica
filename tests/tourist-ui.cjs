@@ -101,9 +101,8 @@ test('Tourist is local, all regions open, safe manual trains, missions retained,
       });assert.deepEqual(training,{manual:true,unlaunched:true,same:true});
       // Switch to online config: no tourist controls, ordinary countdown, no override allowed.
       await page.evaluate(()=>showHome());await page.locator('#homeOnline').tap();
-      const labels=locale==='pl-PL'?['Dzień','Miesiąc','Rok','Dalej']:['Day','Month','Year','Continue'];
-      await page.getByLabel(labels[0],{exact:true}).fill('10');await page.getByLabel(labels[1],{exact:true}).fill('4');await page.getByLabel(labels[2],{exact:true}).fill('1980');
-      await page.getByRole('button',{name:labels[3],exact:true}).tap();await page.waitForFunction(()=>window.SwitchyardOnline.externalAllowed());await page.evaluate(()=>window.SwitchyardOnline.closeIfOpen());
+      await page.getByRole('button',{name:locale==='pl-PL'?'Ranking i profil Google':'Rankings and Google profile'}).tap();
+      await page.getByRole('button',{name:locale==='pl-PL'?'18 lat lub więcej':'18 or older',exact:true}).tap();await page.waitForFunction(()=>window.SwitchyardOnline.externalAllowed());await page.evaluate(()=>window.SwitchyardOnline.closeIfOpen());
       const isolation=await page.evaluate(()=>{
         startChallenge({kind:'daily',level:7,seed:23,difficulty:'normal',id:'d:tourist-fixture'});
         const online={mode:touristMode(),limit,manual:portDispatchMode(),hidden:document.querySelector('#touristControls').hidden,stop:toggleTouristTrain(0),rejected:false};
