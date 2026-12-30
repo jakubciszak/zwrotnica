@@ -83,7 +83,7 @@ test('Isolated postcard service accepts only public content without initializing
     try{
         exportBundled(path.join(root,'author'),repo);const rev=prepare(path.join(root,'author'),path.join(root,'pack'),{decode:false});publish(path.join(root,'pack'),path.join(root,'live'));
         await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
-        for(const origin of ['https://jakubciszak.github.io','https://appassets.androidplatform.net']){
+        for(const origin of ['https://jakubciszak.github.io','https://appassets.androidplatform.net','https://zwrotnica.miedzykodem.dev']){
             const r=await fetch(base+'/api/v1/postcards/manifest',{headers:{origin}});assert.equal(r.status,200);assert.equal(r.headers.get('access-control-allow-origin'),origin);assert.equal(r.headers.get('set-cookie'),null);assert.equal((await r.json()).revision,rev);
         }
         for(const route of ['/api/health','/api/v1/family/daily','/api/v1/auth/google/confirm','/api/v1/postcards/manifest?region=pl'])assert.equal((await fetch(base+route)).status,404);
