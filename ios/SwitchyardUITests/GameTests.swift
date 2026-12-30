@@ -4,6 +4,18 @@ final class GameTests: XCTestCase {
     private func button(_ title: String, in app: XCUIApplication) -> XCUIElement {
         app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", title)).firstMatch
     }
+    // WebKit's accessibility hit-testing sometimes synthesizes a tap on the
+    // wrong viewport with a nested scrolling document. Touch the actual element
+    // centre in the application window, as a player would, not a JS shortcut.
+    private func touch(_ element: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(element.waitForExistence(timeout: 20), element.debugDescription)
+        for _ in 0..<4 where !element.isHittable { app.webViews.firstMatch.swipeUp() }
+        XCTAssertTrue(element.isHittable, element.debugDescription)
+        let rect = element.frame, window = app.frame
+        XCTAssertTrue(window.contains(CGPoint(x: rect.midX, y: rect.midY)))
+        app.coordinate(withNormalizedOffset: CGVector(dx: (rect.midX-window.minX)/window.width,
+                                                      dy: (rect.midY-window.minY)/window.height)).tap()
+    }
     private func capture(_ name: String, _ app: XCUIApplication) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
@@ -11,6 +23,7 @@ final class GameTests: XCTestCase {
         add(attachment)
     }
     func testMainMenuLocalProgressAndPrivateLobby() {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
@@ -18,27 +31,38 @@ final class GameTests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 25))
         XCTAssertFalse(button("Sign in with Google", in: app).exists)
         capture("main-menu", app)
-        settings.tap()
+        touch(settings, in: app)
         let language = button("PL / EN", in: app)
         XCTAssertTrue(language.waitForExistence(timeout: 8))
-        language.tap()
+        touch(language, in: app)
         let polish = button("Polski", in: app)
         XCTAssertTrue(polish.waitForExistence(timeout: 8))
-        polish.tap()
+        touch(polish, in: app)
         XCTAssertTrue(button("Ustawienia", in: app).waitForExistence(timeout: 15))
         app.terminate()
         app.launch()
         XCTAssertTrue(button("Ustawienia", in: app).waitForExistence(timeout: 20), "Language must persist across process launches")
-        button("Graj online", in: app).tap()
+        touch(button("Samouczek", in: app), in: app)
+        let tutorialHint = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Pociąg A jedzie do stacji A")).firstMatch
+        XCTAssertTrue(tutorialHint.waitForExistence(timeout: 20))
+        capture("tutorial-board", app)
+        touch(button("Wyjdź z samouczka", in: app), in: app)
+        XCTAssertTrue(button("Graj online", in: app).waitForExistence(timeout: 20))
+        touch(button("Graj online", in: app), in: app)
         XCTAssertTrue(button("Zagraj wyzwanie dnia", in: app).waitForExistence(timeout: 15))
         XCTAssertTrue(button("Kooperacja na żywo", in: app).exists)
         XCTAssertTrue(button("Nowy pojedynek", in: app).exists)
         capture("private-lobby", app)
         XCTAssertFalse(button("Zaloguj się przez Google", in: app).exists)
-        button("Kooperacja na żywo", in: app).tap()
+        touch(button("Kooperacja na żywo", in: app), in: app)
         XCTAssertTrue(button("Dołącz do kooperacji", in: app).waitForExistence(timeout: 10))
         XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(button("Dołącz do kooperacji", in: app).exists)
+        let landscapeReady = NSPredicate { _, _ in
+            let frame = app.webViews.firstMatch.frame
+            return frame.width > frame.height && self.button("Dołącz do kooperacji", in: app).isHittable
+        }
+        let landscape = XCTNSPredicateExpectation(predicate: landscapeReady, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 15), .completed)
         capture("co-op-landscape", app)
         XCUIDevice.shared.orientation = .portrait
     }
