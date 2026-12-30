@@ -1,9 +1,7 @@
-# Zwrotnica / Switchyard 0.9.8
+# Zwrotnica / Switchyard 0.9.9
 
-- Linki zaproszeń do kooperacji otwierające konkretny prywatny pokój w aplikacji lub web. Jeśli trwa inna sesja, gra nie porzuca jej bez decyzji gracza.
-- Przeprojektowane menu online: czytelne wyzwanie dnia, pojedynki i kooperacja oraz większa wspólna plansza, panel gotowości i ekran zwycięstwa.
-- Reset lokalnych postępów w ustawieniach wymaga potwierdzenia. Konto, wygląd postaci i ustawienia pozostają; istniejąca kopia chmurowa jest zachowana, a synchronizacja zostaje wstrzymana.
+- Przyciski menu online i kooperacji mają pikselowe obramowania, przetłoczenia i typografię zgodne ze stylem gry.
+- Pola wyboru, zaproszeń i kontrolki wspólnej dyspozytorni mają spójny wygląd na telefonach i komputerach; mechanika rozgrywki bez zmian.
 
-- Co-op invitation links open the specific private room in the app or browser, without silently abandoning another active room.
-- Redesigned online menu: distinct daily challenge, duels and co-op, plus clearer shared board, readiness controls and victory state.
-- Confirmed local progress reset in settings preserves account, character appearance and preferences; existing cloud backup remains intact and sync is paused.
+- Online and co-op buttons now use pixel-art borders, bevels and typography matching the rest of the game.
+- Selection fields, invitations and shared-dispatch controls have a consistent look on mobile and desktop; gameplay is unchanged.
