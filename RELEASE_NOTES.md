@@ -1,4 +1,6 @@
-# Zwrotnica / Switchyard 0.9.11
+# Zwrotnica / Switchyard 0.9.12
+
+Wydanie z chronionego tagu dla Androida. Mechanika i zawartość jak w 0.9.11. / Android release from a protected tag, with gameplay and content unchanged from 0.9.11.
 
 - 11 rodzin wyzwań maszynisty, 33 medale i dwa kontrakty tygodniowe.
 - Przejeżdżaj trasy na 4× od startu, ruszaj przed czasem i zdobywaj medale za precyzję, objazdy i inne zadania.
