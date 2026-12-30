@@ -355,6 +355,80 @@ function generateLevel(n, random = Math.random, campaignVariant = null) {
 }
 
 
+// A later campaign junction starts every consist on a separate approach.
+ // All routes join a common eastbound trunk, optionally diverging again.
+ // Signals are on each private approach, before its first shared tile.
+function generateJunctionLevel(n,random,variant){
+    const {w,h,trains,m}=levels[n];
+    if(trains<2||n<10)return null;
+    const int=k=>Math.floor(random()*k);
+    const shuffle=arr=>{for(let i=arr.length-1;i>0;i--){const j=int(i+1);[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;};
+    const rows=[];
+    for(let i=0;i<trains;i++){
+        const min=i?rows[i-1]+2:0,max=h-1-2*(trains-1-i);
+        rows.push(min+int(max-min+1));
+    }
+    const trunk=trains===3?rows[1]:rows[int(2)],other=rows.filter(r=>r!==trunk);
+    const first=6+int(2),joins=new Map(other.map((r,j)=>[r,first+j*2]));
+    const separate=variant!=='common',split=new Map(other.map((r,j)=>[r,w-4-j*2]));
+    // Three-train mixed layouts send one consist to a separate terminus.
+    const distinct=variant==='mixed'?[other[int(other.length)]]:separate?other:[];
+    const bendRow=other[int(other.length)],bendSide=shuffle([-1,1]).find(d=>bendRow+d>=0&&bendRow+d<h&&!rows.includes(bendRow+d));
+    const bend=typeof bendSide==='number'&&random()<.65,curveEnd=3+int(2);
+    const services=shuffle(rows.slice()).map(start=>{
+        const path=[],add=(x,y)=>{const i=y*w+x;if(path.at(-1)!==i)path.push(i);};
+        const join=joins.get(start)??0,end=distinct.includes(start)?start:trunk;
+        // Occasionally route one feeder around a private scenic dogleg.
+        if(bend&&start===bendRow&&join>=curveEnd+1){
+            add(0,start);add(1,start);add(1,start+bendSide);
+            for(let x=2;x<=curveEnd;x++)add(x,start+bendSide);
+            add(curveEnd,start);for(let x=curveEnd+1;x<=join;x++)add(x,start);
+        }else for(let x=0;x<=join;x++)add(x,start);
+        for(let y=start;y!==trunk;){y+=Math.sign(trunk-y);add(join,y);}
+        const exit=split.get(end)??w-1;
+        for(let x=join;x<=exit;x++)add(x,trunk);
+        for(let y=trunk;y!==end;){y+=Math.sign(end-y);add(exit,y);}
+        for(let x=exit;x<w;x++)add(x,end);
+        return {start,end,path};
+    });
+    const grid=Array(w*h).fill(-1),options={},uses=new Map(),sw={},offsets=[-w,1,w,-1];
+    const piece=(a,b)=>(a+2)%4===b?4+a%2:(a+1)%4===b?a:b;
+    let moves=0;
+    for(const route of services){
+        route.turns=route.path.map((i,k)=>{
+            const a=k?offsets.indexOf(route.path[k-1]-i):3,b=k+1<route.path.length?offsets.indexOf(route.path[k+1]-i):1;
+            const t=piece(a,b);
+            uses.set(i,(uses.get(i)||0)+1);
+            if(grid[i]<0)grid[i]=t;
+            (options[i]??=new Set()).add(t);
+            return t;
+        }).join('');
+    }
+    if(services.some(r=>new Set(r.path).size!==r.path.length))return null;
+    for(const [i,set] of Object.entries(options))if(set.size>1)sw[i]=[...set];
+    const signals=services.map((r,train)=>{
+        const k=r.path.findIndex(i=>uses.get(i)>1);
+        return {train,tile:r.path[k-1],junction:r.path[k]};
+    });
+    if(signals.some(s=>!Number.isInteger(s.tile)||uses.get(s.tile)!==1||sw[s.tile]))return null;
+    const initial=grid.slice();
+    for(const r of services)for(let k=0;k<r.path.length;k++){
+        const i=r.path[k],t=Number(r.turns[k]);
+        if(initial[i]!==t){moves++;initial[i]=t;}
+    }
+    // Reserve room for the coordination moves, scramble only actual private
+    // or common straight/corner rails, and leave the signal tiles readable.
+    const movable=shuffle([...uses.keys()].filter(i=>!sw[i]&&!signals.some(s=>s.tile===i)));
+    for(const i of movable){
+        if(moves>=m)break;
+        grid[i]=grid[i]<4?(grid[i]+1)%4:9-grid[i];moves++;
+    }
+    const empty=shuffle(grid.map((v,i)=>v<0?i:-1).filter(i=>i>=0));
+    const fill=Math.max(0,empty.length-Math.floor(w*h*.35));
+    for(let k=0;k<fill;k++)grid[empty[k]]=int(6);
+    return {w,h,start:services[0].start,m:moves,grid:grid.map(t=>t<0?'.':t).join(''),sw,services,signals,junctionVariant:variant,departures:services.map((_,i)=>n>=15?0:i*.25),detour:null,bonus:null,gate:null};
+}
+
 // The campaign adds a third legal way around the existing private rectangle:
 // take the straight, take the detour forwards, or go straight then circle back.
 // This does not change board geometry, initial rails, IDs or classic/online
@@ -387,7 +461,7 @@ function campaignLoopBoard(board) {
 function crossingRoad(board,tile,rail){
     const {w,h,grid}=board,vertical=rail===5,axis=i=>vertical?Math.floor(i/w):i%w,origin=axis(tile),limit=(vertical?h:w)-1;
     if(rail!==4&&rail!==5)return null;
-    const protectedCells=new Set([board.start*w,...board.services.map(s=>s.end*w+w-1),board.bonus,board.detour?.marker,board.gate?.key,board.gate?.bridge]);
+    const protectedCells=new Set([board.start*w,...board.services.map(s=>(s.start??board.start)*w),...((board.signals||[]).map(s=>s.tile)),...board.services.map(s=>s.end*w+w-1),board.bonus,board.detour?.marker,board.gate?.key,board.gate?.bridge]);
     const vector=[[0,-1],[1,0],[0,1],[-1,0]];
     function halfPath(sign){
         const goal=sign<0?0:limit,first=vertical?(sign<0?0:2):(sign<0?3:1);
@@ -432,7 +506,7 @@ function campaignOperation(board,region,stage) {
     const kind=campaignOperationKind(region,stage);
     if(!kind)return null;
     const paths=s=>[s.path,s.alternative?.path,s.loopAlternative?.path].filter(Boolean);
-    const forbidden=new Set([board.bonus,board.detour?.marker,board.gate?.key,board.gate?.bridge]);
+    const forbidden=new Set([board.bonus,board.detour?.marker,board.gate?.key,board.gate?.bridge,...(board.signals||[]).map(s=>s.tile)]);
     // Later freight stages may place their terminal on the private side
     // branch: both the forward detour and the real return loop can serve it,
     // while the shortcut misses the mandatory load. Keep the same grid.

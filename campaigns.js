@@ -250,7 +250,21 @@ const legacyCampaignBoard=(id,stage,data)=>{
 // are derived solely from the existing per-country salt and route identity.
 const campaignBoard=(id,stage,data)=>{
     const old=legacyCampaignBoard(id,stage,data);
-    if(data?.geometryVersion!==2||stage<(data.legacyGeometryCounts?.[id]||0)||old.level<4)return old;
+    const regionIndex=campaignList.findIndex(c=>c.id===id);
+    // Geometry v3 inserts new exercises into later, not yet attempted stages.
+    // The existing authored levels, scoring records and unlocked frontier survive.
+    if(data?.geometryVersion===3&&!(id==='wielkopolska'&&stage===5)&&regionIndex>=Math.floor(campaignList.length/2)&&stage>=4&&old.level>=10&&stage>=(data.legacyJunctionCounts?.[id]||0)&&(stage===7||(stage+regionIndex)%2===0)){
+        const rand=seededRandom(old.seed^0xf4b095cb),types=levels[old.level].trains===3?['common','separate','mixed']:['common','separate'];
+        const variant=types[Math.floor(rand()*types.length)];
+        for(let i=0;i<32;i++){
+            const board=generateJunctionLevel(old.level,rand,variant);
+            if(!board)continue;
+            const task=campaignOperation(board,id,stage);
+            if(campaignOperationKind(id,stage)&&!task)continue;
+            if(campaignScoreReference(board,timetable(old.level,'normal').limit,{operation:task}))return {...old,board};
+        }
+    }
+    if(![2,3].includes(data?.geometryVersion)||stage<(data.legacyGeometryCounts?.[id]||0)||old.level<4)return old;
     const random=seededRandom(old.seed^0xa13f9b07),choice=seededRandom(old.seed^0x81d0bfa1);
     const variant={shape:choice()<.6?'stepped':'rectangular',loop:choice()<.34};
     const {board:reference,level,seed}=old;
@@ -284,10 +298,10 @@ function selectCampaignCountry(id){
     campaignSkins=makeCampaignSkins();
     return true;
 }
-function createCampaignProgress(saved,workshopVersion=3,geometryVersion=2){
+function createCampaignProgress(saved,workshopVersion=3,geometryVersion=saved?.geometryVersion===3?3:2){
     const data={version:1,locomotiveUnlockVersion:2,retainedLocomotives:[],routes:{},last:null,skin:'classic',upgrades:[],equipment:{},layoutSeed:validLayoutSeed(saved?.layoutSeed)&&saved.version===1?saved.layoutSeed:randomLayoutSeed(),legacyRouteCounts:{}};
     if(workshopVersion>=2)data.workshopVersion=workshopVersion;
-    if(workshopVersion===3&&geometryVersion===2){data.geometryVersion=2;data.legacyGeometryCounts={};}
+    if(workshopVersion===3&&[2,3].includes(geometryVersion)){data.geometryVersion=geometryVersion;data.legacyGeometryCounts={};if(geometryVersion===3)data.legacyJunctionCounts={};}
     if(!saved||saved.version!==1)return data;
     for(const c of campaignList){
         const src=saved.routes?.[c.id];
@@ -329,11 +343,15 @@ function createCampaignProgress(saved,workshopVersion=3,geometryVersion=2){
             if(count>0)data.legacyRouteCounts[c.id]=count;
         }
     }
-    if(data.geometryVersion===2)for(const c of campaignList){
+    if([2,3].includes(data.geometryVersion))for(const c of campaignList){
         // Prior versions did not track attempted routes. Freeze every
         // completed level plus its available frontier, even if never played.
-        const count=saved.geometryVersion===2?saved.legacyGeometryCounts?.[c.id]:campaignUnlocked(data,c.id)+1;
+        const count=[2,3].includes(saved.geometryVersion)?saved.legacyGeometryCounts?.[c.id]:campaignUnlocked(data,c.id)+1;
         if(Number.isInteger(count)&&count>0&&count<=c.tiers.length)data.legacyGeometryCounts[c.id]=count;
+    }
+    if(data.geometryVersion===3)for(const c of campaignList){
+        const count=saved.geometryVersion===3?saved.legacyJunctionCounts?.[c.id]:campaignUnlocked(data,c.id)+1;
+        if(Number.isInteger(count)&&count>0&&count<=c.tiers.length)data.legacyJunctionCounts[c.id]=count;
     }
     if(campaignSkins.some(k=>k.id===saved.skin&&k.unlocked(data)))data.skin=saved.skin;
     data.upgrades=normalizeWorkshopPurchases(saved.upgrades,data);
@@ -426,7 +444,7 @@ function createTouristProgress(raw){
     data.classic=validRecords(raw.classic,levels.length);
     if(validLayoutSeed(raw.layout?.layoutSeed)){
         const layout=raw.layout,counts=key=>Object.fromEntries(campaignList.filter(c=>Number.isInteger(layout[key]?.[c.id])&&layout[key][c.id]>0&&layout[key][c.id]<=c.tiers.length).map(c=>[c.id,layout[key][c.id]]));
-        data.layout={layoutSeed:layout.layoutSeed,legacyRouteCounts:counts('legacyRouteCounts'),geometryVersion:layout.geometryVersion===2?2:1,legacyGeometryCounts:counts('legacyGeometryCounts')};
+        data.layout={layoutSeed:layout.layoutSeed,legacyRouteCounts:counts('legacyRouteCounts'),geometryVersion:[2,3].includes(layout.geometryVersion)?layout.geometryVersion:1,legacyGeometryCounts:counts('legacyGeometryCounts'),...(layout.geometryVersion===3?{legacyJunctionCounts:counts('legacyJunctionCounts')}:{})};
     }
     const last=raw.last,c=campaignById(last?.id);
     if(last?.id==='classic'||c){
@@ -574,7 +592,7 @@ function withCampaignCountry(country,fn){
     try{gameCountry=country;selectLocomotiveCountry(country);campaignList=campaignsForCountry(country);campaignSkins=makeCampaignSkins();return fn();}
     finally{gameCountry=prior;selectLocomotiveCountry(prior);campaignList=campaignsForCountry(prior);campaignSkins=makeCampaignSkins();}
 }
-function cloudNormalizeCampaign(country,save,workshopVersion=3){return withCampaignCountry(country,()=>createCampaignProgress(save,workshopVersion));}
+function cloudNormalizeCampaign(country,save,workshopVersion=3,geometryVersion=save?.geometryVersion===3?3:2){return withCampaignCountry(country,()=>createCampaignProgress(save,workshopVersion,geometryVersion));}
 function cloudCampaignEmpty(data){return !data||(!Object.values(data.routes||{}).some(r=>r.length)&&!data.upgrades?.length&&!data.retainedLocomotives?.length);}
 function mergeCloudCampaign(country,local,remote){return withCampaignCountry(country,()=>{
     const a=createCampaignProgress(local),b=createCampaignProgress(remote);
@@ -582,7 +600,7 @@ function mergeCloudCampaign(country,local,remote){return withCampaignCountry(cou
     if(cloudCampaignEmpty(a))return b;
     if(cloudCampaignEmpty(b))return a;
     // Never attach achievements to a different seed or legacy board.
-    if(a.layoutSeed!==b.layoutSeed||JSON.stringify(a.legacyRouteCounts)!==JSON.stringify(b.legacyRouteCounts)||JSON.stringify(a.legacyGeometryCounts)!==JSON.stringify(b.legacyGeometryCounts))return null;
+    if(a.layoutSeed!==b.layoutSeed||a.geometryVersion!==b.geometryVersion||JSON.stringify(a.legacyJunctionCounts)!==JSON.stringify(b.legacyJunctionCounts)||JSON.stringify(a.legacyRouteCounts)!==JSON.stringify(b.legacyRouteCounts)||JSON.stringify(a.legacyGeometryCounts)!==JSON.stringify(b.legacyGeometryCounts))return null;
     const routes={};
     for(const c of campaignList){
         const x=campaignRoutes(a,c.id),y=campaignRoutes(b,c.id);
@@ -772,6 +790,19 @@ function campaignRouteInfo(country,id,stage){
     const details=corridor.routeDetails?.[stage]||corridor;
     const info=Object.freeze({origin:Object.freeze(origin),destinations:Object.freeze(destinations.map(Object.freeze)),name:origin.name+' → '+destinations[0].name,line:details.line,fact:details.fact,sources:details.sources,card:stage===corridor.card||details.card===true,illustration:details.illustration||null});
     realRailwayRouteCache.set(key,info);return info;
+}
+const junctionInfoCache=new WeakMap();
+function junctionRouteInfo(info,board,country,id){
+    if(junctionInfoCache.has(board))return junctionInfoCache.get(board);
+    const stations=realRailwayCorridors[country][id].stations.map(s=>railwayStation(country,s));
+    const ends=[...new Set(board.services.map(r=>r.end))];
+    const terminal=new Map(ends.map((r,j)=>[r,info.destinations[j]]));
+    const pool=[info.origin,...stations.filter(s=>s.id!==info.origin.id)].filter(s=>!ends.some(r=>terminal.get(r).id===s.id));
+    const origins=board.services.map((r,i)=>pool[i]||{id:'junction-start-'+i,name:'ABC'[i]});
+    const destinations=board.services.map(r=>terminal.get(r.end));
+    const name=origins.map(s=>s.name).join(' / ')+' → '+[...terminal.values()].map(s=>s.name).join(' / ');
+    const result={...info,origin:origins[0],origins,destinations,name};
+    junctionInfoCache.set(board,result);return result;
 }
 function campaignRailwaySummary(country,id){
     if(!Object.hasOwn(realRailwayCorridors,country)||!Object.hasOwn(realRailwayCorridors[country],id))return '';

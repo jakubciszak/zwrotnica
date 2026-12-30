@@ -767,3 +767,10 @@ body.onboarding #controls{flex:none}
 .cargo-gantry.carrying #cargoHeld{animation:cargo-lift .23s ease-out}
 @keyframes cargo-lift{from{transform:translate(-50%,8px);opacity:.5}to{transform:translate(-50%,0);opacity:.88}}
 @media (prefers-reduced-motion:reduce){.cargo-gantry.carrying #cargoHeld{animation:none}}
+
+#signalControls { display:flex; gap:6px; justify-content:center; width:min(95vw,var(--bw)); min-width:min(95vw,260px); }
+#signalControls[hidden]{display:none}
+#signalControls .rail-signal { flex:1; min-height:44px; height:auto; min-width:70px; max-width:150px; padding:6px 8px; font-size:clamp(12px,3.8vw,15px); font-weight:900; white-space:nowrap; }
+#signalControls .rail-signal[data-state="red"]{background:#a62b38;color:#fff4d8;border-color:#ef9a85}
+#signalControls .rail-signal[data-state="green"]{background:#207d4f;color:#fff4d8;border-color:#a4ec9f}
+#signalControls .rail-signal[data-state="passed"]{opacity:.62}

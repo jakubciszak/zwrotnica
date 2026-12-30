@@ -1,5 +1,10 @@
 'use strict';
 const english = Object.freeze({
+    "Semafory":"Signals","Semafor":"Signal","JEDŹ":"GO","STOP":"STOP","Minięty":"Passed","Pociąg czeka":"Train waiting",
+    "Ustaw rozjazdy i semafory. Wspólny tor przepuszcza tylko jeden skład naraz.":"Set the switches and signals. Let only one train through the shared track at a time.",
+    "Semafory zatrzymują składy przed wspólnym torem. Przełączaj STOP / JEDŹ, przepuszczaj pojedynczo i ustawiaj rozjazdy dla odpowiedniej stacji. Zielone światło nie gwarantuje wolnego toru.":"Signals stop trains before the shared track. Switch STOP / GO, release them one at a time and align points for the correct destination. A green light does not guarantee a clear track.",
+    "Węzeł kolejowy":"Railway junction",
+
     "Prawdziwe stacje i połączenia kolejowe. Układ torów, zadania i pociągi na planszy są fikcyjne. To nie jest rozkład jazdy ani gwarancja bezpośredniego połączenia.": "Real stations and railway connections. The puzzle tracks, tasks and trains are fictional. This is not a timetable or a guarantee of direct service.",
     "Początek trasy": "Departure station",
     "Źródła kolejowe": "Railway sources",

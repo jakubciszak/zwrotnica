@@ -45,7 +45,7 @@ test('Actual mobile mechanic guides: first encounter pauses before planning; ski
         // independently of whether that mechanic is currently unlocked.
         await page.evaluate(()=>showHome());await page.locator('#tutorialMechanics').tap();
         const libraryIds=await page.locator('[data-mechanic-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.mechanicId));
-        assert.equal(libraryIds.length,15);
+        assert.equal(libraryIds.length,16);
         for(const id of libraryIds){await page.locator('[data-mechanic-id="'+id+'"]').tap();await page.locator('#mechanicCanvas').waitFor();await page.locator('#mechanicNextStep').tap();assert.ok((await page.locator('#mechanicCanvas').evaluate(c=>c.toDataURL())).length>1000);await page.locator('#close').tap();}
         assert.match(await page.locator('#modalName').innerText(),locale==='pl-PL'?/Instruktaże mechanik/:/Mechanic guides/);await context.close();
     }assert.deepEqual(errors,[]);assert.deepEqual(network,[]);}finally{await browser.close();await new Promise(r=>server.close(r))}
