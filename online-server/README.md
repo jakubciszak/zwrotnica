@@ -298,3 +298,7 @@ docker run --rm --network none \
 ```
 
 No container rebuild or proxy reload is needed per content revision.
+
+### Private co-op invitation links
+
+The copied link is `https://zwrotnica.miedzykodem.dev/coop?code=<16 lowercase hex>`. It carries only the private, short-lived room invitation; seat capability, identity and Google details never appear in the link. The exact `/coop` route must serve the normal static game entry without an external redirect, stripping the query from the upstream request and using `Referrer-Policy: no-referrer` without logging the invitation. The game consumes the exact validated query once, cleans the browser URL, joins only that room and preserves any existing active seat. Ordinary page loads and malformed invite URLs never join a room. Both Android variants declare a verified exact `/coop` HTTPS app link; publish the same unchanged `.well-known/assetlinks.json` at the new host, then verify the domain association. The native Activity accepts only the exact HTTPS authority/path and single lowercase invitation field and delivers it to the local game via targeted WebView message, not a public JavaScript interface. No extra permissions, account access or backend routes are required.

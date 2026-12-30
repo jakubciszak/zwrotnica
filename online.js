@@ -24,7 +24,7 @@
     // storage. A copied link or a forged callback cannot attach a Google
     // identity to another user's game. No age or bearer token leaves the tab.
     function consumeWebReturn(){
-        if(!isWeb||!location.hash.startsWith('#google-return='))return null;
+        if(!isWeb||location.pathname==='/coop'||!location.hash.startsWith('#google-return='))return null;
         const proof=location.hash.slice('#google-return='.length);
         let saved=null;
         try{
@@ -62,6 +62,10 @@
     let pending=read(pendingKey,[]);if(!Array.isArray(pending))pending=[];
     let familySession=null,familyActive=false,familyPending=null;
     let coopSession=null,coopTimer=null,coopBusy=false,coopPollBusy=false,coopGeneration=0,coopRevision=0,coopNeedsSync=false,coopDirection=1;
+    const coopInviteOrigin='https://zwrotnica.miedzykodem.dev';
+    const coopInviteCode=value=>typeof value==='string'&&/^[0-9a-f]{16}$/.test(value);
+    const coopInviteURL=code=>coopInviteOrigin+'/coop?code='+code;
+    let pendingCoopInvite=null;
     const coopPortrait=matchMedia('(orientation: portrait)');
     let current=null,proof=null,dialog,heading,body,busy=false,flushing=null,lastStatus='',volatileProfile=false;
     const status=(pl,en)=>lastStatus=txt(pl,en);
@@ -345,7 +349,7 @@
     function displayError(e){body.prepend(note(message(e),'sw-online-error'));}
     async function work(fn){
         if(busy)return;busy=true;
-        try{await fn()}catch(e){displayError(e)}finally{busy=false;}
+        try{await fn()}catch(e){displayError(e)}finally{busy=false;if(pendingCoopInvite){const code=pendingCoopInvite;pendingCoopInvite=null;receiveCoopInvite(code);}}
     }
     async function reserve(config){
         if(!modern(config))return;
@@ -761,6 +765,10 @@
             const own=el('p');own.id='coopRoles';own.className='sw-online-note';pane.append(own);
             const code=el('input');code.value=room.code;code.readOnly=true;code.setAttribute('aria-label',txt('Kod kooperacji','Co-op code'));code.onclick=()=>code.select();
             const codeRow=el('div',undefined,'sw-online-actions');codeRow.id='coopCodeRow';codeRow.append(code,button(txt('Kopiuj','Copy'),async()=>{try{await navigator.clipboard.writeText(code.value);}catch{code.select();}}));pane.append(codeRow);
+            const linkRow=el('div',undefined,'sw-online-actions');linkRow.id='coopLinkRow';
+            const link=el('input');link.value=coopInviteURL(room.code);link.readOnly=true;link.setAttribute('aria-label',txt('Link do kooperacji','Co-op invite link'));link.onclick=()=>link.select();
+            const copyLink=button(txt('Kopiuj link','Copy link'),async()=>{try{await navigator.clipboard.writeText(link.value);copyLink.textContent=txt('Skopiowano','Copied');}catch{link.focus();link.select();}});
+            linkRow.append(link,copyLink);pane.append(linkRow);
             const status=el('p');status.id='coopState';status.setAttribute('role','status');pane.append(status);
             const players=el('p');players.id='coopPlayers';pane.append(players);
             const controls=el('div',undefined,'coop-controls');
@@ -803,6 +811,7 @@
         }
         coopLayout(room,pane);
         pane.querySelector('#coopCodeRow').hidden=room.players.length===2;
+        pane.querySelector('#coopLinkRow').hidden=room.players.length===2;
         const set=(id,value)=>{const node=document.getElementById(id);if(node.textContent!==value)node.textContent=value;};
         set('coopState',coopText(room));
         set('coopPlayers',[1,2].map(n=>txt('Gracz ','Player ')+n+(n===room.seat?txt(' (ty)',' (you)'):'')+': '+(room.players[n-1]?.present?(room.players[n-1]?.ready?txt('gotowy','ready'):txt('online','online')):txt('nieobecny','away'))).join(' · '));
@@ -841,6 +850,39 @@
             coopSession={...r,token};coopNotice('');
         }catch(e){if(generation===coopGeneration){coopNeedsSync=true;coopNotice(coopError(e));}}
         finally{if(generation===coopGeneration){coopBusy=false;if(coopSession)renderCoop(coopSession);}}
+    }
+    // Only explicit navigation to the exact invitation path or a validated native
+    // intent can enter co-op. An unrelated URL/hash/message cannot join a room.
+    function receiveCoopInvite(code){
+        if(!coopInviteCode(code))return;
+        if(busy){pendingCoopInvite=code;return;}
+        if(!dialog)makeDialog();
+        if(!dialog.open){window.SwitchyardGame?.pause();dialog.showModal();}
+        if(coopSession){
+            // Never replace a live seat or issue DELETE on an invitation. Restore
+            // our existing room (even if it is the target of the same invitation).
+            familyActive=true;googleEntry=false;
+            if(!document.getElementById('coopGame'))showCoop();
+            if(coopSession.code!==code&&!document.getElementById('coopInviteConflict')){const conflict=note(txt('Masz już aktywny pokój. Zakończ go świadomie, zanim otworzysz inne zaproszenie.','You already have an active room. End it explicitly before opening a different invitation.'),'sw-online-error');conflict.id='coopInviteConflict';body.prepend(conflict);}
+            return;
+        }
+        if(googleFlow){body.prepend(note(txt('Dokończ lub anuluj logowanie, a potem otwórz zaproszenie ponownie.','Finish or cancel sign-in, then reopen the invitation.'),'sw-online-error'));return;}
+        googleEntry=false;familyActive=true;
+        showCoop();
+        work(async()=>{
+            try{coopSession=await familyRequest('/coop/join','POST',{code});if(dialog.open)showCoop();}
+            catch(e){if(dialog.open)body.prepend(note(coopError(e),'sw-online-error'));}
+        });
+    }
+    function consumeCoopInvite(){
+        if(location.origin!==coopInviteOrigin||location.pathname!=='/coop')return;
+        const match=location.hash?null:/^\?code=([0-9a-f]{16})$/.exec(location.search);
+        // Clear the private room code from history before contacting the API.
+        try{history.replaceState(history.state,'','/');}catch{return;}
+        if(match){receiveCoopInvite(match[1]);return;}
+        if(!dialog)makeDialog();if(!dialog.open)dialog.showModal();
+        header(txt('Zaproszenie do kooperacji','Co-op invitation'));
+        body.append(note(txt('Nieprawidłowy link do pokoju. Poproś znajomego o nowe zaproszenie.','Invalid room link. Ask your friend for a new invitation.'),'sw-online-error'));
     }
     function showCoop(){
         if(!familyActive)return showFamilyIntro();
@@ -999,6 +1041,11 @@
         body.append(button(txt('Anuluj','Cancel'),googleBack));
         work(googleFinish);
     }
+    document.addEventListener('DOMContentLoaded',consumeCoopInvite,{once:true});
+    window.addEventListener('message',event=>{
+        if(location.origin!=='https://appassets.androidplatform.net'||event.source!==null||typeof event.data!=='string'||!event.data.startsWith('switchyard-coop-invite:'))return;
+        receiveCoopInvite(event.data.slice('switchyard-coop-invite:'.length));
+    });
     if(webReturn)document.addEventListener('DOMContentLoaded',finishWebReturn,{once:true});
     // A user-pasted or replayed fragment in a running document must never
     // initiate a network request. Legitimate OAuth returns via navigation

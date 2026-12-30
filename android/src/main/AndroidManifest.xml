@@ -20,6 +20,12 @@
                 <data android:scheme="https" android:host="switchyard.srv1201847.hstgr.cloud"
                     android:path="/api/v1/auth/google/app-return" />
             </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="zwrotnica.miedzykodem.dev" android:path="/coop" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>
