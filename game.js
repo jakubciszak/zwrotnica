@@ -496,14 +496,63 @@ function toggleHomeTourist(){
 function homeSettings(){
     show(tr('Ustawienia'),'<p>'+tr('Dźwięk')+': '+tr(sound?'Włączony':'Wyłączony')+'</p>'+choice('homeSound',tr(sound?'Wyłącz dźwięk':'Włącz dźwięk'),false)+
         '<p>'+tr('Trudność')+': '+tr(offlineDifficulties[difficulty].name)+'</p>'+choice('homeDifficulty',tr('Poziom trudności'),false)+
-        '<p>'+tr('Wybierz język')+'</p>'+choice('homeLanguage','PL / EN',false)+choice('settingsCountry',tr('Wybierz kraj'),false)+choice('homeSettingsBack',tr('Wróć do menu'),false));
+        '<p>'+tr('Wybierz język')+'</p>'+choice('homeLanguage','PL / EN',false)+choice('settingsCountry',tr('Wybierz kraj'),false)+choice('resetProgress',tr('Resetuj postępy'),false)+choice('homeSettingsBack',tr('Wróć do menu'),false));
     $('#homeSound').onclick=()=>{$('#sound').click();homeSettings()};
     $('#homeDifficulty').disabled=onlineActive();
     $('#homeDifficulty').onclick=()=>chooseDifficulty(homeSettings);
     $('#homeLanguage').onclick=()=>languagePicker(homeSettings);
     $('#settingsCountry').disabled=onlineActive();$('#settingsCountry').onclick=()=>countryPicker(homeSettings);
+    $('#resetProgress').disabled=onlineActive()||!!onboarding;
+    $('#resetProgress').onclick=confirmProgressReset;
     $('#homeSettingsBack').onclick=dismiss;
 }
+function confirmProgressReset(){
+    if(!homeVisible()||onlineActive()||onboarding)return;
+    show(tr('Zresetować postępy?'),'<p>'+tr('Rozpoczniesz od początku we wszystkich krajach. Usuniesz lokalne wyniki kampanii, turysty i treningu, żetony, odblokowane lokomotywy i stroje, odznaki oraz ulepszenia. Samouczki i ciekawostki pojawią się ponownie.')+'</p><p>'+tr('Zachowasz konto, imię i wygląd postaci oraz ustawienia. Mundur i lokomotywa wrócą do wersji startowych.')+'</p><p>'+tr('Reset dotyczy tylko tego urządzenia i jest trwały. Synchronizacja zostanie wstrzymana, a istniejąca kopia w chmurze pozostanie bez zmian. Wznowienie synchronizacji lub przywrócenie kopii może odzyskać wcześniejsze postępy.')+'</p><p id="resetProgressNotice" role="status"></p>'+choice('cancelProgressReset',tr('Anuluj'),false)+choice('confirmProgressReset',tr('Tak, resetuj postępy')),homeSettings);
+    $('#cancelProgressReset').onclick=homeSettings;
+    $('#confirmProgressReset').onclick=resetLocalProgress;
+}
+function resetLocalProgress(){
+    if(!homeVisible()||onlineActive()||onboarding)return;
+    const notice=$('#resetProgressNotice');
+    if(window.SwitchyardOnline?.progressResetReady?.()===false||window.SwitchyardPlayGamesBackup?.progressResetReady?.()===false){
+        notice.textContent=tr('Trwa synchronizacja lub odzyskiwanie. Zaczekaj na zakończenie i spróbuj ponownie.');return;
+    }
+    // Explicit, narrow whitelist. Never clear storage, identity, ranked
+    // results/pending attempts, prior recovery copies, settings or preferences.
+    // Persist both cloud pauses BEFORE deleting any progression. The changes
+    // below are synchronous, so no sync callback can interleave them in this tab.
+    const driver={...normalizeProfileAppearance(driverProfile),uniform:'classic'};
+    const fresh=Object.fromEntries(countryList.map(c=>[c.id,cloudNormalizeCampaign(c.id,null)]));
+    const changes=new Map([
+        ['switchyard:campaign-cloud:1',null],
+        ...(window.SwitchyardPlayGamesPilot===true?[['switchyard:pgs-sync-paused:1','yes']]:[]),
+        ['switchyard:progress-reset:1',JSON.stringify('yes')],
+        ...countryList.flatMap(c=>[[campaignStorageKey(c.id),JSON.stringify(fresh[c.id])],['switchyard:tourist:v1:'+c.id,null]]),
+        [storeKey,JSON.stringify({stars:[],sound,difficulty,driverDifficulty,records:[]})],
+        [driverKey,JSON.stringify(driver)],
+        [tutorialKey,null],[mechanicGuideKey,null],[regionPostcardKey,null],['zwrotnica:postcards-seen:v1',null],[routeFactsKey,null],[collectionSeenKey,null]
+    ]);
+    let before;
+    try{
+        before=new Map([...changes.keys()].map(k=>[k,localStorage.getItem(k)]));
+        // Clear progression data first after the cloud pause, so sufficient
+        // quota is available to write new empty saves and the preferences.
+        for(const [key,value] of changes){if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}
+        for(const [key,value] of changes)if(localStorage.getItem(key)!==value)throw Error('storage');
+    }catch{
+        if(before)try{for(const key of before.keys())localStorage.removeItem(key);for(const [key,value] of before)if(value!==null)localStorage.setItem(key,value);}catch{}
+        notice.textContent=tr('Nie udało się zapisać resetu. Spróbuj ponownie po sprawdzeniu dostępnego miejsca.');return;
+    }
+    window.SwitchyardOnline?.progressResetCommitted?.();window.SwitchyardPlayGamesBackup?.progressResetCommitted?.();
+    campaignProgress=fresh[gameCountry];touristProgress=createTouristProgress(null);stamps=[];records=[];tutorialDone=false;
+    driverProfile=driver;seenPostcards=new Set();mechanicSeen=new Set();collectionSeen={};
+    clearTimeout(tipTimeout);
+    withoutMechanicIntro(()=>{prepareModeRoute();showHome(true);});
+    show(tr('Postępy zresetowane'),'<p>'+tr('Nowa gra jest gotowa. Kopia w chmurze nie została usunięta; synchronizacja pozostaje wstrzymana.')+'</p>'+choice('progressResetDone',tr('Wróć do menu')),dismiss);
+    $('#progressResetDone').onclick=dismiss;
+}
+
 
 const onlineActive=()=>challengeConfig!==null;
 const currentTheme=()=>campaignById(campaignId)?.theme||campaignId||'mountain';

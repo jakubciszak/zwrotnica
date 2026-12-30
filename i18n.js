@@ -1,5 +1,12 @@
 'use strict';
 const english = Object.freeze({
+    "Resetuj postępy":"Reset progress","Zresetować postępy?":"Reset your progress?","Tak, resetuj postępy":"Yes, reset progress","Postępy zresetowane":"Progress reset",
+    "Rozpoczniesz od początku we wszystkich krajach. Usuniesz lokalne wyniki kampanii, turysty i treningu, żetony, odblokowane lokomotywy i stroje, odznaki oraz ulepszenia. Samouczki i ciekawostki pojawią się ponownie.":"Start again in every country. Local campaign, tourist and practice results, tokens, unlocked locomotives and outfits, badges and upgrades will be removed. Tutorials and regional curiosities will appear again.",
+    "Zachowasz konto, imię i wygląd postaci oraz ustawienia. Mundur i lokomotywa wrócą do wersji startowych.":"Your account, character name and appearance, and preferences are kept. Uniform and locomotive return to starter versions.",
+    "Reset dotyczy tylko tego urządzenia i jest trwały. Synchronizacja zostanie wstrzymana, a istniejąca kopia w chmurze pozostanie bez zmian. Wznowienie synchronizacji lub przywrócenie kopii może odzyskać wcześniejsze postępy.":"This reset applies only to this device and is permanent. Sync will be paused and the existing cloud backup will be unchanged. Resuming sync or restoring a backup may recover earlier progress.",
+    "Trwa synchronizacja lub odzyskiwanie. Zaczekaj na zakończenie i spróbuj ponownie.":"Sync or recovery is in progress. Wait for it to finish and try again.",
+    "Nie udało się zapisać resetu. Spróbuj ponownie po sprawdzeniu dostępnego miejsca.":"Could not save the reset. Check available storage and try again.",
+    "Nowa gra jest gotowa. Kopia w chmurze nie została usunięta; synchronizacja pozostaje wstrzymana.":"Your new game is ready. The cloud backup was not deleted; sync remains paused.",
     "Semafory":"Signals","Semafor":"Signal","JEDŹ":"GO","STOP":"STOP","Minięty":"Passed","Pociąg czeka":"Train waiting",
     "Ustaw rozjazdy i semafory. Wspólny tor przepuszcza tylko jeden skład naraz.":"Set the switches and signals. Let only one train through the shared track at a time.",
     "Semafory zatrzymują składy przed wspólnym torem. Przełączaj STOP / JEDŹ, przepuszczaj pojedynczo i ustawiaj rozjazdy dla odpowiedniej stacji. Zielone światło nie gwarantuje wolnego toru.":"Signals stop trains before the shared track. Switch STOP / GO, release them one at a time and align points for the correct destination. A green light does not guarantee a clear track.",

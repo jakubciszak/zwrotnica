@@ -216,6 +216,8 @@
         })().catch(e=>{if(allowed())cloudStatus(e.status===426?'Zaktualizuj aplikację lub serwer, by zsynchronizować kampanię':e.status===409?'Kopia zmieniła się – odśwież':'Kopia czeka na połączenie',e.status===426?'Update the app or server to sync your campaign':e.status===409?'Backup changed – refresh':'Backup waiting for connection');}).finally(()=>{cloudRunning=null;if(cloudDirty)cloudSchedule();});
         return cloudRunning;
     }
+    function progressResetReady(){return !cloudRunning&&!busy&&!googleFlow;}
+    function progressResetCommitted(){clearTimeout(cloudTimer);cloudTimer=null;cloudDirty=false;cloudConflicts={};cloudMessage='';cloudLabel();}
     function cloudStop(){clearTimeout(cloudTimer);cloudConflicts={};cloudMessage='';try{localStorage.removeItem(cloudKey)}catch{}cloudLabel();}
     async function resolveCloud(country,useCloud){
         const conflict=cloudConflicts[country];if(!cloudEnabled()||!conflict)return;
@@ -241,6 +243,7 @@
     function renderCloud(target){
         if(!profile?.googleSession)return;
         if(!cloudEnabled()){
+            if(read('switchyard:progress-reset:1',null)==='yes')target.append(note(txt('Postępy na urządzeniu zostały zresetowane. Włączenie kopii może przywrócić wcześniejsze postępy z chmury.','Device progress was reset. Enabling backup may restore your earlier cloud progress.')));
             target.append(note(txt('Zapisuj prywatnie na serwerze gry trasy, gwiazdki, punkty i warsztat, aby odzyskać je na innym urządzeniu po zalogowaniu przez Google. Imię i wygląd maszynisty pozostają lokalne.','Privately back up routes, stars, points and workshop purchases to the game server to restore them on another device after Google sign-in. Driver name and appearance stay local.')));
             target.append(button(txt('Włącz kopię kampanii','Enable campaign backup'),()=>work(async()=>{if(!write(cloudKey,profile.alias))throw Error('storage');await cloudSync();await load();}),true));return;
         }
@@ -1139,5 +1142,5 @@
     });
     window.addEventListener('online',cloudSchedule);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)cloudSchedule();});
-    window.SwitchyardOnline={open,openGoogle:()=>open(true),openPrivacy,cloudLabel,campaignChanged:cloudSchedule,externalAllowed:adult,closeIfOpen:()=>{if(!dialog?.open)return false;close();return true;},board,begin,leave,restart,racePulse,active:()=>current!==null,config:()=>current?{...current}:null,rotate:(i,sign)=>action({i,sign}),depart:()=>action({depart:true}),tick,finish,status:()=>lastStatus};
+    window.SwitchyardOnline={progressResetReady,progressResetCommitted,open,openGoogle:()=>open(true),openPrivacy,cloudLabel,campaignChanged:cloudSchedule,externalAllowed:adult,closeIfOpen:()=>{if(!dialog?.open)return false;close();return true;},board,begin,leave,restart,racePulse,active:()=>current!==null,config:()=>current?{...current}:null,rotate:(i,sign)=>action({i,sign}),depart:()=>action({depart:true}),tick,finish,status:()=>lastStatus};
 })();
