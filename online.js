@@ -16,8 +16,39 @@
     if(!validProfile(profile))profile=null;
     if(profile&&!validProfile(profile.previousGuest))delete profile.previousGuest;
     let googleFlow=null,googleGeneration=0,nativePort=null;
-    const nativeKey='switchyard:online:google-native:1';
+    const nativeKey='switchyard:online:google-native:1',webKey='switchyard:online:google-web:1';
+    const isWeb=location.hostname!=='appassets.androidplatform.net'&&!familyOnlyPilot;
     const secretOK=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s);
+    // Browser OAuth returns to this exact app path with a short-lived proof in
+    // the fragment. The actual poll secret stays inside this tab's session
+    // storage. A copied link or a forged callback cannot attach a Google
+    // identity to another user's game. No age or bearer token leaves the tab.
+    function consumeWebReturn(){
+        if(!isWeb||!location.hash.startsWith('#google-return='))return null;
+        const proof=location.hash.slice('#google-return='.length);
+        let saved=null;
+        try{
+            history.replaceState(history.state,'',location.pathname+location.search);
+            saved=JSON.parse(sessionStorage.getItem(webKey));
+            sessionStorage.removeItem(webKey);
+        }catch{return null;}
+        if(ageMode==='restricted'||!saved||saved.version!==1||!secretOK(saved.pollSecret)||
+            !Number.isFinite(saved.expires)||saved.expires<Date.now()||saved.expires>Date.now()+600000||
+            typeof saved.separate!=='boolean'||saved.originalToken!==(profile?.token||null)||
+            !(proof==='cancelled'||secretOK(proof)))return null;
+        // Restore only the origin's own original URL; never accept an external
+        // redirect or resume a deep-linked ranked attempt from callback data.
+        try{
+            const back=new URL(saved.returnPath,location.origin);
+            if(back.origin===location.origin&&(back.pathname===location.pathname||
+              (location.pathname==='/zwrotnica/'&&back.pathname==='/zwrotnica/index.html'))){
+                back.searchParams.delete('duel');
+                history.replaceState(history.state,'',back.pathname+back.search);
+            }
+        }catch{}
+        return {...saved,proof};
+    }
+    const webReturn=consumeWebReturn();
     window.addEventListener('message',event=>{
         if(familyOnlyPilot||location.hostname!=='appassets.androidplatform.net'||event.data!=='switchyard-native-google'||event.ports.length!==1)return;
         if(nativePort)nativePort.close();
@@ -289,7 +320,7 @@
     function section(title){const e=el('section');e.append(el('h3',title));body.append(e);return e;}
     function note(value,cls=''){return el('p',value,'sw-online-note '+cls);}
     function header(title=txt('Rozgrywka online','Online play')){stopCoop();body.replaceChildren();heading.textContent=title;dialog.scrollTop=0;}
-    function clearGoogleFlow(){googleGeneration++;googleFlow=null;heldReturn=null;try{localStorage.removeItem(nativeKey)}catch{}}
+    function clearGoogleFlow(){googleGeneration++;googleFlow=null;heldReturn=null;try{localStorage.removeItem(nativeKey)}catch{}try{if(isWeb)sessionStorage.removeItem(webKey)}catch{}}
     function close(starting=false){stopCoop();googleEntry=false;body?.querySelectorAll('.sw-age-fields input').forEach(input=>input.value='');clearGoogleFlow();if(dialog?.open)dialog.close();if(!starting)window.SwitchyardGame?.resume();}
     function makeDialog(){
         dialog=el('dialog',undefined,'sw-online-dialog');dialog.id='switchyard-online-dialog';dialog.setAttribute('aria-labelledby','sw-online-title');
@@ -388,13 +419,21 @@
             const available=await request('/v1/auth/google/enabled','GET',undefined,null);
             if(generation!==googleGeneration||!dialog.open)return;
             if(available.enabled!==true)throw {status:503};
-            const native=!!nativePort&&!browserFallback;
-            const data=await request('/v1/auth/google/'+(native?'native-start':'start'),'POST',{},separate?null:original?.token||null);
+            const native=!!nativePort&&!browserFallback,web=isWeb&&!browserFallback;
+            const data=await request('/v1/auth/google/'+(native?'native-start':web?'web-start':'start'),'POST',{},separate?null:original?.token||null);
             if(generation!==googleGeneration||!dialog.open)return;
             const url=googleLaunchURL(data.browserUrl);
-            if(!url||(!native&&(typeof data.verificationCode!=='string'||!/^\d{6}$/.test(data.verificationCode)))||!secretOK(data.pollSecret)||!Number.isInteger(data.expiresIn)||data.expiresIn<1||data.expiresIn>600)throw Error('invalid_google_flow');
-            googleFlow={url,code:data.verificationCode,pollSecret:data.pollSecret,expires:Date.now()+1000*data.expiresIn,original,separate,generation,opened:false,native};
-            if(native){
+            if(!url||(!native&&!web&&(typeof data.verificationCode!=='string'||!/^\d{6}$/.test(data.verificationCode)))||!secretOK(data.pollSecret)||!Number.isInteger(data.expiresIn)||data.expiresIn<1||data.expiresIn>600)throw Error('invalid_google_flow');
+            googleFlow={url,code:data.verificationCode,pollSecret:data.pollSecret,expires:Date.now()+1000*data.expiresIn,original,separate,generation,opened:false,native,web};
+            if(web){
+                const pending={version:1,pollSecret:googleFlow.pollSecret,expires:googleFlow.expires,originalToken:original?.token||null,separate,returnPath:location.pathname+location.search};
+                try{sessionStorage.setItem(webKey,JSON.stringify(pending));if(sessionStorage.getItem(webKey)!==JSON.stringify(pending))throw Error('storage');}
+                catch{clearGoogleFlow();googleNotice(txt('Przeglądarka nie pozwala zapisać jednorazowej sesji logowania. Włącz pamięć sesji lub użyj innej karty przeglądarki.','Your browser cannot store a one-time sign-in session. Enable session storage or use another browser tab.'));return;}
+                googleFlow.opened=true;
+                header();body.append(note(txt('Przekierowuję do Google…','Redirecting to Google…'),'sw-online-status'));
+                body.append(button(txt('Anuluj','Cancel'),googleBack));
+                location.assign(url);
+            }else if(native){
                 googleFlow.opened=true;
                 write(nativeKey,{pollSecret:googleFlow.pollSecret,expires:googleFlow.expires,originalToken:original?.token||null,separate});
                 header();body.append(note(txt('Wybierz konto Google w przeglądarce. Gra wróci automatycznie po potwierdzeniu.','Choose your Google account in the browser. The game returns automatically after confirmation.')));
@@ -445,19 +484,26 @@
         googleFlow.returnProof=proof;
         work(googleFinish);
     }
+    function webProfileUnchanged(flow){
+        if(!flow.web)return true;
+        const actual=read(profileKey,null);
+        return read(restrictionKey,false)!==true&&(validProfile(actual)?actual.token:null)===(flow.original?.token||null);
+    }
     async function googleFinish(){
         if(!adult())return;
         const flow=googleFlow;if(!flow||!flow.opened||!dialog.open)return;
         try{
+            if(!webProfileUnchanged(flow))throw Error('local_changed');
             if(Date.now()>flow.expires)throw {status:410};
-            const done=await request('/v1/auth/google/finish','POST',{pollSecret:flow.pollSecret,...(flow.native?{proof:flow.returnProof}:{})},null);
+            const done=await request('/v1/auth/google/finish','POST',{pollSecret:flow.pollSecret,...(flow.native||flow.web?{proof:flow.returnProof}:{})},null);
             if(googleFlow!==flow||!dialog.open)return;
-            if(done.status==='pending'){body.querySelector('.sw-google-pending')?.remove();body.prepend(note(txt('Oczekiwanie na potwierdzenie w przeglądarce.','Waiting for confirmation in browser.'),'sw-online-status sw-google-pending'));return;}
+            if(done.status==='pending'){if(flow.web)throw Error('invalid_google_callback');body.querySelector('.sw-google-pending')?.remove();body.prepend(note(txt('Oczekiwanie na potwierdzenie w przeglądarce.','Waiting for confirmation in browser.'),'sw-online-status sw-google-pending'));return;}
             if(done.status!=='complete'||!validProfile(done)||done.googleLinked!==true||typeof done.retainedGuest!=='boolean'||(flow.original&&!flow.separate&&(!done.retainedGuest||done.alias!==flow.original.alias)))throw Error('invalid_google_profile');
             // A linked guest keeps the same server identity and can safely replay queued results.
             // A distinct account never receives the prior guest's results or credential.
             if(flushing)await flushing;
             if(googleFlow!==flow||!dialog.open)return;
+            if(!webProfileUnchanged(flow))throw Error('local_changed');
             if(done.retainedGuest&&flow.original&&!flow.separate)pending=pending.map(item=>item?.token===flow.original.token?{...item,token:done.token}:item);
             const previousGuest=flow.separate&&flow.original?{token:flow.original.token,alias:flow.original.alias}:null;
             if(read(cloudKey,null)!==done.alias)cloudStop();
@@ -914,6 +960,36 @@
         window.SwitchyardGame?.pause();dialog.showModal();
         showAccess();
     }
+    function finishWebReturn(){
+        if(!webReturn||ageMode==='restricted'||read(restrictionKey,false)===true)return;
+        // Restore the just-declared adult state for THIS completed sign-in
+        // round trip only. A future ordinary page reload still asks anew.
+        ageMode='adult';cloudLabel();familyActive=false;googleEntry=false;
+        if(!dialog)makeDialog();
+        if(!dialog.open){window.SwitchyardGame?.pause();dialog.showModal();}
+        if(webReturn.proof==='cancelled'){
+            clearGoogleFlow();
+            googleNotice(txt('Logowanie Google anulowane. Profil nie został zmieniony.','Google sign-in cancelled. Your profile was not changed.'));
+            return;
+        }
+        googleFlow={original:profile,separate:webReturn.separate,pollSecret:webReturn.pollSecret,expires:webReturn.expires,returnProof:webReturn.proof,opened:true,web:true,generation:googleGeneration};
+        header();body.append(note(txt('Kończę logowanie…','Finishing sign-in…'),'sw-online-status'));
+        body.append(button(txt('Anuluj','Cancel'),googleBack));
+        work(googleFinish);
+    }
+    if(webReturn)document.addEventListener('DOMContentLoaded',finishWebReturn,{once:true});
+    // A user-pasted or replayed fragment in a running document must never
+    // initiate a network request. Legitimate OAuth returns via navigation
+    // from the server, which is consumed on document initialization.
+    window.addEventListener('hashchange',()=>{if(isWeb&&location.hash.startsWith('#google-return='))consumeWebReturn();});
+    // Back from the provider can restore the old page with BFCache. Offer a
+    // clean retry rather than leaving a spinner or the abandoned secret.
+    window.addEventListener('pageshow',e=>{
+        if(e.persisted&&googleFlow?.web&&googleFlow.opened&&dialog?.open){
+            clearGoogleFlow();
+            googleNotice(txt('Logowanie Google anulowane. Profil nie został zmieniony.','Google sign-in cancelled. Your profile was not changed.'));
+        }
+    });
     window.addEventListener('online',cloudSchedule);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)cloudSchedule();});
     window.SwitchyardOnline={open,openGoogle:()=>open(true),openPrivacy,cloudLabel,campaignChanged:cloudSchedule,externalAllowed:adult,closeIfOpen:()=>{if(!dialog?.open)return false;close();return true;},board,begin,leave,restart,racePulse,active:()=>current!==null,config:()=>current?{...current}:null,rotate:(i,sign)=>action({i,sign}),depart:()=>action({depart:true}),tick,finish,status:()=>lastStatus};
