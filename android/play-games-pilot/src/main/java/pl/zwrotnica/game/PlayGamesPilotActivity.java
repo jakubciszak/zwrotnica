@@ -1,6 +1,11 @@
 package pl.zwrotnica.game;
 
 import android.content.Intent;
+import android.app.AlertDialog;
+import android.widget.EditText;
+import android.widget.Toast;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.net.Uri;
 import android.webkit.WebMessage;
 import android.webkit.WebMessagePort;
@@ -35,6 +40,9 @@ public final class PlayGamesPilotActivity extends GameActivity {
     private WebMessagePort port;
     private long active = 0, pickerId = 0, authRevision = 0;
     private boolean destroyed = false;
+    private long developerRevision = 0;
+    private boolean developerPairing = false, developerForeground = false;
+    private AlertDialog developerDialog;
 
     @Override protected boolean isPlayGamesPilot() { return true; }
     @Override protected boolean isPlayGamesStore() { return getResources().getBoolean(R.bool.pgs_store_build); }
@@ -49,9 +57,11 @@ public final class PlayGamesPilotActivity extends GameActivity {
         port = pair[0];
         port.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
             @Override public void onMessage(WebMessagePort sender, WebMessage message) {
-                if (!validPage() || sender != port || active != 0 || pickerId!=0) return;
+                if (!validPage() || sender != port) return;
                 String raw = message.getData();
                 if (raw == null || raw.length() > MAX_BYTES+1024) return;
+                if ("{\"type\":\"developerPair\"}".equals(raw)) {requestDeveloperPairing();return;}
+                if (active != 0 || pickerId != 0) return;
                 try {
                     JSONObject request = new JSONObject(raw);
                     long id = request.getLong("id");
@@ -109,10 +119,78 @@ public final class PlayGamesPilotActivity extends GameActivity {
                 .put("authenticated", authenticated == null ? JSONObject.NULL : authenticated).put("automatic",true).put("store",getResources().getBoolean(R.bool.pgs_store_build));
             port.postMessage(new WebMessage(response.toString()));
         } catch (Exception ignored) {}
+        if(Boolean.TRUE.equals(authenticated)) refreshDeveloperAccess();
+        else {++developerRevision;reportDeveloper(false);}
+    }
+    private android.content.SharedPreferences developerPrefs() {
+        return getSharedPreferences("developer-preview-v1", MODE_PRIVATE);
+    }
+    private void reportDeveloper(boolean allowed) {
+        if(!validPage())return;
+        try {
+            port.postMessage(new WebMessage(new JSONObject().put("type","developerState").put("authorized",allowed).toString()));
+        } catch(Exception ignored) {}
+    }
+    private interface DeveloperOwner { void accept(String owner); }
+    private void verifiedDeveloperOwner(DeveloperOwner callback) {
+        try {
+            PlayGames.getGamesSignInClient(this).isAuthenticated().addOnCompleteListener(t -> {
+                if(!validPage() || !developerForeground || !t.isSuccessful() || !t.getResult().isAuthenticated()){callback.accept(null);return;}
+                PlayGames.getPlayersClient(this).getCurrentPlayerId().addOnCompleteListener(p -> {
+                    String owner=null;
+                    try{if(validPage() && developerForeground && p.isSuccessful() && p.getResult()!=null && !p.getResult().isEmpty())owner=localOwner(p.getResult());}catch(Exception ignored){}
+                    callback.accept(owner);
+                });
+            });
+        }catch(Exception ignored){callback.accept(null);}
+    }
+    private void refreshDeveloperAccess() {
+        if(!validPage()||!isPlayGamesStore())return;
+        final long revision=++developerRevision;
+        final WebMessagePort current=port;
+        final String bound=developerPrefs().getString("owner",null);
+        if(bound==null){reportDeveloper(false);return;}
+        verifiedDeveloperOwner(owner -> {
+            if(validPage()&&port==current&&revision==developerRevision)
+                reportDeveloper(DeveloperPairing.matches(bound,owner));
+        });
+    }
+    private void requestDeveloperPairing() {
+        if(!validPage()||!developerForeground||!isPlayGamesStore()||developerPairing||developerPrefs().contains("owner"))return;
+        developerPairing=true;
+        final WebMessagePort current=port;
+        verifiedDeveloperOwner(owner -> {
+            if(!validPage()||port!=current||owner==null){developerPairing=false;return;}
+            EditText input=new EditText(this);
+            input.setSingleLine(true);
+            input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(64)});
+            input.setHint("Kod prywatny / Private code");
+            developerDialog=new AlertDialog.Builder(this).setTitle("Tryb deweloperski / Developer preview")
+                .setMessage("Upewnij się, że aktywne jest Twoje konto Google Play Games. Kod powiąże je z tym urządzeniem. / Confirm that your own Play Games account is active.")
+                .setView(input).setNegativeButton("Anuluj / Cancel",null)
+                .setPositiveButton("Połącz / Pair",(dialog,which)->{
+                    String code=input.getText().toString();input.setText("");
+                    if(!DeveloperPairing.acceptsCode(code)){Toast.makeText(this,"Nieprawidłowy kod / Invalid code",Toast.LENGTH_SHORT).show();return;}
+                    verifiedDeveloperOwner(actual->{
+                        if(!validPage()||!developerForeground||port!=current||!DeveloperPairing.matches(owner,actual)||developerPrefs().contains("owner"))return;
+                        if(developerPrefs().edit().putString("owner",actual).commit()){
+                            Toast.makeText(this,"Sparowano / Paired",Toast.LENGTH_SHORT).show();refreshDeveloperAccess();
+                        }
+                    });
+                }).create();
+            developerDialog.setOnDismissListener(dialog->{input.setText("");developerPairing=false;developerDialog=null;});
+            developerDialog.show();
+        });
     }
     @Override protected void onResume() {
         super.onResume();
-        refreshAuth();
+        developerForeground=true;refreshAuth();refreshDeveloperAccess();
+    }
+    @Override protected void onPause() {
+        developerForeground=false;++developerRevision;reportDeveloper(false);
+        if(developerDialog!=null)developerDialog.dismiss();
+        super.onPause();
     }
     private boolean validPage() {
         return !destroyed && page != null && isPilotEntry(page.getUrl()) && port != null;
@@ -283,7 +361,8 @@ public final class PlayGamesPilotActivity extends GameActivity {
         refreshAuth();
     }
     @Override protected void onDestroy() {
-        destroyed=true;active=0;
+        destroyed=true;active=0;++developerRevision;
+        if(developerDialog!=null)developerDialog.dismiss();
         if(port!=null){port.close();port=null;}page=null;
         super.onDestroy();
     }
