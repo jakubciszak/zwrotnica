@@ -39,8 +39,14 @@ jobs:
     permissions:
       contents: read
 
+  signing-rehearsal:
+    needs: verify-tag
+    uses: ./.github/workflows/pgs-pilot.yml
+    permissions:
+      contents: read
+
   release:
-    needs: [verify-tag, ci]
+    needs: [verify-tag, ci, signing-rehearsal]
     if: github.repository_id == '1500374397' && github.actor_id == '30110635' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/android-v')
     environment: android-signing
     runs-on: ubuntu-latest

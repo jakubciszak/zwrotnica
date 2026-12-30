@@ -1,5 +1,6 @@
 name: Isolated Play Games pilot
 on:
+  workflow_call:
   pull_request:
     branches: [main]
     paths:
@@ -14,7 +15,7 @@ permissions:
   contents: read
 jobs:
   inert-pilot:
-    if: startsWith(github.head_ref, 'feat/play-games-pilot') || startsWith(github.head_ref, 'feat/pgs-store')
+    if: startsWith(github.head_ref, 'feat/play-games-pilot') || startsWith(github.head_ref, 'feat/pgs-store') || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/android-v'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
