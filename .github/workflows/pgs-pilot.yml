@@ -75,3 +75,21 @@ jobs:
           unzip -p "$apk" assets/index.html | sed '/<script src="play-games-pilot-mode.js"><\/script>/d; /<script src="play-games-backup.js"><\/script>/d' | cmp - index.html
           unzip -t "$apk" | tail -1
           # Never publish either debug APK; no real project ID or account is configured.
+      - name: Rehearse production-shaped release signing with disposable key
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/zwrotnica-test.p12"
+          pass="$RUNNER_TEMP/zwrotnica-test.pass"
+          trap 'rm -f "$key" "$pass"' EXIT
+          printf '%s\n' 'ci-dummy-password' > "$pass"
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass:file "$pass" -keypass:file "$pass" -alias zwrotnica -keyalg RSA -keysize 2048 -validity 1 -dname 'CN=Disposable CI signing rehearsal'
+          ZWROTNICA_KEYSTORE="$key" ZWROTNICA_KEYSTORE_PASS_FILE="$pass" PGS_PROJECT_ID=1 bash android/build-store.sh
+          apk=$(find android/build -maxdepth 1 -name 'Switchyard-*.apk' -print -quit)
+          aab=$(find android/build -maxdepth 1 -name 'Switchyard-*.aab' -print -quit)
+          test -s "$apk" && test -s "$aab"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
+          jarsigner -verify "$aab"
+          unzip -t "$aab" | tail -1
+          # Never publish this dummy-signed rehearsal or configure a real service account.
