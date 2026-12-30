@@ -7,6 +7,7 @@ const {join}=require('node:path');
 const http=require('node:http');
 const root=join(__dirname,'..');
 const tokenGuest='a'.repeat(64),tokenGoogle='b'.repeat(64),tokenOther='c'.repeat(64),pollSecret='p'.repeat(43),launch='l'.repeat(43);
+const returnProof='r'.repeat(43);
 const guest={token:tokenGuest,alias:'Rail-AAAAAAAAAAAA'},google={token:tokenGoogle,alias:guest.alias},other={token:tokenOther,alias:'Rail-BBBBBBBBBBBB'};
 const api='https://switchyard.srv1201847.hstgr.cloud/api';
 const assetTypes={html:'text/html',css:'text/css',js:'application/javascript',webp:'image/webp'};
@@ -14,7 +15,7 @@ const keys={profile:'switchyard:online:profile:1',pending:'switchyard:online:pen
 async function declareAdult(page){await page.getByLabel('Day',{exact:true}).fill('10');await page.getByLabel('Month',{exact:true}).fill('4');await page.getByLabel('Year',{exact:true}).fill('1980');await page.getByRole('button',{name:'Continue',exact:true}).click();}
 const daily={date:'2026-12-01',season:'2026-12',config:{kind:'daily',id:'d:2026-12-01',level:0,seed:1,difficulty:'normal'},rows:[],standings:[]};
 
-test('Google sign-in is explicit, retains guest scores, supports safe conflict, logout, disabled and invalid URL', {timeout:90000},async()=>{
+test('Web Google sign-in redirects and completes automatically, retains guest scores, supports safe conflict, logout, disabled and invalid URL', {timeout:90000},async()=>{
     const frontend=http.createServer(async(req,res)=>{
         const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
         if(!/^[a-z0-9-]+\.(js|css|html|webp)$/.test(name)){res.writeHead(404);res.end();return;}
@@ -23,7 +24,7 @@ test('Google sign-in is explicit, retains guest scores, supports safe conflict, 
     let browser;
     try{
         browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
-        async function create({seedGuest=false,disabled=false,invalidURL=false,conflict=false,mainEntry=false}={}){
+        async function create({seedGuest=false,disabled=false,invalidURL=false,conflict=false,mainEntry=false,cancelled=false}={}){
             const context=await browser.newContext({locale:'en',viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});
             let starts=0,polls=0,opens=0,requests=[],errors=[],logout=0,allowResult=false;
             await context.route(api+'/**',async route=>{
@@ -32,12 +33,16 @@ test('Google sign-in is explicit, retains guest scores, supports safe conflict, 
                 const answer=(value,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':url,'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,DELETE,OPTIONS'},body:JSON.stringify(value)});
                 if(req.method()==='OPTIONS')return answer({});
                 if(path.endsWith('/enabled'))return answer({enabled:!disabled});
-                if(path.endsWith('/start')){starts++;return answer({browserUrl:invalidURL?'https://evil.invalid/api/v1/auth/google/browser?launch='+launch:api+'/v1/auth/google/browser?launch='+launch,pollSecret,verificationCode:'012345',expiresIn:600});}
-                if(path.endsWith('/browser')){opens++;assert.equal(new URL(req.url()).searchParams.get('launch'),launch);assert.equal(new URL(req.url()).searchParams.has('pollSecret'),false);return route.fulfill({status:200,contentType:'text/html',body:'<p>Mock browser confirmation only</p>'});}
+                if(path.endsWith('/web-start')){starts++;return answer({browserUrl:invalidURL?'https://evil.invalid/api/v1/auth/google/browser?launch='+launch:api+'/v1/auth/google/browser?launch='+launch,pollSecret,expiresIn:600});}
+                if(path.endsWith('/browser')){
+                    opens++;assert.equal(new URL(req.url()).searchParams.get('launch'),launch);assert.equal(new URL(req.url()).searchParams.has('pollSecret'),false);
+                    // The actual provider/callback is exercised in server tests.
+                    // Simulate the final redirect to this SAME browser tab.
+                    return route.fulfill({status:303,headers:{location:url+'/#google-return='+(cancelled?'cancelled':returnProof),'referrer-policy':'no-referrer'},body:''});
+                }
                 if(path.endsWith('/finish')){
-                    assert.equal(payload.pollSecret,pollSecret);assert.equal(auth,undefined);polls++;
+                    assert.deepEqual(payload,{pollSecret,proof:returnProof});assert.equal(auth,undefined);polls++;
                     if(conflict&&starts===1)return answer({error:'google_account_conflict'},409);
-                    if(polls===1)return answer({status:'pending'},202);
                     return answer({status:'complete',...(conflict?other:google),googleLinked:true,retainedGuest:seedGuest&&!conflict});
                 }
                 if(path.endsWith('/logout')){logout++;assert.match(auth,/Bearer [bc]/);return answer({loggedOut:true});}
@@ -59,22 +64,17 @@ test('Google sign-in is explicit, retains guest scores, supports safe conflict, 
             const stats=()=>({starts,polls,opens,requests,errors,logout});
             return {context,page,btn,storage,stats,allowResults:()=>{allowResult=true;}};
         }
-        async function externalAndPoll(e){
-            const {page,context}=e;
-            const code=page.getByLabel('Verification code');await code.waitFor();assert.equal(await code.innerText(),'012345');
-            const check=page.getByRole('button',{name:'Check sign-in'});assert.equal(await check.isDisabled(),true);
-            const openedBefore=e.stats().opens;
-            const popupPromise=context.waitForEvent('page');
-            await page.getByRole('link',{name:'Open sign-in in browser'}).click();
-            const popup=await popupPromise;await popup.waitForLoadState();assert.match(popup.url(),/launch=/);assert.ok(!popup.url().includes(pollSecret));await popup.close();assert.equal(e.stats().opens,openedBefore+1);
-            await check.click();
+        async function expectDirect(e,expectedText='Sign out of Google'){
+            await e.page.getByRole('button',{name:expectedText,exact:true}).waitFor();
+            assert.equal(await e.page.getByLabel('Verification code').count(),0);
+            assert.equal(await e.page.getByRole('button',{name:'Check sign-in'}).count(),0);
+            assert.equal(e.context.pages().length,1);
+            assert.equal(new URL(e.page.url()).hash,'');
+            assert.equal(await e.page.evaluate(()=>sessionStorage.getItem('switchyard:online:google-web:1')),null);
         }
         const linked=await create({seedGuest:true});
-        await linked.btn.click();await externalAndPoll(linked);
-        await linked.page.getByText('Waiting for confirmation in browser.').waitFor();
-        assert.equal((await linked.storage(keys.profile)).token,tokenGuest);
-        await linked.page.getByRole('button',{name:'Check sign-in'}).click();
-        await linked.page.getByRole('button',{name:'Sign out of Google'}).waitFor();
+        await linked.btn.click();await expectDirect(linked);
+        assert.equal(linked.stats().opens,1);assert.equal(linked.stats().polls,1);
         assert.equal((await linked.storage(keys.profile)).token,tokenGoogle);
         assert.equal((await linked.storage(keys.pending))[0].token,tokenGoogle);
         linked.allowResults();
@@ -85,20 +85,29 @@ test('Google sign-in is explicit, retains guest scores, supports safe conflict, 
         assert.deepEqual(linked.stats().errors,[]);await linked.context.close();
 
         const newUser=await create({mainEntry:true});
-        await externalAndPoll(newUser);await newUser.page.getByText('Waiting for confirmation in browser.').waitFor();
-        await newUser.page.getByRole('button',{name:'Check sign-in'}).click();await newUser.page.getByRole('button',{name:'Sign out of Google'}).waitFor();
-        assert.equal((await newUser.storage(keys.profile)).token,tokenGoogle);await newUser.context.close();
+        await expectDirect(newUser);assert.equal(newUser.stats().opens,1);assert.equal(newUser.stats().polls,1);
+        assert.equal((await newUser.storage(keys.profile)).token,tokenGoogle);
+        const beforeReplay=newUser.stats().requests.length;
+        await newUser.page.goto(url+'/#google-return='+returnProof);await newUser.page.waitForFunction(()=>location.hash==='');await newUser.page.locator('#home:not([hidden])').waitFor();
+        assert.equal(newUser.stats().requests.length,beforeReplay);assert.equal(new URL(newUser.page.url()).hash,'');
+        // A pasted callback in another tab without the tab-local secret is inert.
+        const pasted=await newUser.context.newPage();await pasted.goto(url+'/#google-return='+returnProof);await pasted.locator('#home:not([hidden])').waitFor();
+        assert.equal(newUser.stats().requests.length,beforeReplay);await pasted.close();
+        await newUser.context.close();
+        const cancelled=await create({seedGuest:true,cancelled:true});
+        await cancelled.btn.click();await expectDirect(cancelled,'Try again');
+        assert.equal(cancelled.stats().opens,1);assert.equal(cancelled.stats().polls,0);
+        assert.equal((await cancelled.storage(keys.profile)).token,tokenGuest);await cancelled.context.close();
 
         const contested=await create({seedGuest:true,conflict:true});
-        await contested.btn.click();await externalAndPoll(contested);
-        await contested.page.getByRole('button',{name:'Keep guest profile'}).waitFor();
+        await contested.btn.click();await expectDirect(contested,'Keep guest profile');
         assert.equal((await contested.storage(keys.profile)).token,tokenGuest);
         await contested.page.getByRole('button',{name:'Sign in separately, keep guest'}).click();
-        await externalAndPoll(contested);await contested.page.getByRole('button',{name:'Sign out of Google'}).waitFor();
+        await expectDirect(contested);
         assert.equal((await contested.storage(keys.profile)).token,tokenOther);
         assert.equal((await contested.storage(keys.profile)).previousGuest.token,tokenGuest);
         assert.equal((await contested.storage(keys.pending))[0].token,tokenGuest);
-        const starts=contested.stats().requests.filter(x=>x[1].endsWith('/start'));
+        const starts=contested.stats().requests.filter(x=>x[1].endsWith('/web-start'));
         assert.equal(starts[0][2],'Bearer '+tokenGuest);assert.equal(starts[1][2],undefined);
         await contested.page.getByRole('button',{name:'Sign out of Google'}).click();await contested.page.getByRole('button',{name:'Sign out of Google'}).click();
         await contested.page.getByRole('button',{name:'Link Google account'}).waitFor();
