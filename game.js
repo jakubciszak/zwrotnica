@@ -174,6 +174,9 @@ const releaseHistory=Object.freeze([
 const currentRelease=releaseHistory[0],releaseChannel='internal';
 const releaseSeenKey='zwrotnica:release:seen',releaseOptKey='zwrotnica:release:checks';
 const releaseNative=location.hostname==='appassets.androidplatform.net';
+// The packaged Android WebView retains its original layout contract.
+const responsiveWeb=!releaseNative;
+if(responsiveWeb)document.documentElement.classList.add('web-responsive');
 const releaseText=(pl,en)=>gameLanguage==='pl'?pl:en;
 const releaseRead=k=>{try{return localStorage.getItem(k)}catch{return null}};
 const releaseWrite=(k,v)=>{try{localStorage.setItem(k,String(v));return true}catch{return false}};
@@ -949,6 +952,32 @@ function timer(){
 const phoneLayout=matchMedia('(max-width:600px) and (orientation:portrait)');
 const mobileMenu=$('#mobileMenu'),mobileOptions=$('#mobileOptions');
 const header=$('header'),app=$('main'),nav=header.querySelector('nav'),settings=$('#settings'),hud=$('#hud');
+// The browser uses a real flexible board slot rather than estimating the
+// space occupied by each toolbar. A wide viewport puts controls alongside it.
+let webBoardFrame=null,webSidebar=null,webFitWidth=0,webFitHeight=0,webLayoutPending=false;
+if(responsiveWeb){
+    webBoardFrame=document.createElement('div');webBoardFrame.id='webBoardFrame';
+    view.before(webBoardFrame);webBoardFrame.append(view);
+    webSidebar=document.createElement('aside');webSidebar.id='webGameSidebar';
+    if(typeof ResizeObserver==='function')new ResizeObserver(()=>{
+        if(homeVisible()||!l||webLayoutPending||Math.abs(webBoardFrame.clientWidth-webFitWidth)<2&&Math.abs(webBoardFrame.clientHeight-webFitHeight)<2)return;
+        webLayoutPending=true;
+        requestAnimationFrame(()=>{
+            webLayoutPending=false;if(homeVisible()||!l)return;
+            if(Math.abs(webBoardFrame.clientWidth-webFitWidth)>=2||Math.abs(webBoardFrame.clientHeight-webFitHeight)>=2){layout();paint();}
+        });
+    }).observe(webBoardFrame);
+}
+function placeWebControls(wide){
+    if(!responsiveWeb||app.classList.contains('web-wide')===wide)return;
+    const before=[hud,$('#raceStatus'),$('#tutorialGuide')],after=[$('#controls'),$('#touristControls'),$('#signalControls'),$('#operationBar'),$('.tip')];
+    app.classList.toggle('web-wide',wide);
+    // Keep the existing nodes (and all attached handlers) when rotating or
+    // resizing. The compact/staked layout restores original document order.
+    if(wide){app.append(webSidebar);webSidebar.append(...before,...after);}
+    else{for(const element of before)app.insertBefore(element,webBoardFrame);app.append(...after);webSidebar.remove();}
+}
+
 function showMobileMenu(open){
     mobileOptions.hidden=!open;
     mobileMenu.setAttribute('aria-expanded',String(open));
@@ -989,11 +1018,16 @@ function layout(){
     const density=Math.max(0,Math.min(1,(l.w-7)/11));
     let u=Math.min(h/(900+235*density),portrait?w/(555+85*density):w/815,1.42);
     if(small)u=Math.max(.405,u);
+    const wide=responsiveWeb&&w>=1240&&h>=620&&w/h>=1.7;
+    // Keep desktop chrome legible without letting it grow proportionally to
+    // the whole monitor. The remaining viewport belongs to the board.
+    if(responsiveWeb&&w>900&&!small)u=Math.max(.73,Math.min(u,1.14));
     document.documentElement.style.setProperty('--unit',u+'px');
     document.documentElement.style.setProperty('--px',Math.max(2,round(u*3.6))+'px');
     const compact=phoneLayout.matches;
     placeMobileControls(compact);
-    header.style.height=(compact?44:Math.max(portrait?38:26,(small?72:95-24*density)*u))+'px';
+    placeWebControls(wide);
+    header.style.height=(compact?44:wide?Math.max(58,Math.min(80,h*.077)):Math.max(responsiveWeb&&small?44:portrait?38:26,(small?72:95-24*density)*u))+'px';
     const style=compact?getComputedStyle(app):null;
     const chrome=compact?4*parseFloat(style.rowGap)+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom):80*u+(portrait?7:18);
     const toolsSpace=!compact&&w<=h&&!onboarding?settings.offsetHeight+17*u:0;
@@ -1004,7 +1038,15 @@ function layout(){
     const signalsSpace=$('#signalControls').hidden?0:$('#signalControls').offsetHeight+(compact?parseFloat(style.rowGap):6*u);
     const spare=Math.max(1,h-raceSpace-touristSpace-signalsSpace-tutorialSpace-toolsSpace-$('#controls').offsetHeight-hud.offsetHeight-header.offsetHeight-$('.tip').offsetHeight-chrome-operationSpace);
     const x=l.w*S,y=l.h*S;
-    const fitScale=portrait?Math.min(w*.95/(y+26),spare/(x+148)):Math.min(w*.99/(x+159),spare/(y+26));
+    let fitScale=portrait?Math.min(w*.95/(y+26),spare/(x+148)):Math.min(w*.99/(x+159),spare/(y+26));
+    if(responsiveWeb){
+        webFitWidth=webBoardFrame.clientWidth;webFitHeight=webBoardFrame.clientHeight;
+        // Station artwork/titles extend beyond the end of the rails; road
+        // crossings need extra clearance across the other axis. Preserve a
+        // single scale for both dimensions so the visual and hit grid agree.
+        const crossMargin=operation?.road?64:(wide?96:26);
+        fitScale=Math.max(.01,portrait?Math.min((webFitWidth-4)/(y+crossMargin),(webFitHeight-4)/(x+174)):Math.min((webFitWidth-4)/(x+174),(webFitHeight-4)/(y+crossMargin)));
+    }
     const a=portrait?y:x,b=portrait?x:y;
     const frameW=portrait?26:20,frameH=portrait?148:26;
     const bw=(a+frameW)*fitScale,bh=(b+frameH)*fitScale;
@@ -1036,6 +1078,7 @@ function layout(){
     view.scrollTop=zoomed&&!portrait?(sh-bh)*(l.start+.5)/l.h:0;
     board.style.gridTemplateColumns='repeat('+(portrait?l.h:l.w)+', 1fr)';
     board.style.gridTemplateRows='repeat('+(portrait?l.w:l.h)+', 1fr)';
+    const reflowFocus=responsiveWeb&&board.contains(document.activeElement)?document.activeElement?.dataset?.i:null;
     board.replaceChildren();
     tiles.forEach((v,i)=>{
         if(v<0)return;
@@ -1048,6 +1091,7 @@ function layout(){
         board.append(cell);
         nameCell(i);
     });
+    if(reflowFocus!==null&&reflowFocus!==undefined)board.querySelector('[data-i="'+reflowFocus+'"]:enabled')?.focus({preventScroll:true});
     if(onboarding)syncTutorialStep();
     if(was!==portrait){
         terrain=fixedBoard(l,tiles,level,portrait,currentTheme());

@@ -774,3 +774,71 @@ body.onboarding #controls{flex:none}
 #signalControls .rail-signal[data-state="red"]{background:#a62b38;color:#fff4d8;border-color:#ef9a85}
 #signalControls .rail-signal[data-state="green"]{background:#207d4f;color:#fff4d8;border-color:#a4ec9f}
 #signalControls .rail-signal[data-state="passed"]{opacity:.62}
+
+/* Web-only viewport layout. Play-installed and sideloaded Android WebViews
+   keep the original screen sizing and control arrangement. */
+.web-responsive main{gap:clamp(5px,1.05dvh,12px);padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right));justify-content:flex-start}
+.web-responsive #webBoardFrame{display:flex;align-items:center;justify-content:center;width:100%;flex:1 1 0;min-width:0;min-height:0}
+.web-responsive #view{margin:0}
+.web-responsive main.web-wide{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,24vw,480px);grid-template-rows:auto minmax(0,1fr);max-width:calc(200dvh + 520px);margin-inline:auto;gap:clamp(12px,1.3vw,24px);padding:10px clamp(14px,1.4vw,28px) 14px;align-items:stretch}
+.web-responsive main.web-wide header{grid-column:1/-1;width:100%;min-width:0}
+.web-responsive main.web-wide #webBoardFrame{grid-column:1;grid-row:2;height:100%}
+.web-responsive #webGameSidebar{grid-column:2;grid-row:2;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;align-self:center;max-height:100%;gap:12px;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px;border:1px solid #6d849a;border-radius:9px;background:#1a293ee8;box-shadow:0 3px 8px #18283a66}
+.web-responsive #webGameSidebar>*{flex-shrink:0;min-width:0;width:100%;max-width:100%}
+/* The timer has its own full row in the control desk: its pixel digits
+   and translated label never run into the level/move counter. */
+.web-responsive #webGameSidebar #hud{width:100%;height:auto;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:58px 60px var(--strip)}
+.web-responsive #webGameSidebar #hud.has-named-route{height:auto;grid-template-rows:58px 60px var(--route-strip) var(--strip)}
+.web-responsive #webGameSidebar #hud:before,.web-responsive #webGameSidebar #hud:after{display:none}
+.web-responsive #webGameSidebar #levels{grid-row:2;grid-column:1}
+.web-responsive #webGameSidebar #moves,.web-responsive #webGameSidebar #dispatch{grid-row:2;grid-column:2}
+.web-responsive #webGameSidebar .count{grid-row:1;grid-column:1/-1;border:0;border-bottom:1px solid #53677d;box-shadow:none;padding-block:6px}
+
+.web-responsive #webGameSidebar .stat{gap:6px;min-width:0}
+.web-responsive #webGameSidebar .stat>canvas{height:29px}
+.web-responsive #webGameSidebar .count{padding-inline:8px;gap:7px}
+.web-responsive #webGameSidebar .time{gap:4px}
+.web-responsive #webGameSidebar .time canvas:first-child{height:22px}
+.web-responsive #webGameSidebar .label{font-size:clamp(11px,.8vw,15px);letter-spacing:.03em}
+.web-responsive #webGameSidebar .values{gap:4px}
+.web-responsive #webGameSidebar .values canvas,.web-responsive #webGameSidebar #time{height:24px}
+.web-responsive #webGameSidebar canvas#total{height:18px}
+.web-responsive #webGameSidebar #mission{font-size:clamp(12px,.9vw,16px);gap:5px;padding-inline:5px}
+.web-responsive #webGameSidebar #objective{min-width:0;gap:4px}
+.web-responsive #webGameSidebar #controls{flex-wrap:wrap;gap:8px;padding:3px}
+.web-responsive #webGameSidebar #controls>.key{min-width:48px;min-height:48px;height:53px;max-width:calc(100% - 6px)}
+.web-responsive #webGameSidebar #controls #go,.web-responsive #webGameSidebar #controls #tutorialStart{order:-1;flex:1 0 100%;width:100%;max-width:100%;height:60px}
+.web-responsive #webGameSidebar #workshopPanel{position:static;transform:none;flex:1 0 100%;width:100%;max-height:240px;order:9;padding:8px}
+.web-responsive #webGameSidebar .tip{font-size:15px;height:auto;min-height:2em;padding:8px 4px;line-height:1.35}
+.web-responsive #webGameSidebar #tutorialHint{min-height:0}
+.web-responsive #webGameSidebar #touristControls,.web-responsive #webGameSidebar #signalControls{width:100%;flex-wrap:wrap;min-width:0}
+.web-responsive #webGameSidebar #raceStatus{font-size:13px}
+@media(min-width:950px) and (min-height:620px){
+    .web-responsive .home-shell{width:min(94vw,1600px);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(18px,2.4vw,42px);align-items:center}
+    .web-responsive .home-hero{height:clamp(320px,74dvh,820px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:24%}
+    .web-responsive .home-title{height:clamp(100px,18dvh,210px);width:100%}
+    .web-responsive #homeLogo{width:min(94%,600px);height:auto;object-fit:contain}
+    .web-responsive .home-tagline{font-size:clamp(19px,2vw,29px)}
+    .web-responsive .home-platform{height:35%}
+    .web-responsive .home-engine{width:52%;max-width:500px;bottom:12%}
+    .web-responsive .home-engine canvas{max-height:clamp(100px,26dvh,250px)}
+    .web-responsive .home-rail{height:clamp(17px,2.2dvh,32px)}
+    .web-responsive .home-hub{gap:12px}
+    .web-responsive .home-screen .home-card{min-height:64px;gap:12px;padding:7px 12px 7px 7px}
+    .web-responsive .home-screen .home-card .home-menu-art{height:48px;width:74px}
+    .web-responsive #modal{width:min(680px,92vw);max-height:94dvh;padding-inline:clamp(22px,3vw,36px)}
+    .web-responsive #modal:has(.driver-hero)[open]{height:min(94dvh,900px)}
+    .web-responsive .driver-wardrobe,.web-responsive .collection-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .web-responsive .campaign-map{width:min(100%,560px)}
+    .web-responsive .sw-online-dialog:not(.sw-coop-dialog){width:min(680px,94vw);max-height:94dvh}
+}
+@media(min-width:1360px) and (min-height:690px){
+    .web-responsive .home-screen .home-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .web-responsive .home-actions>#homePlay,.web-responsive .home-actions>#homeUpdate,.web-responsive .home-actions>#homeGoogle,.web-responsive .home-actions>.home-tools{grid-column:1/-1}
+    .web-responsive .home-screen .home-card:not(#homePlay){grid-template-columns:68px minmax(0,1fr) 12px;gap:7px}
+    .web-responsive .home-screen .home-card:not(#homePlay) .home-menu-art{width:68px;height:44px}
+}
+
+@media(max-height:540px) and (orientation:landscape){
+    .web-responsive #controls>.key{min-height:44px;min-width:44px}
+}
