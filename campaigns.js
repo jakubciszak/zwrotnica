@@ -814,3 +814,86 @@ function campaignRailwayHeading(country,id){
     if(!Object.hasOwn(realRailwayCorridors,country)||!Object.hasOwn(realRailwayCorridors[country],id))return null;
     const corridor=realRailwayCorridors[country][id];return corridor.heading||corridor.line;
 }
+// Mastery points are intentionally separate from spendable rail tokens and
+// ranked scores. A replay qualifies once per route, not once per victory.
+// Local ledger keys include the country and stable campaign-world seed.
+const masteryRewards=[100,250,500];
+const masterySpecs=Object.freeze([
+    {id:'fast',icon:'4×',title:['Pełna para','Full steam'],desc:['Ukończ różne trasy w tempie 4× od odjazdu do mety. Bez zadań wymuszających zwolnienie.','Finish different routes at 4× from departure to arrival. No operations that enforce slower travel.'],targets:[3,5,10]},
+    {id:'early',icon:'⏱',title:['Przed czasem','Ahead of time'],desc:['Wypuść pierwszy skład przed końcem pierwotnego odliczania: kolejno 5, 10 i 15 s wcześniej.','Send the first train before the original countdown expires: 5, 10 and 15 seconds early.'],targets:[3,5,10]},
+    {id:'combo',icon:'⚡',title:['Na pełnych obrotach','Flat out'],desc:['Na tej samej próbie: odjazd co najmniej 10 s wcześniej, 4× do mety i 3 gwiazdki.','On the same attempt: depart at least 10 seconds early, 4× to arrival and 3 stars.'],targets:[1,3,5]},
+    {id:'hard',icon:'◆',title:['Ekspres regionalny','Regional express'],desc:['Przejedź każdą trasę w regionie na poziomie Trudnym. Liczą się całe regiony.','Finish every route in a region on Hard. Counts complete regions.'],targets:[1,2,3],regional:true},
+    {id:'stars',icon:'★',title:['Mistrz regionu','Regional master'],desc:['Zdobądź wszystkie 3 gwiazdki na każdej trasie w regionie. Liczą się także wcześniejsze wyniki.','Earn three stars on every route in a region. Existing records count too.'],targets:[1,2,3],regional:true},
+    {id:'precision',icon:'◎',title:['Bez zbędnych ruchów','Precision driver'],desc:['Ukończ trasę w liczbie ruchów nie większej niż na wzorcowej trasie punktowej, bez podpowiedzi i pomocy aktywnych ulepszeń.','Finish with no more moves than the score reference route, without hints or active upgrade assistance.'],targets:[3,5,10]},
+    {id:'explore',icon:'↻',title:['Mistrz objazdów','Master of detours'],desc:['Wykorzystaj objazd i odwiedź co najmniej tyle różnych torów, ile przewiduje punktowa trasa wzorcowa.','Take the detour and visit at least as many distinct tracks as the score reference route.'],targets:[1,3,5]},
+    {id:'dispatch',icon:'🚦',title:['Dyspozytor','Dispatcher'],desc:['Doprowadź trzy składy do celu bez awaryjnego hamowania i ratowania przez osłonę.','Guide three trains to their destinations without emergency brakes or shield rescue.'],targets:[1,2,4]},
+    {id:'cargo',icon:'▣',title:['Mistrz logistyki','Logistics master'],desc:['Ukończ trasę z załadunkiem bez błędnych odłożeń, cofania i resetowania kontenerów.','Complete a cargo route without invalid drops, undoing or resetting its containers.'],targets:[1,2,3]},
+    {id:'manual',icon:'⚒',title:['Stara szkoła','Old school'],desc:['Ukończ trasę bez jakichkolwiek ulepszeń warsztatu i bez podpowiedzi. Wybierz próbę bez ulepszeń.','Finish a route without workshop upgrades or hints. Choose a run without upgrades.'],targets:[3,5,10]},
+    {id:'triple',icon:'➜',title:['Idealna synchronizacja','Perfect timing'],desc:['Na trasie z trzema składami wypuść pierwszy 10 s przed czasem i doprowadź wszystkie bez ratunku hamulcem lub osłoną.','On a three-train route, depart the first 10 seconds early and deliver all without brake or shield rescue.'],targets:[1,2,3]}
+]);
+const masteryWeeklyPool=[
+    {id:'early',title:['Wczesna zmiana','Early shift'],desc:['Odjazd co najmniej 5 s przed czasem.','Depart at least 5 seconds early.'],target:2},
+    {id:'fast',title:['Szybkie połączenia','Fast connections'],desc:['Tempo 4× przez całą jazdę.','Travel at 4× throughout.'],target:2},
+    {id:'manual',title:['Bez wspomagania','Unassisted'],desc:['Bez podpowiedzi i ulepszeń.','Without hints or upgrades.'],target:2},
+    {id:'perfect',title:['Gwiezdna zmiana','Star shift'],desc:['3 gwiazdki na różnych trasach.','Three stars on different routes.'],target:2}
+];
+const masteryWeek=now=>Math.floor((now/86400000+3)/7);
+function masteryWeeklySpecs(week){return [masteryWeeklyPool[week%4],masteryWeeklyPool[(week+1)%4]];}
+const masteryKey=(data,country=gameCountry)=>'switchyard:mastery:v1:'+country+':'+data.layoutSeed;
+const masteryRouteId=(id,stage)=>id+':'+stage;
+function masteryRouteKeys(data){return new Set(campaignList.flatMap(c=>campaignRoutes(data,c.id).map((_,i)=>masteryRouteId(c.id,i))));}
+const masteryFlagIds=['fast','combo','hard','precision','explore','dispatch','cargo','manual','triple','perfect'];
+function normalizeMasteryFacts(value){
+    if(!value||typeof value!=='object'||Array.isArray(value))return {};
+    const result={};for(const flag of masteryFlagIds)if(value[flag]===true)result[flag]=true;
+    if(Number.isInteger(value.early)&&value.early>0&&value.early<=200)result.early=value.early;
+    return result;
+}
+function createMasteryState(raw,data,now=Date.now()){
+    const current=masteryWeek(now),valid=masteryRouteKeys(data);
+    // Never roll the active week backwards, and never award a past contract twice.
+    const week=Number.isInteger(raw?.week)&&raw.week>=0&&raw.week<=current+5200?Math.max(current,raw.week):current;
+    function facts(entries){const out={};for(const key of valid){const v=normalizeMasteryFacts(entries?.[key]);if(Object.keys(v).length)out[key]=v;}return out;}
+    const claims=Array.isArray(raw?.weeklyClaims)?[...new Set(raw.weeklyClaims.filter(x=>typeof x==='string'&&/^\d{1,6}:(early|fast|manual|perfect)$/.test(x)&&Number(x.split(':')[0])<=week&&masteryWeeklySpecs(Number(x.split(':')[0])).some(s=>s.id===x.split(':')[1])))].sort():[];
+    return {version:1,week,routes:facts(raw?.routes),weekly:raw?.week===week?facts(raw.weekly):{},weeklyClaims:claims};
+}
+function readMastery(data,now=Date.now()){
+    try{return createMasteryState(JSON.parse(localStorage.getItem(masteryKey(data))),data,now);}catch{return createMasteryState(null,data,now);}
+}
+function saveMastery(data,ledger){try{localStorage.setItem(masteryKey(data),JSON.stringify(ledger));return true;}catch{return false;}}
+function masteryMatches(facts,id,tier=0){return id==='early'?(facts?.early||0)>=[5,10,15][tier]:facts?.[id]===true;}
+function masteryValue(data,ledger,spec,tier=0){
+    if(spec.id==='stars')return campaignList.filter(c=>campaignRoutes(data,c.id).length===c.tiers.length&&campaignRoutes(data,c.id).every(r=>r.stars===3)).length;
+    if(spec.id==='hard')return campaignList.filter(c=>c.tiers.every((_,i)=>ledger.routes[masteryRouteId(c.id,i)]?.hard)).length;
+    return Object.values(ledger.routes).filter(f=>masteryMatches(f,spec.id,tier)).length;
+}
+function masteryTargets(spec){return spec.regional?[1,Math.ceil(campaignList.length/2),campaignList.length]:spec.targets;}
+function masteryMedals(data,ledger){
+    return masterySpecs.flatMap(spec=>masteryTargets(spec).map((target,tier)=>({id:spec.id,tier,target,points:masteryRewards[tier],done:masteryValue(data,ledger,spec,tier)>=target}))).filter(x=>x.done);
+}
+function masteryPoints(data,ledger){return masteryMedals(data,ledger).reduce((sum,m)=>sum+m.points,0)+75*ledger.weeklyClaims.length;}
+function masteryWeeklyValue(ledger,id){return Object.values(ledger.weekly).filter(f=>masteryMatches(f,id)).length;}
+function masteryRecord(data,ledger,id,stage,facts,now=Date.now()){
+    const next=createMasteryState(ledger,data,now),key=masteryRouteId(id,stage);
+    if(!masteryRouteKeys(data).has(key))return next;
+    const clean=normalizeMasteryFacts(facts);
+    const combine=prior=>{const out={...prior,...clean};if(prior?.early)out.early=Math.max(prior.early,clean.early||0);return out;};
+    next.routes[key]=combine(next.routes[key]);
+    // An attempt ending in a new week may qualify there, but the same route
+    // is never counted twice in the current week. No penalty for a missed week.
+    if(masteryWeek(now)===next.week){
+        next.weekly[key]=combine(next.weekly[key]);
+        for(const spec of masteryWeeklySpecs(next.week))if(masteryWeeklyValue(next,spec.id)>=spec.target&&!next.weeklyClaims.includes(next.week+':'+spec.id))next.weeklyClaims.push(next.week+':'+spec.id);
+        next.weeklyClaims.sort();
+    }
+    return next;
+}
+// Filter actual generated boards, not a campaign label or a presumed tier.
+function masteryBoardEligible(board,id,stage,type){
+    const task=campaignOperation(board,id,stage);
+    if(type==='fast'||type==='combo')return !task&&!board.signals?.length;
+    if(type==='cargo')return task?.kind==='cargo';
+    if(type==='dispatch'||type==='triple')return board.services.length===3;
+    if(type==='explore')return !!board.detour;
+    return true;
+}
