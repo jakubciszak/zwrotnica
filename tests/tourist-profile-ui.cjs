@@ -15,7 +15,7 @@ test('Distinct tourist menu and avatar, independent local clothing/name, safe mo
         const pl=locale==='pl-PL';const shot=process.env.TOURIST_SHOTS;
         assert.match(await page.locator('#homeTouristTitle').innerText(),pl?/Tryb turysty/:/Tourist mode/);
         assert.equal(await page.locator('#homeTourist').getAttribute('aria-pressed'),'false');
-        const arts=await page.locator('[data-menu-art]').evaluateAll(nodes=>nodes.map(c=>c.toDataURL()));assert.equal(new Set(arts).size,5);
+        const arts=await page.locator('[data-menu-art]').evaluateAll(nodes=>nodes.map(c=>c.toDataURL()));assert.equal(new Set(arts).size,6);assert.equal(await page.locator('#homeMastery').isVisible(),true);
         assert.ok(await page.locator('#homeTourist').evaluate(e=>{const r=e.getBoundingClientRect();return r.height>=44&&r.top>=0&&r.bottom<=innerHeight+1}),'tourist tile must be above mobile fold');
         if(shot)await page.screenshot({path:shot+'-driver-menu-'+locale+'.png'});
         await page.locator('#homeDriver').tap();await page.locator('#driverName').fill('Driver');
@@ -25,7 +25,7 @@ test('Distinct tourist menu and avatar, independent local clothing/name, safe mo
         const regular=await page.evaluate(()=>({profile:JSON.stringify(loadDriver()),progress:JSON.stringify(campaignProgress),raw:localStorage.getItem(campaignStorageKey()),driverArt:$('#homeDriverArt').toDataURL(),difficulty}));assert.equal(regular.difficulty,'hard');
         await page.locator('#homeTourist').tap();assert.equal(await page.evaluate(()=>touristMode()),true);assert.equal(await page.locator('#homeTourist').getAttribute('aria-pressed'),'true');
         assert.match(await page.locator('#homeTouristTitle').innerText(),pl?/Wróć do trybu maszynisty/:/Back to driver mode/);assert.notEqual(await page.locator('#homeDriverArt').evaluate(c=>c.toDataURL()),regular.driverArt);
-        assert.equal(await page.locator('#homeWorkshop').isHidden(),true);assert.equal(await page.locator('#homeProfile').isHidden(),true);assert.equal(await page.locator('#homeGoogle').isHidden(),true);assert.equal(await page.locator('#homeCampaigns strong').innerText(),pl?'Mapa podróży':'Travel map');
+        assert.equal(await page.locator('#homeWorkshop').isHidden(),true);assert.equal(await page.locator('#homeMastery').isHidden(),true);assert.equal(await page.locator('#homeProfile').isHidden(),true);assert.equal(await page.locator('#homeGoogle').isHidden(),true);assert.equal(await page.locator('#homeCampaigns strong').innerText(),pl?'Mapa podróży':'Travel map');
         assert.equal(await page.evaluate(()=>JSON.stringify(campaignProgress)),regular.progress);assert.equal(await page.evaluate(()=>localStorage.getItem(campaignStorageKey())),regular.raw);
         await page.locator('#homeDriver').tap();assert.equal(await page.locator('#modalName').innerText(),pl?'Profil turysty':'Tourist profile');
         assert.equal(await page.locator('[data-uniform]').count(),5);assert.equal(await page.locator('[data-uniform]:enabled').count(),5);assert.equal(await page.locator('[data-uniform=pl-steam]').count(),0);

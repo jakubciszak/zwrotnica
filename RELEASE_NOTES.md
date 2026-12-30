@@ -1,5 +1,9 @@
-# Zwrotnica / Switchyard 0.9.10
+# Zwrotnica / Switchyard 0.9.11
 
-- Usprawnienia narzędzi testowych: oddzielny podgląd tras bez modyfikowania zapisanych postępów.
+- 11 rodzin wyzwań maszynisty, 33 medale i dwa kontrakty tygodniowe.
+- Przejeżdżaj trasy na 4× od startu, ruszaj przed czasem i zdobywaj medale za precyzję, objazdy i inne zadania.
+- Wyzwania prowadzą do odblokowanych, odpowiednich tras. Punkty mistrzostwa są lokalne; dotychczasowe waluty, zakupy i postępy pozostają bez zmian.
 
-- Improved route testing tools: separate route preview without modifying saved progress.
+- 11 driver challenge families, 33 medals and two weekly contracts.
+- Complete routes at 4× from departure, start early and earn medals for precision, detours and other objectives.
+- Replay eligible unlocked routes directly. Mastery points are local; existing currency, purchases and progress are preserved.
