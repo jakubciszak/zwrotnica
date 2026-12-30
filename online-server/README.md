@@ -72,9 +72,29 @@ The service uses a single SQLite database instance and additive tables.
 The implementation follows [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
 with signature and claim validation using Google's public JWKs.
 
+### Browser Google account sign-in (no manual code)
+
+- `POST /api/v1/auth/google/web-start` JSON `{}`, optional existing bearer,
+  requires the exact `Origin: https://jakubciszak.github.io` and returns
+  `{browserUrl,pollSecret,expiresIn:600}`. Save the polling secret in the
+  current tab and navigate to `browserUrl`. The one-time launch establishes
+  a secure HttpOnly SameSite=Lax cookie and redirects to Google with PKCE,
+  state and nonce. The existing provider callback and OpenID-only scope are unchanged.
+- A valid cookie-bound callback redirects with HTTP 303 to the fixed destination
+  `https://jakubciszak.github.io/zwrotnica/#google-return=<proof>`.
+  Cancellation or verification failure returns `#google-return=cancelled`.
+  Invalid browser requests never receive a proof or a redirect. No caller-supplied
+  return URL, Google or game token, or polling secret is placed in the fragment.
+- Strip the fragment from history immediately and finish with
+  `POST /api/v1/auth/google/finish` JSON `{pollSecret,proof}`. Both independently
+  generated secrets are required and the verified flow can be redeemed only once.
+  The legacy manual code and Android app-link paths retain their existing contract.
+  The new SQLite column is additive; web flows retain the prior proof-required flag
+  so rollback cannot make an already-verified web flow redeemable by poll alone.
+
 ### Android Google account sign-in (verified app links)
 
-Before shipping the Android build, serve the repository's `.well-known/assetlinks.json` **unchanged** at `https://switchyard.srv1201847.hstgr.cloud/.well-known/assetlinks.json` via the HTTPS reverse proxy. It must return HTTP 200 with `Content-Type: application/json`, without authentication or redirects. The Play app-signing and sideload fingerprints are intentionally both present. The existing Google OAuth web client and its exact HTTPS callback URL are unchanged; no additional OAuth scopes or client credentials are required. Deploy backend before the app. Preserve the existing browser flow for older clients and web users.
+Before shipping the Android build, serve the repository's `.well-known/assetlinks.json` **unchanged** at `https://switchyard.srv1201847.hstgr.cloud/.well-known/assetlinks.json` via the HTTPS reverse proxy. It must return HTTP 200 with `Content-Type: application/json`, without authentication or redirects. The Play app-signing and sideload fingerprints are intentionally both present. The existing Google OAuth web client and its exact HTTPS callback URL are unchanged; no additional OAuth scopes or client credentials are required. Deploy backend before the app. Preserve the existing manual browser flow for older clients.
 
 Device test after the file is live and Android app is installed:
 

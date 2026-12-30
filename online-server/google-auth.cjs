@@ -1,6 +1,8 @@
 'use strict';
 const {createHash,randomBytes,randomInt,createPublicKey,verify}=require('node:crypto');
 const PREFIX='/v1/auth/google';
+const WEB_ORIGIN='https://jakubciszak.github.io';
+const WEB_RETURN=WEB_ORIGIN+'/zwrotnica/#google-return=';
 const TTL=600000;
 const secret=()=>randomBytes(32).toString('base64url');
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -73,7 +75,15 @@ function createGoogleAuth({db,options,clock,body,auth,limited}){
     if(!st('PRAGMA table_info(google_flows)').all().some(column=>column.name==='native')){
         db.exec('ALTER TABLE google_flows ADD COLUMN native INTEGER NOT NULL DEFAULT 0');
     }
+    // A web flow also uses native=1 as the existing proof-required flag: even a
+    // rollback to the older server cannot redeem a verified web flow with poll alone.
+    if(!st('PRAGMA table_info(google_flows)').all().some(column=>column.name==='web')){
+        db.exec('ALTER TABLE google_flows ADD COLUMN web INTEGER NOT NULL DEFAULT 0');
+    }
     const config=googleConfig(options),google=config&&provider(config);
+    function webReturn(res,proof){
+        res.statusCode=303;res.setHeader('location',WEB_RETURN+proof);res.end();
+    }
     function page(res,status,message){
         res.statusCode=status;
         res.setHeader('content-type','text/plain; charset=utf-8');
@@ -112,13 +122,15 @@ function createGoogleAuth({db,options,clock,body,auth,limited}){
                 send(200,{loggedOut:true});return true;
             }
             if(!config)throw error(503,'google_disabled');
-            if([PREFIX+'/start',PREFIX+'/native-start'].includes(path)&&req.method==='POST'){
-                const native=path===PREFIX+'/native-start';
+            if([PREFIX+'/start',PREFIX+'/native-start',PREFIX+'/web-start'].includes(path)&&req.method==='POST'){
+                const web=path===PREFIX+'/web-start';
+                const native=path===PREFIX+'/native-start'||web;
+                if(web&&req.headers.origin!==WEB_ORIGIN)throw error(403,'origin_not_allowed');
                 if(limited('google-start:'+ip,8,now,600000))throw error(429,'rate_limited');
                 await body(req);
                 const player=req.headers.authorization!==undefined?auth(req,now).id:null;
                 const launch=secret(),pollSecret=secret(),state=secret(),verificationCode=String(randomInt(1000000)).padStart(6,'0');
-                st("INSERT INTO google_flows(poll_hash,launch_hash,state,nonce,verifier,code_hash,player,created,expires,status,native) VALUES (?,?,?,?,?,?,?,?,?,'new',?)").run(hash(pollSecret),hash(launch),state,secret(),secret(),native?'':hash(state+':'+verificationCode),player,time,time+TTL,native?1:0);
+                st("INSERT INTO google_flows(poll_hash,launch_hash,state,nonce,verifier,code_hash,player,created,expires,status,native,web) VALUES (?,?,?,?,?,?,?,?,?,'new',?,?)").run(hash(pollSecret),hash(launch),state,secret(),secret(),native?'':hash(state+':'+verificationCode),player,time,time+TTL,native?1:0,web?1:0);
                 send(200,{browserUrl:config.origin+'/api'+PREFIX+'/browser?launch='+launch,pollSecret,...(native?{}:{verificationCode}),expiresIn:TTL/1000});return true;
             }
             if(path===PREFIX+'/browser'&&req.method==='GET'){
@@ -168,14 +180,15 @@ function createGoogleAuth({db,options,clock,body,auth,limited}){
                     const proof=flow.native?secret():null;
                     const changed=st("UPDATE google_flows SET status='verified',sub=?,nonce='',verifier='',code_hash=? WHERE poll_hash=? AND expires>? AND status='exchanging'").run(sub,proof?hash(proof):'',flow.poll_hash,clock().getTime()).changes;
                     if(changed!==1)throw error(410,'google_expired');
+                    if(flow.web){webReturn(res,proof);return true;}
                     if(proof){res.statusCode=303;res.setHeader('location',config.origin+'/api'+PREFIX+'/app-return?proof='+proof);res.end();return true;}
                     page(res,200,'Sign-in verified. Return to Switchyard to finish. / Logowanie zweryfikowane. Wróć do Zwrotnicy.');
-                }catch{fail(flow);page(res,400,'Sign-in failed or cancelled. Return to Switchyard. / Logowanie nie powiodło się lub zostało anulowane. Wróć do Zwrotnicy.');}
+                }catch{fail(flow);if(flow.web){webReturn(res,'cancelled');return true;}page(res,400,'Sign-in failed or cancelled. Return to Switchyard. / Logowanie nie powiodło się lub zostało anulowane. Wróć do Zwrotnicy.');}
                 return true;
             }
             if(path===PREFIX+'/app-return'&&req.method==='GET'){
                 const proof=url.searchParams.get('proof');
-                if(!isSecret(proof)||!st("SELECT 1 FROM google_flows WHERE code_hash=? AND native=1 AND status='verified' AND expires>?").get(hash(proof),time)){page(res,400,'Link expired / Link wygasł');return true;}
+                if(!isSecret(proof)||!st("SELECT 1 FROM google_flows WHERE code_hash=? AND native=1 AND web=0 AND status='verified' AND expires>?").get(hash(proof),time)){page(res,400,'Link expired / Link wygasł');return true;}
                 res.statusCode=200;res.setHeader('content-type','text/html; charset=utf-8');
                 res.setHeader('content-security-policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
                 res.setHeader('x-frame-options','DENY');
