@@ -38,6 +38,8 @@ public class GameActivity extends Activity {
     private WebMessagePort nativePort;
     private String pendingProof;
     private boolean nativeReady;
+    private String pendingCoopInvite;
+    private boolean invitePageReady;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -47,6 +49,7 @@ public class GameActivity extends Activity {
             getWindow().setAttributes(p);
         }
         if (!isPlayGamesPilot()) acceptReturn(getIntent());
+        acceptCoopInvite(getIntent());
         game = new WebView(this);
         game.setBackgroundColor(Color.rgb(120, 207, 220));
         WebSettings settings = game.getSettings();
@@ -87,10 +90,15 @@ public class GameActivity extends Activity {
                 }
                 return !isLocal(uri) || !"/assets/index.html".equals(uri.getPath());
             }
+            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                invitePageReady = false;
+            }
             @Override public void onPageFinished(WebView view, String url) {
                 if (URL.equals(url) || (isPlayGamesPilot() && isPilotEntry(url))) {
                     if (!isPlayGamesPilot()) connectGoogleChannel();
                     onGamePageReady(view);
+                    invitePageReady = true;
+                    deliverCoopInvite();
                 }
                 Uri page = Uri.parse(url);
                 if (isLocal(page) && "/assets/index.html".equals(page.getPath())) publishReleaseFacts();
@@ -215,9 +223,27 @@ public class GameActivity extends Activity {
             nativePort.postMessage(new WebMessage("proof:" + proof));
         }
     }
+    private void acceptCoopInvite(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return;
+        Uri uri = intent.getData();
+        if (uri == null || !"https".equals(uri.getScheme())
+                || !"zwrotnica.miedzykodem.dev".equals(uri.getEncodedAuthority())
+                || !"/coop".equals(uri.getEncodedPath()) || uri.getEncodedFragment() != null
+                || uri.getEncodedQuery() == null || !uri.getEncodedQuery().matches("code=[0-9a-f]{16}")) return;
+        pendingCoopInvite = uri.getEncodedQuery().substring(5);
+        intent.setData(null);
+        deliverCoopInvite();
+    }
+    private void deliverCoopInvite() {
+        if (!invitePageReady || game == null || pendingCoopInvite == null
+                || !(URL.equals(game.getUrl()) || (isPlayGamesPilot() && isPilotEntry(game.getUrl())))) return;
+        String code = pendingCoopInvite; pendingCoopInvite = null;
+        game.postWebMessage(new WebMessage("switchyard-coop-invite:" + code), Uri.parse("https://" + HOST));
+    }
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (!isPlayGamesPilot()) acceptReturn(intent);
+        acceptCoopInvite(intent);
     }
     private static boolean isLocal(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) &&

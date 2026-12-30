@@ -24,7 +24,7 @@
     // storage. A copied link or a forged callback cannot attach a Google
     // identity to another user's game. No age or bearer token leaves the tab.
     function consumeWebReturn(){
-        if(!isWeb||!location.hash.startsWith('#google-return='))return null;
+        if(!isWeb||location.pathname==='/coop'||!location.hash.startsWith('#google-return='))return null;
         const proof=location.hash.slice('#google-return='.length);
         let saved=null;
         try{
@@ -62,6 +62,10 @@
     let pending=read(pendingKey,[]);if(!Array.isArray(pending))pending=[];
     let familySession=null,familyActive=false,familyPending=null;
     let coopSession=null,coopTimer=null,coopBusy=false,coopPollBusy=false,coopGeneration=0,coopRevision=0,coopNeedsSync=false,coopDirection=1;
+    const coopInviteOrigin='https://zwrotnica.miedzykodem.dev';
+    const coopInviteCode=value=>typeof value==='string'&&/^[0-9a-f]{16}$/.test(value);
+    const coopInviteURL=code=>coopInviteOrigin+'/coop?code='+code;
+    let pendingCoopInvite=null;
     const coopPortrait=matchMedia('(orientation: portrait)');
     let current=null,proof=null,dialog,heading,body,busy=false,flushing=null,lastStatus='',volatileProfile=false;
     const status=(pl,en)=>lastStatus=txt(pl,en);
@@ -212,6 +216,8 @@
         })().catch(e=>{if(allowed())cloudStatus(e.status===426?'Zaktualizuj aplikację lub serwer, by zsynchronizować kampanię':e.status===409?'Kopia zmieniła się – odśwież':'Kopia czeka na połączenie',e.status===426?'Update the app or server to sync your campaign':e.status===409?'Backup changed – refresh':'Backup waiting for connection');}).finally(()=>{cloudRunning=null;if(cloudDirty)cloudSchedule();});
         return cloudRunning;
     }
+    function progressResetReady(){return !cloudRunning&&!busy&&!googleFlow;}
+    function progressResetCommitted(){clearTimeout(cloudTimer);cloudTimer=null;cloudDirty=false;cloudConflicts={};cloudMessage='';cloudLabel();}
     function cloudStop(){clearTimeout(cloudTimer);cloudConflicts={};cloudMessage='';try{localStorage.removeItem(cloudKey)}catch{}cloudLabel();}
     async function resolveCloud(country,useCloud){
         const conflict=cloudConflicts[country];if(!cloudEnabled()||!conflict)return;
@@ -237,6 +243,7 @@
     function renderCloud(target){
         if(!profile?.googleSession)return;
         if(!cloudEnabled()){
+            if(read('switchyard:progress-reset:1',null)==='yes')target.append(note(txt('Postępy na urządzeniu zostały zresetowane. Włączenie kopii może przywrócić wcześniejsze postępy z chmury.','Device progress was reset. Enabling backup may restore your earlier cloud progress.')));
             target.append(note(txt('Zapisuj prywatnie na serwerze gry trasy, gwiazdki, punkty i warsztat, aby odzyskać je na innym urządzeniu po zalogowaniu przez Google. Imię i wygląd maszynisty pozostają lokalne.','Privately back up routes, stars, points and workshop purchases to the game server to restore them on another device after Google sign-in. Driver name and appearance stay local.')));
             target.append(button(txt('Włącz kopię kampanii','Enable campaign backup'),()=>work(async()=>{if(!write(cloudKey,profile.alias))throw Error('storage');await cloudSync();await load();}),true));return;
         }
@@ -319,7 +326,50 @@
     function button(label,fn,primary=false){const b=el('button',label,'sw-online-button'+(primary?' sw-online-primary':''));b.type='button';b.onclick=fn;return b;}
     function section(title){const e=el('section');e.append(el('h3',title));body.append(e);return e;}
     function note(value,cls=''){return el('p',value,'sw-online-note '+cls);}
-    function header(title=txt('Rozgrywka online','Online play')){stopCoop();body.replaceChildren();heading.textContent=title;dialog.scrollTop=0;}
+    function header(title=txt('Rozgrywka online','Online play')){
+        stopCoop();dialog.classList.remove('sw-family-lobby','sw-online-entry','sw-ranking-lobby','sw-coop-setup','sw-coop-room');body.replaceChildren();heading.textContent=title;dialog.scrollTop=0;
+    }
+    // Miniature station sign art uses the game's own pixel locomotives,
+    // scenery and rail sprites; it identifies modes without generic icons.
+    function modeArt(kind){
+        const c=make(88,54),g=ctx(c);c.className='sw-mode-art';c.setAttribute('aria-hidden','true');
+        box(g,'#263b50',0,0,88,54);box(g,'#78a5b8',2,2,84,29);box(g,'#9fb16b',2,31,84,21);
+        const rail=(y)=>{for(let x=2;x<86;x+=8)box(g,'#885f40',x,y,5,9);box(g,'#e1cf9d',2,y+2,84,2);box(g,'#e1cf9d',2,y+6,84,2);};
+        if(kind==='duel'){
+            rail(21);rail(42);g.drawImage(trainSprite(0,0),3,5,43,29);g.drawImage(trainSprite(0,1),44,25,40,27);
+            box(g,'#303a4b',64,4,19,14);box(g,'#e5ac50',67,7,5,8);box(g,'#74bee4',75,7,5,8);
+        }else if(kind==='coop'){
+            for(let i=0;i<3;i++){box(g,'#c7a86f',3+i*27,12,25,35);g.drawImage(track(i===1?0:5),3+i*27,16,25,25);}
+            box(g,'#57d2ff',3,45,38,5);box(g,'#ffcf52',43,45,42,5);
+            g.drawImage(trainSprite(0,0),4,5,42,28);g.drawImage(trainSprite(0,1),42,20,42,28);
+        }else{
+            rail(36);g.drawImage(trainSprite(0,0),2,17,50,33);
+            bevel(g,55,5,28,29,'#ffe7b0','#fff3d4','#c59b63','#243447',2);box(g,'#a6493c',57,7,24,7);
+            for(let y=17;y<30;y+=5)for(let x=60;x<79;x+=6)box(g,'#718b8d',x,y,3,3);
+            box(g,'#d7a24d',72,22,5,5);
+        }
+        box(g,'#1c2a3a',0,0,88,1);box(g,'#1c2a3a',0,53,88,1);return c;
+    }
+    function modeHeading(kind,title,description){
+        const row=el('div',undefined,'sw-mode-heading'),copy=el('div',undefined,'sw-mode-copy');
+        copy.append(el('h3',title));if(description)copy.append(note(description));
+        row.append(modeArt(kind),copy);return row;
+    }
+    function modeCard(kind,title,description,tag='article'){
+        const card=el(tag,undefined,'sw-mode-card sw-mode-'+kind);card.append(modeHeading(kind,title,description));return card;
+    }
+    function roomForm(title,fields,cls){
+        const panel=el('div',undefined,'sw-room-form '+cls);panel.append(el('h4',title),fields);return panel;
+    }
+    function roomSelects(row,level,diff){
+        const labels=[[level,txt('Plansza','Board')],[diff,txt('Trudność','Difficulty')]];
+        labels.forEach(([input,label])=>{const wrapper=el('label',label,'sw-room-field');input.replaceWith(wrapper);wrapper.append(input);});
+        row.classList.add('sw-create-fields');
+    }
+    function roomJoin(row){row.classList.add('sw-join-fields');}
+    function actionFooter(){
+        const footer=el('div',undefined,'sw-lobby-footer');body.append(footer);return footer;
+    }
     function clearGoogleFlow(){googleGeneration++;googleFlow=null;heldReturn=null;try{localStorage.removeItem(nativeKey)}catch{}try{if(isWeb)sessionStorage.removeItem(webKey)}catch{}}
     function close(starting=false){stopCoop();googleEntry=false;body?.querySelectorAll('.sw-age-fields input').forEach(input=>input.value='');clearGoogleFlow();if(dialog?.open)dialog.close();if(!starting)window.SwitchyardGame?.resume();}
     function makeDialog(){
@@ -345,7 +395,7 @@
     function displayError(e){body.prepend(note(message(e),'sw-online-error'));}
     async function work(fn){
         if(busy)return;busy=true;
-        try{await fn()}catch(e){displayError(e)}finally{busy=false;}
+        try{await fn()}catch(e){displayError(e)}finally{busy=false;if(pendingCoopInvite){const code=pendingCoopInvite;pendingCoopInvite=null;receiveCoopInvite(code);}}
     }
     async function reserve(config){
         if(!modern(config))return;
@@ -597,7 +647,7 @@
             else body.append(button(txt('Połącz ponownie','Reconnect'),()=>work(load),true));
             if(lastStatus)body.append(note(lastStatus));body.append(button(txt('Wróć do gry','Return to game'),()=>close()));return;
         }
-        header();body.append(button(txt('Graj bez konta – tryb rodzinny','Play without an account – family mode'),showFamilyIntro));body.append(note(txt('Twój pseudonim: ','Your alias: ')+profile.alias));
+        header();dialog.classList.add('sw-ranking-lobby');body.append(button(txt('Graj bez konta – tryb rodzinny','Play without an account – family mode'),showFamilyIntro));body.append(note(txt('Twój pseudonim: ','Your alias: ')+profile.alias));
         if(lastStatus)body.append(note(lastStatus,'sw-online-status'));
         if(volatileProfile)body.append(note(txt('To urządzenie blokuje zapis profilu. Profil będzie dostępny tylko w tej sesji.','This device blocks profile storage. The profile only lasts for this session.'),'sw-online-error'));
         const owned=pending.filter(item=>item?.token===profile.token).length;
@@ -660,8 +710,8 @@
         showLocalPrivacy();
     }
     function showFamilyIntro(){
-        header(txt('Tryb rodzinny online','Family online mode'));
-        body.append(note(txt('Wyzwanie dnia i prywatne pojedynki bez konta, czatu i rankingu publicznego. Kod przekazuj tylko osobie, którą znasz.','Daily challenge and private duels without an account, chat or public leaderboard. Share your code only with someone you know.')));
+        header(txt('Tryb rodzinny online','Family online mode'));dialog.classList.add('sw-online-entry');
+        const intro=el('div',undefined,'sw-lobby-intro');intro.append(modeHeading('coop',txt('Prywatna gra online','Private online play'),txt('Wyzwanie dnia, pojedynki i wspólna dyspozytornia. Bez konta, czatu i rankingu publicznego. Kod przekazuj tylko osobie, którą znasz.','Daily challenge, duels and shared dispatch. No account, chat or public leaderboard. Only share your code with someone you know.')));body.append(intro);
         body.append(note(txt('Pojedynek i wyniki są w pamięci serwera maksymalnie 2 godziny; nie zapisujemy profilu, imienia ani danych Google. Adres sieciowy służy chwilowo do ochrony przed nadużyciami.','A duel and its scores are held in server memory for up to 2 hours; no profile, name or Google details are saved. Network address is used temporarily to prevent abuse.')));
         body.append(button(txt('Rozpocznij grę online','Start online play'),()=>work(async()=>{familyActive=true;await loadFamily();}),true));
         body.append(button(txt('Wróć','Back'),()=>{familyActive=false;showAccess();}));
@@ -757,12 +807,25 @@
         let pane=document.getElementById('coopGame');
         if(!pane){
             pane=el('section');pane.id='coopGame';body.append(pane);
-            const title=el('h3',txt('Wspólna dyspozytornia','Shared dispatch'));pane.append(title);
-            const own=el('p');own.id='coopRoles';own.className='sw-online-note';pane.append(own);
+            const desk=el('div',undefined,'coop-desk'),top=el('div',undefined,'coop-room-status'),details=el('div',undefined,'coop-room-details');desk.append(top,details);pane.append(desk);
+            const title=el('h3',txt('Wspólna dyspozytornia','Shared dispatch'));title.className='coop-desk-title';top.append(title);
+            const own=el('p');own.id='coopRoles';own.className='sw-online-note';details.append(own);
             const code=el('input');code.value=room.code;code.readOnly=true;code.setAttribute('aria-label',txt('Kod kooperacji','Co-op code'));code.onclick=()=>code.select();
             const codeRow=el('div',undefined,'sw-online-actions');codeRow.id='coopCodeRow';codeRow.append(code,button(txt('Kopiuj','Copy'),async()=>{try{await navigator.clipboard.writeText(code.value);}catch{code.select();}}));pane.append(codeRow);
-            const status=el('p');status.id='coopState';status.setAttribute('role','status');pane.append(status);
-            const players=el('p');players.id='coopPlayers';pane.append(players);
+            const linkRow=el('div',undefined,'sw-online-actions');linkRow.id='coopLinkRow';
+            const link=el('input');link.value=coopInviteURL(room.code);link.readOnly=true;link.setAttribute('aria-label',txt('Link do kooperacji','Co-op invite link'));link.onclick=()=>link.select();
+            const copyLink=button(txt('Kopiuj link','Copy link'),async()=>{try{await navigator.clipboard.writeText(link.value);copyLink.textContent=txt('Skopiowano','Copied');}catch{link.focus();link.select();}});
+            linkRow.append(link,copyLink);pane.append(linkRow);
+            const status=el('p');status.id='coopState';status.setAttribute('role','status');top.append(status);
+            const players=el('div',undefined,'coop-roster');players.id='coopPlayers';
+            for(let n=1;n<=2;n++)players.append(el('span',undefined,'coop-player zone-'+n));
+            top.append(players);
+            // The invite code/link rows live together and disappear when the
+            // other player arrives. Leave their original handlers untouched.
+            const invite=el('div',undefined,'coop-invite');
+            invite.append(el('strong',txt('Zaproś znajomego','Invite a friend')));
+            for(const row of pane.querySelectorAll('#coopCodeRow,#coopLinkRow'))invite.append(row);
+            top.append(invite);
             const controls=el('div',undefined,'coop-controls');
             const ready=button(txt('Gotowy','Ready'),()=>coopAct('ready'),true);ready.id='coopReady';
             const pause=button(txt('Pauza','Pause'),()=>coopAct('pause'));pause.id='coopPause';
@@ -773,8 +836,8 @@
                 turn.setAttribute('aria-label',coopDirection===1?txt('Następny krótki obrót: w prawo','Next short turn: clockwise'):txt('Następny krótki obrót: w lewo','Next short turn: counter-clockwise'));
                 turn.setAttribute('aria-pressed',String(coopDirection===-1));
             }
-            controls.append(ready,depart,pause,turn);pane.append(controls);
-            const hint=el('small',txt('Dotknij: w prawo · przytrzymaj: w lewo','Tap: clockwise · hold: counter-clockwise'),'coop-hint');pane.append(hint);
+            controls.append(ready,depart,pause,turn);top.append(controls);
+            const hint=el('small',txt('Dotknij: w prawo · przytrzymaj: w lewo','Tap: clockwise · hold: counter-clockwise'),'coop-hint');details.append(hint);
             const wrap=el('div',undefined,'coop-board-wrap'),grid=el('div',undefined,'coop-board');grid.id='coopBoard';grid.setAttribute('role','group');grid.setAttribute('aria-label',txt('Wspólna plansza','Shared board'));
             for(let i=0;i<room.state.tiles.length;i++){
                 const v=room.state.tiles[i],owner=i%room.board.w<Math.ceil(room.board.w/2)?1:2;
@@ -795,17 +858,27 @@
             addStation(-1,room.board.start,0,true);
             for(const t of room.state.fleet){addStation(room.board.w,t.end,t.id);const canvas=coopCanvas(60,40);canvas.classList.add('coop-locomotive');canvas.dataset.trainId=String(t.id);canvas.hidden=true;grid.append(canvas);}
             wrap.append(grid);pane.append(wrap);
-            const legend=el('p');legend.id='coopTrains';pane.append(legend);
-            const outcome=el('p');outcome.id='coopResult';pane.append(outcome);
-            const notice=el('p');notice.id='coopNotice';notice.setAttribute('role','status');pane.append(notice);
-            pane.append(button(txt('Wróć do trybu rodzinnego','Back to family mode'),()=>work(loadFamily)));
-            pane.append(button(txt('Zakończ pokój dla obu graczy','End room for both players'),()=>work(async()=>{if(coopSession){await familyRequest('/coop/room','DELETE',undefined,coopSession.token);coopSession=null;}showCoop();})));
+            const legend=el('p');legend.id='coopTrains';details.append(legend);
+            const outcome=el('p');outcome.id='coopResult';details.append(outcome);
+            const notice=el('p');notice.id='coopNotice';notice.setAttribute('role','status');details.append(notice);
+            const footer=el('div',undefined,'coop-room-footer');
+            footer.append(button(txt('Wróć do trybu rodzinnego','Back to family mode'),()=>work(loadFamily)));
+            footer.append(button(txt('Zakończ pokój dla obu graczy','End room for both players'),()=>work(async()=>{if(coopSession){await familyRequest('/coop/room','DELETE',undefined,coopSession.token);coopSession=null;}showCoop();})));
+            details.append(footer);
         }
         coopLayout(room,pane);
         pane.querySelector('#coopCodeRow').hidden=room.players.length===2;
+        pane.querySelector('#coopLinkRow').hidden=room.players.length===2;
         const set=(id,value)=>{const node=document.getElementById(id);if(node.textContent!==value)node.textContent=value;};
+        pane.dataset.phase=room.phase;pane.dataset.mode=room.state.mode;
+        pane.querySelector('.coop-invite').hidden=room.players.length===2;
         set('coopState',coopText(room));
-        set('coopPlayers',[1,2].map(n=>txt('Gracz ','Player ')+n+(n===room.seat?txt(' (ty)',' (you)'):'')+': '+(room.players[n-1]?.present?(room.players[n-1]?.ready?txt('gotowy','ready'):txt('online','online')):txt('nieobecny','away'))).join(' · '));
+        for(const [i,chip] of [...pane.querySelectorAll('.coop-player')].entries()){
+            const n=i+1,player=room.players[i],state=player?.present?(player.ready?'ready':'online'):'away';
+            chip.dataset.playerState=state;chip.classList.toggle('is-you',n===room.seat);
+            const label=txt('Gracz ','Player ')+n+(n===room.seat?txt(' (ty)',' (you)'):'')+': '+(state==='ready'?txt('gotowy','ready'):state==='online'?txt('online','online'):txt('nieobecny','away'));
+            if(chip.textContent!==label)chip.textContent=label;
+        }
         for(const cell of pane.querySelectorAll('[data-coop-tile]')){
             const i=Number(cell.dataset.coopTile),v=room.state.tiles[i],owner=i%room.board.w<Math.ceil(room.board.w/2)?1:2;
             if(v>=0){cell.dataset.value=String(v);cell.disabled=coopBusy||coopNeedsSync||room.phase!=='active'||owner!==room.seat||room.state.occupied.includes(i);cell.classList.toggle('occupied',room.state.occupied.includes(i));cell.classList.toggle('switch',room.board.sw.includes(i));cell.setAttribute('aria-label',txt('Tor ','Track ')+(i+1)+' · '+txt('strefa ','zone ')+owner+(room.state.occupied.includes(i)?txt(' · zajęty',' · occupied'):'')+(room.board.sw.includes(i)?txt(' · rozjazd',' · switch'):''));}
@@ -817,6 +890,7 @@
         const ready=document.getElementById('coopReady'),pause=document.getElementById('coopPause'),depart=document.getElementById('coopDepart');
         ready.hidden=!['lobby','paused'].includes(room.phase);ready.disabled=coopBusy||coopNeedsSync||!!room.players[room.seat-1]?.ready;
         pause.hidden=room.phase!=='active';pause.disabled=coopBusy||coopNeedsSync;
+        document.getElementById('coopDirection').hidden=room.phase!=='active';
         depart.hidden=room.phase!=='active'||room.state.mode!=='count';depart.disabled=coopBusy||coopNeedsSync||!!room.players[room.seat-1]?.departReady;
         depart.textContent=txt('Odjazd ','Depart ')+room.players.filter(p=>p.departReady).length+'/2';
         set('coopTrains',room.state.fleet.map(t=>String.fromCharCode(65+t.id)+': '+(t.arrived?txt('na stacji','arrived'):txt('tory ','tracks ')+t.passed)).join(' · '));
@@ -842,10 +916,49 @@
         }catch(e){if(generation===coopGeneration){coopNeedsSync=true;coopNotice(coopError(e));}}
         finally{if(generation===coopGeneration){coopBusy=false;if(coopSession)renderCoop(coopSession);}}
     }
+    // Only explicit navigation to the exact invitation path or a validated native
+    // intent can enter co-op. An unrelated URL/hash/message cannot join a room.
+    function receiveCoopInvite(code){
+        if(!coopInviteCode(code))return;
+        if(busy){pendingCoopInvite=code;return;}
+        if(!dialog)makeDialog();
+        if(!dialog.open){window.SwitchyardGame?.pause();dialog.showModal();}
+        if(coopSession){
+            // Never replace a live seat or issue DELETE on an invitation. Restore
+            // our existing room (even if it is the target of the same invitation).
+            familyActive=true;googleEntry=false;
+            if(!document.getElementById('coopGame'))showCoop();
+            if(coopSession.code!==code&&!document.getElementById('coopInviteConflict')){const conflict=note(txt('Masz już aktywny pokój. Zakończ go świadomie, zanim otworzysz inne zaproszenie.','You already have an active room. End it explicitly before opening a different invitation.'),'sw-online-error');conflict.id='coopInviteConflict';conflict.setAttribute('role','status');document.querySelector('#coopGame .coop-room-status')?.append(conflict);}
+            return;
+        }
+        if(googleFlow){body.prepend(note(txt('Dokończ lub anuluj logowanie, a potem otwórz zaproszenie ponownie.','Finish or cancel sign-in, then reopen the invitation.'),'sw-online-error'));return;}
+        googleEntry=false;familyActive=true;
+        showCoop();
+        work(async()=>{
+            try{coopSession=await familyRequest('/coop/join','POST',{code});if(dialog.open)showCoop();}
+            catch(e){if(dialog.open)body.prepend(note(coopError(e),'sw-online-error'));}
+        });
+    }
+    function consumeCoopInvite(){
+        if(location.origin!==coopInviteOrigin||location.pathname!=='/coop')return;
+        const match=location.hash?null:/^\?code=([0-9a-f]{16})$/.exec(location.search);
+        // Clear the private room code from history before contacting the API.
+        try{history.replaceState(history.state,'','/');}catch{return;}
+        if(match){receiveCoopInvite(match[1]);return;}
+        if(!dialog)makeDialog();if(!dialog.open)dialog.showModal();
+        header(txt('Zaproszenie do kooperacji','Co-op invitation'));
+        body.append(note(txt('Nieprawidłowy link do pokoju. Poproś znajomego o nowe zaproszenie.','Invalid room link. Ask your friend for a new invitation.'),'sw-online-error'));
+    }
     function showCoop(){
         if(!familyActive)return showFamilyIntro();
-        header(txt('Kooperacja na żywo','Live co-op'));dialog.classList.add('sw-coop-dialog');
-        if(!coopSession)body.append(note(txt('Prywatna gra na jednej planszy, po zaproszeniu. Obie osoby rozwiązują wspólną trasę na swoich urządzeniach. Bez konta, czatu i publicznego rankingu. Pokój wygasa po 2 godzinach; nie zapisujemy go na dysku.','Private invite-only play on one shared board. Both players solve the route on their own devices. No account, chat or public rankings. Room expires after two hours and is not saved to disk.')));
+        header(txt('Kooperacja na żywo','Live co-op'));dialog.classList.add('sw-coop-dialog',coopSession?'sw-coop-room':'sw-coop-setup');
+        if(!coopSession){
+            const intro=el('div',undefined,'sw-lobby-intro sw-coop-intro');
+            intro.append(modeHeading('coop',txt('Wspólna dyspozytornia','Shared dispatch'),txt('Podzielcie się strefami torów. Na dwóch urządzeniach rozwiązujecie tę samą trasę w czasie rzeczywistym.','Split the track zones. Solve the same route together on two devices in real time.')));
+            intro.append(el('span',txt('2 graczy · prywatny pokój','2 players · private room'),'sw-lobby-badge'));
+            intro.append(note(txt('Bez konta, czatu i publicznego rankingu. Pokój wygasa po 2 godzinach; nie zapisujemy go na dysku. Kod udostępniaj tylko znanej osobie.','No account, chat or public rankings. Room expires after two hours and is not saved to disk. Share your code only with someone you know.')));
+            body.append(intro);
+        }
         if(coopSession){
             coopDirection=1;renderCoop(coopSession);coopTimer=setInterval(coopPoll,800);coopPoll();return;
         }
@@ -853,9 +966,9 @@
         for(let i=0;i<=7;i++){const o=el('option',txt('Poziom ','Level ')+(i+1));o.value=String(i);level.append(o);}level.value='3';
         const diff=el('select');diff.setAttribute('aria-label',txt('Trudność kooperacji','Co-op difficulty'));
         for(const [id,pl] of [['easy','Łatwy'],['normal','Normalny'],['hard','Trudny']]){const o=el('option',txt(pl,id));o.value=id;diff.append(o);}diff.value='easy';
-        const setup=el('div',undefined,'sw-online-actions');setup.append(level,diff,button(txt('Nowy pokój kooperacji','New co-op room'),()=>work(async()=>{coopSession=await familyRequest('/coop/create','POST',{level:Number(level.value),difficulty:diff.value});if(dialog.open)showCoop();}),true));body.append(setup);
+        const setup=el('div',undefined,'sw-online-actions');setup.append(level,diff,button(txt('Nowy pokój kooperacji','New co-op room'),()=>work(async()=>{coopSession=await familyRequest('/coop/create','POST',{level:Number(level.value),difficulty:diff.value});if(dialog.open)showCoop();}),true));const forms=el('div',undefined,'sw-coop-forms');body.append(forms);forms.append(roomForm(txt('Utwórz pokój','Create a room'),setup,'sw-create-form'));roomSelects(setup,level,diff);
         const code=el('input');code.placeholder=txt('Kod zaproszenia do kooperacji','Co-op invitation code');code.maxLength=16;code.autocapitalize='none';code.spellcheck=false;code.setAttribute('aria-label',code.placeholder);
-        const join=el('div',undefined,'sw-online-actions');join.append(code,button(txt('Dołącz do kooperacji','Join co-op'),()=>work(async()=>{coopSession=await familyRequest('/coop/join','POST',{code:code.value.trim().toLowerCase()});if(dialog.open)showCoop();})));body.append(join);
+        const join=el('div',undefined,'sw-online-actions');join.append(code,button(txt('Dołącz do kooperacji','Join co-op'),()=>work(async()=>{coopSession=await familyRequest('/coop/join','POST',{code:code.value.trim().toLowerCase()});if(dialog.open)showCoop();})));forms.append(roomForm(txt('Dołącz do znajomego','Join a friend'),join,'sw-join-form'));roomJoin(join);
         body.append(button(txt('Wróć do trybu rodzinnego','Back to family mode'),()=>work(loadFamily)));
     }
     async function loadFamily(){
@@ -877,15 +990,22 @@
             }catch(e){if(e.status===404){familySession=null;familyPending=null;}else body.append(note(message(e),'sw-online-error'));}
         }
         if(!familyActive||!dialog.open)return;
-        body.append(note(familyOnlyPilot?txt('Zagraj w wyzwanie dnia lub zaproś znajomego do pojedynku albo kooperacji. Rozgrywki są prywatne, bez czatu i publicznego rankingu.','Play the daily challenge or invite a friend to a duel or co-op. Matches are private, with no chat or public leaderboard.'):txt('Bez konta · wyłącznie ty i zaproszona osoba. Nie ma publicznych wyników ani rozmów.','No account · only you and the invited person. No public scores or messaging.')));
-        if(familyOnlyPilot)body.append(note(txt('Kod udostępniaj tylko znanym osobom. Serwer przechowuje sesję i wyniki w pamięci do 2 godzin, bez danych Google; adres IP służy chwilowo do ochrony przed nadużyciami.','Share codes only with people you know. The server holds sessions and scores in memory for up to 2 hours, without Google data; IP addresses are temporarily used to prevent abuse.')));
+        dialog.classList.add('sw-family-lobby');
+        const intro=el('div',undefined,'sw-lobby-intro');
+        intro.append(el('strong',txt('Wybierz swoją trasę','Choose your track')),el('span',txt('Bez konta • Prywatnie','No account • Private'),'sw-lobby-badge'));
+        intro.append(note(txt('Wyzwanie dnia, pojedynek ze znajomym lub wspólna dyspozytornia. Bez czatu i publicznego rankingu.','Daily challenge, a duel with a friend, or shared dispatch. No chat or public leaderboard.')));
+        if(familyOnlyPilot)intro.append(note(txt('Kody udostępniaj tylko znanym osobom. Sesje i wyniki są w pamięci serwera do 2 godzin, bez danych Google. IP służy chwilowo do ograniczania nadużyć.','Share codes only with people you know. Sessions and scores stay in server memory for up to 2 hours, without Google data. IP is used temporarily to prevent abuse.')));
+        body.append(intro);
         if(lastStatus)body.append(note(lastStatus,'sw-online-status'));
-        const d=section(txt('Wyzwanie dnia','Daily challenge'));
+        const modes=el('div',undefined,'sw-mode-grid');body.append(modes);
+        const d=modeCard('daily',txt('Wyzwanie dnia','Daily challenge'),txt('Jedna plansza. Codziennie nowe wyzwanie.','One board. A new challenge every day.'),'section');modes.append(d);
         if(daily)d.append(note(daily.date+' UTC · '+txt('plansza ','board ')+(daily.config.level+1)));
         d.append(note(txt('Ta sama plansza dla wszystkich. Wynik nie jest wysyłany.','Same board for everyone. Your score is not uploaded.')));
         if(daily&&(daily.config.rules??1)<2)d.append(note(txt('Starsza punktacja: mniej ruchów rozstrzyga remis.','Legacy scoring: fewer moves break ties.')));
         d.append(button(txt('Zagraj wyzwanie dnia','Play daily challenge'),()=>daily?start(daily.config):work(async()=>{const result=await familyRequest('/daily');if(dialog.open)await launch(result.config);}),true));
-        const f=section(txt('Prywatny pojedynek','Private duel'));
+        const co=modeCard('coop',txt('Kooperacja na żywo','Live co-op'),txt('Jedna plansza i dwie strefy. Wspólnie doprowadźcie skład do stacji.','One board, two zones. Work together to reach the station.'));
+        co.append(el('span',txt('2 graczy · na żywo','2 players · live'),'sw-mode-meta'),button(coopSession?txt('Wróć do kooperacji','Return to co-op'):txt('Kooperacja na żywo','Live co-op'),showCoop,true));modes.append(co);
+        const f=modeCard('duel',txt('Prywatny pojedynek','Private duel'),txt('Zagrajcie na tej samej planszy i porównajcie wyniki. Każdy we własnym tempie.','Play the same board and compare results. Each at your own pace.'),'section');modes.append(f);
         if(familySession){
             const room=familySession,cfg=room.config,card=el('div',undefined,'sw-online-duel');
             card.append(note(txt('Poziom ','Level ')+(cfg.level+1)+' · '+txt('Gracz ','Player ')+room.seat));
@@ -903,15 +1023,16 @@
             for(let i=0;i<20;i++){const o=el('option',txt('Poziom ','Level ')+(i+1));o.value=String(i);level.append(o)}level.value='3';
             const diff=el('select');diff.setAttribute('aria-label',txt('Trudność pojedynku','Duel difficulty'));
             for(const [id,pl] of [['easy','Łatwy'],['normal','Normalny'],['hard','Trudny']]){const o=el('option',txt(pl,id[0].toUpperCase()+id.slice(1)));o.value=id;diff.append(o)}diff.value='normal';
-            const setup=el('div',undefined,'sw-online-actions');setup.append(level,diff,button(txt('Nowy pojedynek','New duel'),()=>work(async()=>{familySession=await familyRequest('/create','POST',{level:Number(level.value),difficulty:diff.value});await loadFamily();}),true));f.append(setup);
+            const setup=el('div',undefined,'sw-online-actions');setup.append(level,diff,button(txt('Nowy pojedynek','New duel'),()=>work(async()=>{familySession=await familyRequest('/create','POST',{level:Number(level.value),difficulty:diff.value});await loadFamily();}),true));f.append(roomForm(txt('Utwórz nowy pojedynek','Create a new duel'),setup,'sw-create-form'));roomSelects(setup,level,diff);
             const code=el('input');code.placeholder=txt('Kod zaproszenia','Invitation code');code.maxLength=16;code.autocapitalize='none';code.spellcheck=false;code.setAttribute('aria-label',code.placeholder);
-            const join=el('div',undefined,'sw-online-actions');join.append(code,button(txt('Dołącz','Join'),()=>work(async()=>{const value=code.value.trim().toLowerCase();if(!/^[a-f0-9]{16}$/.test(value)){f.append(note(txt('Kod ma 16 znaków: cyfry i litery a–f.','Code has 16 characters: digits and a–f.'),'sw-online-error'));return;}familySession=await familyRequest('/join','POST',{code:value});await loadFamily();})));f.append(join);
+            const join=el('div',undefined,'sw-online-actions');join.append(code,button(txt('Dołącz','Join'),()=>work(async()=>{const value=code.value.trim().toLowerCase();if(!/^[a-f0-9]{16}$/.test(value)){f.append(note(txt('Kod ma 16 znaków: cyfry i litery a–f.','Code has 16 characters: digits and a–f.'),'sw-online-error'));return;}familySession=await familyRequest('/join','POST',{code:value});await loadFamily();})));f.append(roomForm(txt('Masz kod zaproszenia?','Have an invitation code?'),join,'sw-join-form'));roomJoin(join);
         }
-        body.append(button(coopSession?txt('Wróć do kooperacji','Return to co-op'):txt('Kooperacja na żywo','Live co-op'),showCoop,true));
-        body.append(note(txt('Dostęp do sesji znika po zamknięciu aplikacji, restarcie serwera lub upływie 2 godzin. Możesz też zakończyć pojedynek wcześniej.','Access to your session is lost when the app closes, the server restarts or 2 hours pass. You can also end the duel earlier.')));
-        if(adult())body.append(button(txt('Ranking i profil Google','Rankings and Google profile'),()=>{familyActive=false;showAccess();}));
-        if(familyOnlyPilot)body.append(button(txt('Prywatność i usunięcie danych','Privacy and deleting data'),showLocalPrivacy));
-        body.append(button(txt('Wróć do gry','Return to game'),()=>close()));
+        const footer=actionFooter();
+        footer.append(note(txt('Sesje wygasają po zamknięciu aplikacji, restarcie serwera lub po 2 godzinach. Możesz zakończyć pokój wcześniej.','Sessions expire when the app closes, the server restarts or after 2 hours. You can end a room earlier.')));
+        const actions=el('div',undefined,'sw-footer-actions');
+        if(adult())actions.append(button(txt('Ranking i profil Google','Rankings and Google profile'),()=>{familyActive=false;showAccess();}));
+        if(familyOnlyPilot)actions.append(button(txt('Prywatność i usunięcie danych','Privacy and deleting data'),showLocalPrivacy));
+        actions.append(button(txt('Wróć do gry','Return to game'),()=>close()));footer.append(actions);
     }
     function showOffline(){
         header(txt('Graj bez konta','Play without an account'));
@@ -924,11 +1045,13 @@
     // Account-backed ranking and Google OpenID still use a neutral local adult
     // declaration; the choice does not preselect or advertise either outcome.
     function showWebEntry(){
-        header(txt('Graj online','Play online'));
-        body.append(button(txt('Tryb rodzinny online','Family online mode'),showFamilyIntro,true));
-        body.append(button(txt('Ranking i profil Google','Rankings and Google profile'),showWebAgeChoice));
-        body.append(button(txt('Prywatność i usunięcie danych','Privacy and deleting data'),showLocalPrivacy));
-        body.append(button(txt('Wróć do gry','Return to game'),()=>close()));
+        header(txt('Graj online','Play online'));dialog.classList.add('sw-online-entry');
+        const family=modeCard('coop',txt('Graj ze znajomymi','Play with friends'),txt('Wyzwanie dnia, prywatny pojedynek lub wspólna plansza. Bez konta.','Daily challenge, private duel or shared board. No account needed.'));
+        family.append(button(txt('Tryb rodzinny online','Family online mode'),showFamilyIntro,true));
+        const ranking=modeCard('daily',txt('Wyniki i zapis kampanii','Scores and campaign save'),txt('Opcjonalny profil online, rankingi i kopia kampanii przez Google.','Optional online profile, rankings and Google campaign backup.'));
+        ranking.append(button(txt('Ranking i profil Google','Rankings and Google profile'),showWebAgeChoice));
+        body.append(family,ranking);
+        const footer=actionFooter();footer.append(button(txt('Prywatność i usunięcie danych','Privacy and deleting data'),showLocalPrivacy),button(txt('Wróć do gry','Return to game'),()=>close()));
     }
     function showWebAgeChoice(){
         header(txt('Wybór kategorii','Choose age group'));
@@ -999,6 +1122,11 @@
         body.append(button(txt('Anuluj','Cancel'),googleBack));
         work(googleFinish);
     }
+    document.addEventListener('DOMContentLoaded',consumeCoopInvite,{once:true});
+    window.addEventListener('message',event=>{
+        if(location.origin!=='https://appassets.androidplatform.net'||event.source!==null||typeof event.data!=='string'||!event.data.startsWith('switchyard-coop-invite:'))return;
+        receiveCoopInvite(event.data.slice('switchyard-coop-invite:'.length));
+    });
     if(webReturn)document.addEventListener('DOMContentLoaded',finishWebReturn,{once:true});
     // A user-pasted or replayed fragment in a running document must never
     // initiate a network request. Legitimate OAuth returns via navigation
@@ -1014,5 +1142,5 @@
     });
     window.addEventListener('online',cloudSchedule);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)cloudSchedule();});
-    window.SwitchyardOnline={open,openGoogle:()=>open(true),openPrivacy,cloudLabel,campaignChanged:cloudSchedule,externalAllowed:adult,closeIfOpen:()=>{if(!dialog?.open)return false;close();return true;},board,begin,leave,restart,racePulse,active:()=>current!==null,config:()=>current?{...current}:null,rotate:(i,sign)=>action({i,sign}),depart:()=>action({depart:true}),tick,finish,status:()=>lastStatus};
+    window.SwitchyardOnline={progressResetReady,progressResetCommitted,open,openGoogle:()=>open(true),openPrivacy,cloudLabel,campaignChanged:cloudSchedule,externalAllowed:adult,closeIfOpen:()=>{if(!dialog?.open)return false;close();return true;},board,begin,leave,restart,racePulse,active:()=>current!==null,config:()=>current?{...current}:null,rotate:(i,sign)=>action({i,sign}),depart:()=>action({depart:true}),tick,finish,status:()=>lastStatus};
 })();

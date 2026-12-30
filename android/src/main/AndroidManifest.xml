@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="pl.zwrotnica.game" android:versionCode="38" android:versionName="0.9.7">
+    package="pl.zwrotnica.game" android:versionCode="39" android:versionName="0.9.8">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
     <application android:label="@string/app_name" android:icon="@drawable/ic_train"
@@ -19,6 +19,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="switchyard.srv1201847.hstgr.cloud"
                     android:path="/api/v1/auth/google/app-return" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="zwrotnica.miedzykodem.dev" android:path="/coop" />
             </intent-filter>
         </activity>
     </application>

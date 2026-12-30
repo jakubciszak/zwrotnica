@@ -61,6 +61,18 @@ test('Native return accepts only a verified exact HTTPS app link and targeted me
     const asset=JSON.parse(read('.well-known/assetlinks.json'))[0];assert.equal(asset.target.package_name,'pl.zwrotnica.game');assert.deepEqual(asset.relation,['delegate_permission/common.handle_all_urls']);assert.equal(asset.target.sha256_cert_fingerprints.length,2);
 });
 
+test('Co-op invitations are exact verified HTTPS app links for both variants with a targeted native bridge',()=>{
+    const java=read('android/src/main/java/pl/zwrotnica/game/GameActivity.java');
+    for(const path of ['android/src/main/AndroidManifest.xml','android/play-games-pilot/src/main/AndroidManifest.xml']){
+        const manifest=read(path);assert.match(manifest,/android:autoVerify="true"[\s\S]*?android:scheme="https" android:host="zwrotnica\.miedzykodem\.dev" android:path="\/coop"/);
+        assert.doesNotMatch(manifest,/android:host="zwrotnica\.miedzykodem\.dev"[^>]*(android:pathPrefix|android:pathPattern)/);
+    }
+    assert.match(java,/acceptCoopInvite\(getIntent\(\)\)/);assert.match(java,/acceptCoopInvite\(intent\)/);
+    assert.match(java,/"https"\.equals\(uri\.getScheme\(\)\)/);assert.match(java,/"zwrotnica\.miedzykodem\.dev"\.equals\(uri\.getEncodedAuthority\(\)\)/);
+    assert.match(java,/"\/coop"\.equals\(uri\.getEncodedPath\(\)\)/);assert.match(java,/uri\.getEncodedQuery\(\)\.matches\("code=\[0-9a-f\]\{16\}"\)/);
+    assert.match(java,/postWebMessage\(new WebMessage\("switchyard-coop-invite:" \+ code\), Uri.parse\("https:\/\/" \+ HOST\)\)/);assert.doesNotMatch(java,/addJavascriptInterface/);
+});
+
 test('Release history matches the Android package, and update links are Play only',()=>{
     const game=read('game.js'),manifest=read('android/src/main/AndroidManifest.xml'),android=read('android/src/main/java/pl/zwrotnica/game/GameActivity.java');
     const version=/android:versionCode="(\d+)" android:versionName="([^"]+)"/.exec(manifest);

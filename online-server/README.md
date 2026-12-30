@@ -298,3 +298,11 @@ docker run --rm --network none \
 ```
 
 No container rebuild or proxy reload is needed per content revision.
+
+### Private co-op invitation links
+
+The copied link is `https://zwrotnica.miedzykodem.dev/coop?code=<16 lowercase hex>`. It carries only the private, short-lived room invitation; seat capability, identity and Google details never appear in the link. The exact `/coop` route must serve the normal static game entry without an external redirect, stripping the query from the upstream request and using `Referrer-Policy: no-referrer` without logging the invitation. The game consumes the exact validated query once, cleans the browser URL, joins only that room and preserves any existing active seat. Ordinary page loads and malformed invite URLs never join a room. Both Android variants declare a verified exact `/coop` HTTPS app link; publish the same unchanged `.well-known/assetlinks.json` at the new host, then verify the domain association. The native Activity accepts only the exact HTTPS authority/path and single lowercase invitation field and delivers it to the local game via targeted WebView message, not a public JavaScript interface. No extra permissions, account access or backend routes are required.
+
+### Local progress reset
+
+Settings → Reset progress explicitly confirms a permanent reset on this device only. It starts every campaign and Tourist country again, clears classic results, local achievements, earned locomotives/uniforms, tokens, upgrades and viewed tutorial/curiosity state. The user's identity, avatars (starter driver uniform), preferences and prior recovery copies remain. No server API deletes or overwrites data for a reset. An active web/cloud or Play Games backup/recovery operation blocks confirmation until it completes. The device persists the sync pause before resetting, so neither a reload nor passive Google authentication restores progress automatically. Existing remote copies stay intact; if the player later explicitly enables/resumes synchronization or chooses recovery, the old copy may restore progress. A reset does not create another local recovery archive.

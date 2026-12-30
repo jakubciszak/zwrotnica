@@ -286,6 +286,7 @@
         else document.getElementById('content').innerHTML=buttons;
         const status=document.getElementById('pgsNotice');
         status.textContent=notice;
+        if(autoCapable&&syncPaused()&&localStorage.getItem('switchyard:progress-reset:1')===JSON.stringify('yes'))status.after(Object.assign(document.createElement('p'),{textContent:msg('Postępy na urządzeniu zostały zresetowane. Wznowienie może odzyskać wcześniejszą kopię z Google.','Device progress was reset. Resuming sync may restore your earlier Google save.')}));
         if(autoCapable){const toggle=document.createElement('button');toggle.className='key';toggle.id='pgsSyncPause';toggle.textContent=syncPaused()?msg('Wznów synchronizację','Resume sync'):msg('Wstrzymaj synchronizację','Pause sync');toggle.disabled=!!task;toggle.onclick=()=>{try{if(syncPaused()){localStorage.removeItem(pauseKey);autoFingerprint=null;}else localStorage.setItem(pauseKey,'yes');notice='';render();}catch{notice=msg('Nie udało się zmienić ustawienia.','Could not change preference.');render();}};status.after(toggle);}
         const state=legacyState();
         if(handoff&&!equal(handoff.before,state)){handoff=null;notice=msg('Ustawienie zmieniło się. Spróbuj ponownie.','The setting changed. Try again.');status.textContent=notice;}
@@ -374,6 +375,9 @@
         updateAuthUI();
         if(opened)render();
     });
+    // Shared settings reset must not race an in-flight native operation. The
+    // caller persists pauseKey before committing new empty campaign progress.
+    window.SwitchyardPlayGamesBackup={progressResetReady:()=>!task&&!opened&&!pending&&!discard&&!handoff,progressResetCommitted:()=>{autoFingerprint=null;autoStatus='';updateAuthUI();}};
     card.onclick=open;
     setInterval(()=>autoTick(),2000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoTick(true)});

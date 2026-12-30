@@ -78,3 +78,186 @@
   .sw-online-dialog.sw-coop-dialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;border-width:2px}
   .coop-board{width:min(100%,calc(max(160px,100dvh - 175px) * var(--coop-cols) / var(--coop-rows)))}
 }
+
+/* Station wayfinding. Use the same slate/enamel signs, brass trim and pixel
+   locomotive artwork as the main menu, with one visual hierarchy throughout
+   private rooms, ranking pages and account screens. */
+.sw-online-dialog{
+    --sw-bg:#24364a;--sw-panel:#1c2b3d;--sw-border:#627b91;--sw-text:#fff3d4;--sw-muted:#c4d6e2;--sw-gold:#ffcf6a;
+    width:min(94vw,640px);max-width:96vw;color:var(--sw-text);background:var(--sw-bg);border:3px solid #142233;border-radius:9px;
+    box-shadow:0 6px 0 #111c2c99,inset 0 2px #627b91; color-scheme:dark;padding-inline:clamp(10px,2.6vw,22px);
+}
+.sw-online-dialog::backdrop{background:#142333b5}
+.sw-online-dialog>.sw-online-heading{background:var(--sw-bg);border-color:#68849b;padding:8px 0;margin-bottom:10px}
+.sw-online-dialog h2{color:#ffe8b5;font-weight:900;letter-spacing:.015em;text-shadow:0 2px #172a3d}
+.sw-online-dialog h3,.sw-online-dialog h4{color:#ffe2a1}
+.sw-online-dialog .sw-online-note{color:var(--sw-muted);font-size:13px;font-weight:600;line-height:1.4}
+.sw-online-dialog .sw-online-error{color:#ffd2c5;background:#643c3f;padding:8px 10px;border:1px solid #d99586;border-radius:5px}
+.sw-online-dialog .sw-online-status{color:#b5f6d2}
+.sw-online-dialog section{border-top-color:#637b8e}
+.sw-online-dialog .sw-online-button,.sw-online-dialog input,.sw-online-dialog select{
+    border:1px solid #7790a3;border-radius:5px;color:var(--sw-text);background:#344f65;box-shadow:0 2px #152636,inset 0 1px #90a5b74d;
+    font-weight:800;min-height:44px;
+}
+.sw-online-dialog input,.sw-online-dialog select{background:#152638;box-shadow:none;font-weight:650;font-size:14px}
+.sw-online-dialog input::placeholder{color:#aac0cf;opacity:1}
+.sw-online-dialog .sw-online-primary{background:linear-gradient(#ffdb86,#edb552);color:#32282b;border-color:#78593a;box-shadow:0 3px #8e582d,inset 0 1px #fff3c9}
+.sw-online-dialog .sw-online-button:not(:disabled):hover{filter:brightness(1.13)}
+.sw-online-dialog .sw-online-button:focus-visible,.sw-online-dialog input:focus-visible,.sw-online-dialog select:focus-visible{
+    outline:3px solid #ffe6a4;outline-offset:2px
+}
+.sw-online-dialog .sw-online-close{background:#405870;color:#fff4d2;border-color:#7790a3;box-shadow:0 2px #172736}
+.sw-online-dialog .sw-online-duel{background:#162b3c;color:var(--sw-text);border-color:#688698}
+.sw-online-dialog .sw-online-winner{color:#c6ffdd}
+.sw-online-dialog .sw-online-own{background:#66552e;color:#fff4bf}
+.sw-online-dialog table{border-color:#647a8b;color:#edf4f5}
+.sw-online-dialog td,.sw-online-dialog th{border-color:#567084}
+.sw-online-dialog th{color:#ffe1a0}
+.sw-online-dialog .sw-google-code{background:#edb95e;color:#302826;border:1px solid #ffe0a2}
+.sw-online-dialog .sw-google-link{color:#ffe1a0;border-color:#e3ba69}
+.sw-online-dialog .sw-google-button{box-shadow:0 2px #172636}
+
+.sw-online-dialog .sw-lobby-intro{
+    margin:0 0 12px;padding:10px;border:1px solid #658195;border-left:4px solid #dfb35e;border-radius:6px;background:#1a2e3c;
+}
+.sw-lobby-intro>strong{display:inline-block;margin-right:8px;font-size:18px;color:#ffe8b5;line-height:1.2}
+.sw-lobby-badge,.sw-mode-meta{display:inline-block;font-size:11px;line-height:1.35;font-weight:850;letter-spacing:.02em;color:#bae8dc;border:1px solid #639888;background:#244f49;border-radius:4px;padding:4px 7px;margin:6px 0 0}
+.sw-online-dialog .sw-lobby-intro>.sw-online-note{margin:6px 0 0}
+.sw-online-dialog .sw-mode-grid{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"daily" "coop" "duel";gap:12px;align-items:start}
+.sw-mode-daily{grid-area:daily;--mode-edge:#d6a858}
+.sw-mode-duel{grid-area:duel;--mode-edge:#729bca}
+.sw-mode-coop{grid-area:coop;--mode-edge:#6fc3a2}
+.sw-online-dialog .sw-mode-card{
+    width:100%;min-width:0;margin:0;padding:12px;border:1px solid #647c90;border-top:3px solid var(--mode-edge,#d6a858);
+    border-radius:7px;background:linear-gradient(145deg,#2c4657,#1c2d40);box-shadow:0 3px #14243455;
+}
+.sw-online-dialog .sw-mode-heading{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:start;gap:12px;margin:0 0 8px;min-width:0}
+.sw-mode-art{width:78px;height:auto;image-rendering:pixelated;border:1px solid #172638;box-shadow:1px 2px #102234;border-radius:3px;background:#263947}
+.sw-online-dialog .sw-mode-heading h3{margin:0;color:#ffe8b5;font-size:18px;line-height:1.22}
+.sw-online-dialog .sw-mode-copy>.sw-online-note{margin:4px 0 0;font-size:12px}
+.sw-online-dialog .sw-mode-card>.sw-online-note{margin:7px 0;font-size:12px}
+.sw-online-dialog .sw-mode-card>.sw-online-button{width:100%;margin:7px 0 1px;min-height:46px}
+.sw-online-dialog .sw-mode-coop>.sw-online-primary{background:linear-gradient(#9bdfbe,#6ab899);color:#173a31;border-color:#527f71;box-shadow:0 3px #325b52,inset 0 1px #d1ffdf}
+.sw-online-dialog .sw-mode-meta{margin:0;color:#c2e9dd}
+.sw-online-dialog .sw-room-form{min-width:0;border:1px solid #638095;background:#182c3f;border-radius:5px;padding:9px;margin:10px 0 0}
+.sw-online-dialog .sw-room-form h4{margin:0 0 8px;font-size:14px;font-weight:900;text-align:left;color:#ffdfa1}
+.sw-online-dialog .sw-room-form .sw-create-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0;align-items:end}
+.sw-online-dialog .sw-create-fields>.sw-online-button{grid-column:1/-1;width:100%;margin:3px 0 0}
+.sw-room-field{display:flex;flex-direction:column;min-width:0;gap:3px;color:#c6d9e3;font-size:12px;font-weight:750}
+.sw-online-dialog .sw-room-field select{flex:0 0 auto;width:100%;height:44px;min-width:0;padding:7px}
+.sw-online-dialog .sw-room-form .sw-join-fields{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin:0}
+.sw-online-dialog .sw-join-fields input{width:100%;padding-inline:7px}
+.sw-online-dialog .sw-join-fields button{margin:0;padding-inline:10px}
+.sw-online-dialog .sw-coop-forms{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.sw-online-dialog .sw-coop-forms>.sw-room-form{margin:0}
+.sw-online-dialog .sw-lobby-footer{border-top:1px solid #637d93;margin:15px 0 0;padding-top:8px}
+.sw-online-dialog .sw-lobby-footer .sw-online-note{font-size:12px;line-height:1.4;margin:0 0 6px}
+.sw-footer-actions{display:flex;flex-wrap:wrap;gap:7px}
+.sw-footer-actions>.sw-online-button{flex:1;margin:0}
+.sw-online-dialog.sw-online-entry .sw-mode-card{margin-bottom:10px}
+.sw-online-dialog.sw-ranking-lobby section{border:1px solid #627f92;border-left:3px solid #d6a858;border-radius:6px;background:#1a2c3e;padding:12px;margin:12px 0}
+.sw-online-dialog.sw-ranking-lobby section h3{margin-bottom:8px}
+.sw-online-dialog.sw-coop-setup{width:min(94vw,720px);height:auto;max-height:92dvh;border:3px solid #142233;border-radius:9px;padding:0 12px 14px}
+@media(min-width:1000px){
+    .sw-online-dialog.sw-family-lobby,.web-responsive .sw-online-dialog.sw-family-lobby{width:min(92vw,1000px)}
+    .sw-online-dialog .sw-mode-grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-areas:"daily duel" "coop duel";gap:14px}
+    .sw-online-dialog .sw-coop-forms{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:350px){
+    .sw-online-dialog .sw-mode-card{padding:9px}
+    .sw-online-dialog .sw-mode-heading{grid-template-columns:62px minmax(0,1fr);gap:8px}
+    .sw-mode-art{width:62px}
+    .sw-online-dialog .sw-mode-heading h3{font-size:16px}
+    .sw-online-dialog .sw-room-form .sw-join-fields{grid-template-columns:minmax(0,1fr)}
+}
+
+/* The shared dispatch board owns the remaining viewport. In portrait the
+   state/controls are above and the compact legend/exit below; in landscape
+   a separate scrolling control desk is beside the board, not on top of it. */
+.sw-online-dialog.sw-coop-room[open]{
+    display:flex;flex-direction:column;width:min(98vw,1240px);max-width:98vw;height:min(96dvh,1080px);max-height:96dvh;
+    padding:0 12px 10px;overflow:hidden;border:3px solid #142233;border-radius:8px;
+}
+.sw-online-dialog.sw-coop-room>.sw-online-heading{flex-shrink:0;margin:0 0 7px;padding:5px 0}
+.sw-online-dialog.sw-coop-room>div:not(.sw-online-heading){display:flex;flex:1 1 0;min-width:0;min-height:0;overflow:hidden}
+.sw-online-dialog.sw-coop-room #coopGame{
+    display:grid;flex:1;min-width:0;min-height:0;width:100%;height:100%;padding:0 1px 3px;margin:0;border:0;
+    grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(210px,1fr) auto;
+    grid-template-areas:"status" "board" "details";gap:7px;overflow-y:auto;overscroll-behavior:contain;
+}
+.coop-desk{display:contents}
+.coop-room-status{grid-area:status;min-width:0;display:grid;gap:6px}
+.coop-room-details{grid-area:details;display:grid;min-width:0;gap:3px}
+#coopGame .coop-desk-title{color:#9db7c7;font-size:11px;letter-spacing:.11em;text-transform:uppercase;font-weight:900;margin:0}
+#coopGame #coopState{background:#172a3d;color:#ffe6ad;border:1px solid #678eaa;border-radius:5px;font-weight:850;font-size:14px;line-height:1.27;margin:0;padding:8px 9px}
+#coopGame[data-phase="active"][data-mode="count"] #coopState{color:#ffdc81;background:#4b402a;border-color:#d6aa59}
+#coopGame[data-phase="active"][data-mode="run"] #coopState{color:#c9fce1;background:#244d44;border-color:#76b493}
+#coopGame[data-phase="paused"] #coopState{color:#ffdca5;border-color:#e0a45f;background:#594231}
+#coopGame[data-phase="lost"] #coopState{color:#ffd2c8;border-color:#c18179;background:#663b40}
+#coopGame[data-phase="won"] #coopState{color:#e4ffeb;border-color:#9cdb9f;background:linear-gradient(120deg,#29634e,#285043);font-size:16px;padding:10px}
+#coopGame[data-phase="won"] #coopState::before{content:"★";color:#ffdf75;margin-right:8px}
+.coop-roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.coop-player{display:flex;align-items:center;gap:4px;line-height:1.22;color:#e5edf1;font-size:11px;font-weight:750;padding:6px 7px;background:#192a3b;border:1px solid #586f86;border-left:4px solid #57d2ff;border-radius:4px;overflow-wrap:anywhere;min-width:0}
+.coop-player.zone-2{border-left-color:#ffcf52}
+.coop-player.is-you{background:#304659}
+.coop-player::after{content:"";width:8px;height:8px;flex-shrink:0;border-radius:50%;background:#a8b6c5;margin-left:auto}
+.coop-player[data-player-state="ready"]::after{background:#83df99;box-shadow:0 0 4px #7ddd90}
+.coop-player[data-player-state="online"]::after{background:#8ad6ec}
+.coop-player[data-player-state="away"]::after{background:#b39786}
+.coop-invite{display:grid;min-width:0;padding:8px;background:#192c3d;border:1px solid #77a2a3;border-radius:5px;gap:5px}
+.coop-invite>strong{color:#ffdfa1;font-size:13px}
+.sw-online-dialog .coop-invite .sw-online-actions{margin:0;display:flex;flex-wrap:nowrap;gap:6px}
+.sw-online-dialog .coop-invite input{font-family:monospace;width:100%;min-width:0;padding:6px;font-size:12px}
+.sw-online-dialog .coop-invite button{flex:0 0 auto;margin:0;padding-inline:9px}
+#coopGame .coop-controls{display:flex;gap:6px;flex-wrap:nowrap;margin:0}
+#coopGame .coop-controls:not(:has(>button:not([hidden]))){display:none}
+#coopGame .coop-controls button{flex:1;min-width:0;min-height:44px;font-size:13px;margin:0;padding:7px 5px}
+#coopGame .coop-board-wrap{
+    grid-area:board;container-type:size;display:flex;justify-content:center;align-items:center;min-height:0;min-width:0;width:100%;height:100%;
+    border:0;padding:3px;box-shadow:none;background:transparent;
+}
+#coopGame .coop-board{
+    width:min(100%,calc((100dvh - 285px) * var(--coop-cols) / var(--coop-rows)));
+    width:min(100cqw,calc(100cqh * var(--coop-cols) / var(--coop-rows)));flex:none;
+    outline:2px solid #302631;
+    box-shadow:0 0 0 4px #c28f48,0 0 0 7px #62472d,0 4px 0 7px #2b2733;
+}
+#coopGame[data-phase="won"] .coop-board{box-shadow:0 0 0 4px #ffcf52,0 0 0 7px #8e6636,0 0 18px 6px #f7db9277}
+#coopGame .coop-cell.zone-1::after{box-shadow:inset 0 0 0 1px #32658c}
+#coopGame .coop-cell.zone-2::after{box-shadow:inset 0 0 0 1px #bc8e3c}
+#coopGame .coop-cell.owned::after{box-shadow:inset 0 0 0 2px #57d2ff}
+#coopGame .coop-cell.owned.zone-2::after{box-shadow:inset 0 0 0 2px #ffcf52}
+#coopGame .coop-cell.occupied::after{box-shadow:inset 0 0 0 3px #e54b44}
+#coopGame #coopRoles,#coopGame #coopTrains,#coopGame .coop-hint{margin:0;font-size:11px;line-height:1.28;color:#ccdae5;font-weight:650}
+#coopGame #coopTrains{color:#ffe3a2;font-size:12px}
+#coopGame #coopNotice:empty,#coopGame #coopResult:empty{display:none}
+#coopGame #coopNotice{color:#ffd0c4;background:#673e40;padding:7px;border-radius:5px;border:1px solid #c17d75;margin:0}
+#coopGame #coopResult{margin:0;padding:9px;border:1px solid #8dbc90;border-radius:5px;background:#244d40;color:#d4ffde;font-size:16px;font-weight:900;line-height:1.25}
+.coop-room-footer{display:flex;gap:5px;flex-wrap:wrap;margin:3px 0 0}
+#coopGame .coop-room-footer>.sw-online-button{flex:1;min-width:0;font-size:11px;line-height:1.2;padding:6px;margin:0;min-height:44px}
+#coopGame .coop-room-footer>.sw-online-button:last-child{background:#493f48;border-color:#9b7b7c;color:#ffe2d4}
+@media(orientation:portrait){
+    .sw-online-dialog.sw-coop-room[open]{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-width:2px;border-radius:0;padding-inline:9px}
+    #coopGame .coop-desk-title{display:none}
+}
+@media(orientation:landscape){
+    .sw-online-dialog.sw-coop-room #coopGame{
+        grid-template-columns:minmax(0,1fr) clamp(220px,32vw,350px);grid-template-rows:minmax(0,1fr);grid-template-areas:"board desk";gap:12px;overflow:hidden;
+    }
+    #coopGame .coop-desk{display:flex;flex-direction:column;min-height:0;min-width:0;grid-area:desk;gap:12px;overflow:auto;overscroll-behavior:contain;padding:7px;background:#1b2c3e;border:1px solid #5d768f;border-radius:6px}
+    #coopGame .coop-desk>*{flex-shrink:0}
+    #coopGame .coop-room-status{gap:7px}
+    #coopGame .coop-room-details{margin-top:auto;gap:6px}
+    #coopGame .coop-player{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:540px){
+    .sw-online-dialog.sw-coop-room[open]{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-width:2px;border-radius:0;padding:0 8px 6px}
+    .sw-online-dialog.sw-coop-room>.sw-online-heading{padding:2px 0;margin:0 0 4px}
+    .sw-online-dialog.sw-coop-room>.sw-online-heading h2{font-size:21px}
+    #coopGame .coop-desk{gap:6px}
+    #coopGame .coop-desk-title{display:none}
+    #coopGame .coop-room-details{gap:3px}
+}
+
+/* Keep invitation notices inside the dispatch desk, never a competing flex pane. */
+#coopGame #coopInviteConflict{margin:0;font-size:12px;line-height:1.35}
