@@ -39,6 +39,21 @@ test('Postcard manifest rejects unknown schema, regions, markup, URLs, traversal
     assert.equal(postcardWebpOK(bytes.subarray(0,bytes.length-1)),false);
     assert.throws(()=>checkAsset(bytes,'0'.repeat(64),bytes.length));
 });
+test('Exact old British postcard snapshot stays valid alongside the expanded catalog; arbitrary partial snapshots do not',()=>{
+    const full=example(),old=structuredClone(full);
+    for(const id of Object.keys(old.regions.gb))if(!['city','mountain','port'].includes(id)){
+        for(const [scene] of old.regions.gb[id].places)delete old.assets[scene];
+        delete old.regions.gb[id];
+    }
+    old.revision=digest(postcardRevisionPayload(old));
+    assert.ok(postcardManifestOK(old));
+    assert.deepEqual(checkManifest(Buffer.from(JSON.stringify(old))),old);
+    const partial=structuredClone(full),extra=Object.keys(full.regions.gb).find(id=>!['city','mountain','port'].includes(id));
+    assert.ok(extra);
+    for(const [scene] of partial.regions.gb[extra].places)delete partial.assets[scene];
+    delete partial.regions.gb[extra];partial.revision=digest(postcardRevisionPayload(partial));
+    assert.equal(postcardManifestOK(partial),false);
+});
 test('Content-only publication verifies all assets, is atomic and supports rollback; exact GET API serves no player data',{timeout:30000},async()=>{
     const root=fs.mkdtempSync(path.join(os.tmpdir(),'switchyard-postcard-test-'));
     const author=path.join(root,'author'),a=path.join(root,'a'),b=path.join(root,'b'),live=path.join(root,'live');

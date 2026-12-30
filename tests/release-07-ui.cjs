@@ -98,7 +98,7 @@ test('0.7 integration: legacy progress, real regional routes, new freight and sh
         for(const run of [port.first,port.replay]){assert.ok(run.manifest&&run.manual);assert.equal(run.before,0);assert.equal(run.mode,'won',JSON.stringify(run));assert.equal(run.bonus,run.want)}
         assert.equal(port.first.gain,port.first.reward+5*port.first.stars);assert.equal(port.replay.gain,0);assert.equal(port.replay.gold,port.first.gold);
         await page.evaluate(()=>showHome());await page.locator('#homeCountry').tap();await page.locator('[data-country="gb"]').tap();
-        assert.equal(await page.locator('#homeRoutes').innerText(),'0/24');assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),0);
+        assert.equal(await page.locator('#homeRoutes').innerText(),'0/88');assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),0);
         await page.locator('#homeCountry').tap();await page.locator('[data-country="pl"]').tap();assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),port.first.gold);
         await page.locator('#homeOnline').tap();await page.getByRole('heading',{name:'Play without an account'}).waitFor();
         assert.deepEqual(external,[]);assert.deepEqual(errors,[]);await context.close();

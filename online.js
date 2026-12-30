@@ -180,8 +180,8 @@
         cloudStatus('Synchronizuję…','Syncing…');
         cloudRunning=(async()=>{
             let wire=cloudCountries.some(c=>localCampaign(c)?.geometryVersion===3)?5:4,response;
-            try{response=await request('/v1/campaigns?format='+wire,'GET',undefined,owner);}
-            catch(e){if(wire!==4||e.status!==426)throw e;wire=5;response=await request('/v1/campaigns?format=5','GET',undefined,owner);}
+            try{response=await request('/v1/campaigns?format='+wire+'&catalog=gb2','GET',undefined,owner);}
+            catch(e){if(wire!==4||e.status!==426)throw e;wire=5;response=await request('/v1/campaigns?format=5&catalog=gb2','GET',undefined,owner);}
             const {campaigns,format}=response;
             if(format!==wire)throw {status:426};
             const geometry=wire===5?3:2;
@@ -196,13 +196,17 @@
                 if(entry&&!sameSave(remote,entry.save))throw Error('invalid_backup');
                 if(!local&&!remote)continue;
                 const merged=local&&remote?mergeCloudCampaign(country,local,remote):(local||remote);
-                if(!merged){conflicts[country]={local,remote,revision:entry.revision,wire};continue;}
+                if(!merged){conflicts[country]={local,remote,revision:entry.revision,wire,catalog:response.catalog};continue;}
                 if(!sameSave(merged,remote)){
+                    // Older servers validate only the original British catalogue.
+                    // Require explicit support before any British write, leaving
+                    // the local save and existing server revision untouched.
+                    if(country==='gb'&&response.catalog!=='gb2')throw {status:426};
                     // If we cannot safely apply the merge locally yet, defer
                     // both sides so a running attempt never changes worlds.
                     if(!sameSave(merged,local)&&country===gameCountry&&!window.SwitchyardGame?.cloudSafe?.()){deferred=true;continue;}
                     if(!sameSave(localCampaign(country,geometry),local)){deferred=true;continue;}
-                    const result=await request('/v1/campaigns/'+country+'?format='+wire,'POST',{revision:entry?.revision||0,save:merged},owner);
+                    const result=await request('/v1/campaigns/'+country+'?format='+wire+'&catalog=gb2','POST',{revision:entry?.revision||0,save:merged},owner);
                     if(!allowed())return;
                     if(result.revision!==(entry?.revision||0)+1)throw Error('invalid_revision');
                 }
@@ -228,14 +232,15 @@
         // touching the selected save. A stale revision can never overwrite it.
         if(!archive(country,useCloud?conflict.local:conflict.remote))throw Error('recovery_storage');
         if(useCloud){
-            const latest=await request('/v1/campaigns?format='+conflict.wire,'GET',undefined,owner);
+            const latest=await request('/v1/campaigns?format='+conflict.wire+'&catalog=gb2','GET',undefined,owner);
             if(latest.format!==conflict.wire)throw {status:426};
             if(profile?.token!==owner||!cloudEnabled())return;
             const entry=latest.campaigns?.[country];
             if(entry?.revision!==conflict.revision||!sameSave(entry.save,conflict.remote))throw {status:409};
             if(!applyCloud(country,conflict.remote,conflict.local))throw Error('local_changed');
         }else{
-            const result=await request('/v1/campaigns/'+country+'?format='+conflict.wire,'POST',{revision:conflict.revision,save:conflict.local},owner);
+            if(country==='gb'&&conflict.catalog!=='gb2')throw {status:426};
+            const result=await request('/v1/campaigns/'+country+'?format='+conflict.wire+'&catalog=gb2','POST',{revision:conflict.revision,save:conflict.local},owner);
             if(result.revision!==conflict.revision+1)throw Error('invalid_revision');
         }
         if(profile?.token===owner&&cloudEnabled()){delete cloudConflicts[country];await cloudSync();}

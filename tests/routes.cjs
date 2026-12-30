@@ -8,7 +8,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../levels.js'), 'utf8');
 const campaignSource = ['countries.js','international-locomotives.js','locomotives.js','campaigns.js'].map(x=>fs.readFileSync(path.join(__dirname,'..',x),'utf8')).join('\n');
-const {generateLevel, timetable, levels,allCampaignBoards,mountainBoards} = vm.runInNewContext(source + '\n' + campaignSource + '\n({generateLevel, timetable, levels,allCampaignBoards:countryList.flatMap(c=>{selectCampaignCountry(c.id);return campaignList.flatMap(c=>c.tiers.map((_,stage)=>campaignBoard(c.id,stage).board))}),mountainBoards:countryList.flatMap(country=>{selectCampaignCountry(country.id);return campaignList.filter(c=>["mountain","dolny-slask","bieszczady"].includes(c.id)).flatMap(c=>c.tiers.map((_,stage)=>campaignBoard(c.id,stage).board))})})');
+const {generateLevel, timetable, levels,allCampaignBoards,mountainBoards} = vm.runInNewContext(source + '\n' + campaignSource + '\n({generateLevel, timetable, levels,allCampaignBoards:countryList.flatMap(c=>{selectCampaignCountry(c.id);return campaignList.flatMap(c=>c.tiers.map((_,stage)=>campaignBoard(c.id,stage).board))}),mountainBoards:countryList.flatMap(country=>{selectCampaignCountry(country.id);return campaignList.filter(c=>regionalMountainMission(c.id)).flatMap(c=>c.tiers.map((_,stage)=>campaignBoard(c.id,stage).board))})})');
 
 function simulate({w, h, start, services, sw, grid, m, gate, detour, bonus}, long = false) {
     const rails = [...grid].map(Number);
@@ -125,16 +125,16 @@ test('All 20 stages produce different, solvable routes within the click target',
     }
 });
 
-test('All 136 campaign seeds satisfy every route and the exact click budget',()=>{
-    assert.equal(allCampaignBoards.length,136);
+test('All 200 campaign seeds satisfy every route and the exact click budget',()=>{
+    assert.equal(allCampaignBoards.length,200);
     for(const board of allCampaignBoards){
         const direct=simulate(board);
         if(board.detour)assert.ok(simulate(board,true)>direct);
     }
 });
 
-test('All 40 mountain missions provide a distinct mandatory detour',()=>{
-    assert.equal(mountainBoards.length,40);
+test('All 56 mountain missions provide a distinct mandatory detour',()=>{
+    assert.equal(mountainBoards.length,56);
     for(const board of mountainBoards){
         assert.ok(board.detour);
         const {train,marker}=board.detour,service=board.services[train];
@@ -152,9 +152,9 @@ test('24 independently salted saves preserve every route constraint and generate
         p.layoutSeed=(Math.imul(i+1,0x9e3779b9) ^ country.seeds[0])>>>0 || 1;
         return campaignList.flatMap(c=>c.tiers.map((_,stage)=>campaignBoard(c.id,stage,p)));
     }))`);
-    const seen=Array.from({length:136},()=>new Set());
+    const seen=Array.from({length:200},()=>new Set());
     for(const world of worlds){
-        assert.equal(world.length,136);
+        assert.equal(world.length,200);
         for(const [i,{level,board}] of world.entries()){
             const baseline=allCampaignBoards[i];
             assert.equal(board.w,baseline.w);assert.equal(board.h,baseline.h);

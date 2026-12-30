@@ -27,7 +27,7 @@ function clockwiseCost(board,alternate){
 }
 test('408 exact legacy board snapshots and migrated frontiers retain v1 geometry, keys, loops, stars and cloud identity',async()=>{
     const code=await source();
-    const snapshot=vm.runInNewContext(code+`\nJSON.stringify([1,729,4294967295].flatMap(layoutSeed=>countryList.flatMap(country=>{selectCampaignCountry(country.id);return campaignList.flatMap(c=>c.tiers.map((_,stage)=>campaignLoopBoard(campaignBoard(c.id,stage,{layoutSeed,legacyRouteCounts:{city:2}}).board))) })))`);
+    const snapshot=vm.runInNewContext(code+`\nJSON.stringify([1,729,4294967295].flatMap(layoutSeed=>countryList.flatMap(country=>{selectCampaignCountry(country.id);return (country.id==='gb'?campaignList.slice(0,3):campaignList).flatMap(c=>c.tiers.map((_,stage)=>campaignLoopBoard(campaignBoard(c.id,stage,{layoutSeed,legacyRouteCounts:{city:2}}).board))) })))`);
     // Golden digest generated from the unmodified stable 0.8.3 base 8da376f9.
     assert.equal(createHash('sha256').update(snapshot).digest('hex'),'9fb1d4e700298c62d882e71d04406be2355123d1d10948968b1620f2882ab158');
     const result=json(vm.runInNewContext(code+`\n(()=>{let preserved=0,newBoards=0;for(const country of countryList){selectCampaignCountry(country.id);const save=createCampaignProgress(null,3,1);save.layoutSeed=729;for(let i=0;i<8;i++)awardCampaign(save,'city',i,3,100+i);for(let i=0;i<3;i++)awardCampaign(save,'mountain',i,2,200+i);save.last={id:'classic',stage:4};const old=JSON.stringify(save.routes),migrated=createCampaignProgress(save),round=createCampaignProgress(JSON.parse(JSON.stringify(migrated)));
@@ -37,12 +37,12 @@ test('408 exact legacy board snapshots and migrated frontiers retain v1 geometry
     }return {preserved,newBoards}})()`));
     assert.equal(result.preserved,36);assert.ok(result.newBoards>60,result.newBoards);
 });
-test('24 fresh worlds: 3264 authored routes keep original difficulty and solvability, varied detours and regional tasks',async()=>{
+test('24 fresh worlds: 4800 authored routes keep original difficulty and solvability, varied detours and regional tasks',async()=>{
     const cases=vm.runInNewContext(await source()+`\n(()=>{const found=[];for(let i=1;i<=24;i++)for(const country of countryList){selectCampaignCountry(country.id);const save=createCampaignProgress(null);save.layoutSeed=i*7919;for(const c of campaignList)for(let stage=0;stage<8;stage++){
-        const board=campaignBoard(c.id,stage,save).board,old=legacyCampaignBoard(c.id,stage,save).board,expanded=campaignLoopBoard(board),task=campaignOperation(expanded,c.id,stage),oldTask=campaignOperation(campaignLoopBoard(old),c.id,stage),mountain=['mountain','dolny-slask','bieszczady'].includes(c.id);const reference=campaignScoreReference(expanded,timetable(c.tiers[stage],'normal').limit,{mountain,operation:task});found.push({board,expanded,old,task,oldTask,reference,mountain,expectedTask:campaignOperationKind(c.id,stage)});
+        const board=campaignBoard(c.id,stage,save).board,old=legacyCampaignBoard(c.id,stage,save).board,expanded=campaignLoopBoard(board),task=campaignOperation(expanded,c.id,stage),oldTask=campaignOperation(campaignLoopBoard(old),c.id,stage),mountain=regionalMountainMission(c.id);const reference=campaignScoreReference(expanded,timetable(c.tiers[stage],'normal').limit,{mountain,operation:task});found.push({board,expanded,old,task,oldTask,reference,mountain,expectedTask:campaignOperationKind(c.id,stage)});
         if(JSON.stringify(board)!==JSON.stringify(campaignBoard(c.id,stage,createCampaignProgress(save)).board))throw Error('unstable board');
     }}return found})()`);
-    assert.equal(cases.length,3264);
+    assert.equal(cases.length,4800);
     const distribution={},taskTypes=new Set();let gates=0,mountains=0,steps=0;
     for(const {board,expanded,old,task,oldTask,reference,mountain,expectedTask} of cases){
         assert.equal(board.m,old.m);assert.equal(board.w,old.w);assert.equal(board.h,old.h);assert.equal(board.services.length,old.services.length);assert.equal(!!board.gate,!!old.gate);assert.equal(!!board.gate?.loop,!!old.gate?.loop);assert.equal(!!board.detour,!!old.detour);assert.equal(board.bonus!==null,old.bonus!==null);
@@ -64,7 +64,7 @@ test('24 fresh worlds: 3264 authored routes keep original difficulty and solvabi
         if(mountain){mountains++;assert.ok(reference.target>=board.m+2);}
     }
     const loop=(distribution['loop-rectangular']||0)+(distribution['loop-stepped']||0),total=Object.values(distribution).reduce((a,b)=>a+b,0);
-    assert.ok(loop/total>.25&&loop/total<.45,JSON.stringify(distribution));assert.ok(Object.values(distribution).every(n=>n>300),JSON.stringify(distribution));assert.ok(steps>1000&&mountains===960&&gates>500);assert.deepEqual([...taskTypes].sort(),['cargo','crossing','station']);
+    assert.ok(loop/total>.25&&loop/total<.45,JSON.stringify(distribution));assert.ok(Object.values(distribution).every(n=>n>300),JSON.stringify(distribution));assert.ok(steps>1000&&mountains===1344&&gates>500);assert.deepEqual([...taskTypes].sort(),['cargo','crossing','station']);
     console.log('Geometry distribution',distribution);
 });
 test('Actual mobile mountain entry: varied branch-only and stepped loops have truthful controls, required stops and stable retry/reload, PL/EN',{timeout:90000},async()=>{
@@ -76,6 +76,7 @@ test('Actual mobile mountain entry: varied branch-only and stepped loops have tr
         await page.evaluate(wantLoop=>{for(let i=0;i<8;i++)awardCampaign(campaignProgress,'city',i,3,100);for(let seed=1;seed<1000;seed++){campaignProgress.layoutSeed=seed;const b=campaignLoopBoard(campaignBoard('mountain',0,campaignProgress).board);if(!!b.optionalLoop===wantLoop&&b.detour.shape==='stepped')break;}saveCampaignProgress(campaignProgress)},wantLoop);
         await page.locator('#homeCampaigns').tap();await page.locator('[data-campaign=mountain]').tap();await page.locator('[data-stage="0"]').tap();
         await page.locator('#postcard-play').tap();
+        if(await page.locator('#route-play').isVisible())await page.locator('#route-play').tap();
         assert.equal(await page.evaluate(()=>!!l.optionalLoop),wantLoop);assert.equal(await page.evaluate(()=>l.detour.shape),'stepped');
         const board=await page.evaluate(()=>l);assert.equal(board.sw[board.detour.left].length,wantLoop?3:2);
         assert.match(await page.locator('#objective').innerText(),locale==='pl-PL'?/Wymagany objazd/:/Required detour/);

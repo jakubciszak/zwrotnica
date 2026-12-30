@@ -179,11 +179,108 @@ const internationalCountryMaps=Object.freeze({
         "y": 216.52,
         "number": 3,
         "labelPosition": "left"
+      },
+      {
+        "city": "Truro",
+        "longitude": -5.064,
+        "latitude": 50.263,
+        "x": 155.42,
+        "y": 298.76,
+        "number": 4,
+        "labelPosition": "left",
+        "pinX": 130.42,
+        "pinY": 305.76
+      },
+      {
+        "city": "Cardiff",
+        "longitude": -3.179,
+        "latitude": 51.476,
+        "x": 183.69,
+        "y": 267.04,
+        "number": 5,
+        "labelPosition": "left",
+        "pinX": 145.69,
+        "pinY": 262.04
+      },
+      {
+        "city": "York",
+        "longitude": -1.093,
+        "latitude": 53.958,
+        "x": 214.97,
+        "y": 202.15,
+        "number": 6,
+        "labelPosition": "right",
+        "pinX": 243.97,
+        "pinY": 184.15
+      },
+      {
+        "city": "Sheffield",
+        "longitude": -1.463,
+        "latitude": 53.378,
+        "x": 209.42,
+        "y": 217.31,
+        "number": 7,
+        "labelPosition": "right",
+        "pinX": 247.42,
+        "pinY": 228.31
+      },
+      {
+        "city": "Norwich",
+        "longitude": 1.307,
+        "latitude": 52.627,
+        "x": 250.97,
+        "y": 236.95,
+        "number": 8,
+        "labelPosition": "right",
+        "pinX": 280.97,
+        "pinY": 231.95
+      },
+      {
+        "city": "Exeter",
+        "longitude": -3.543,
+        "latitude": 50.729,
+        "x": 178.23,
+        "y": 286.58,
+        "number": 9,
+        "labelPosition": "below",
+        "pinX": 182.23,
+        "pinY": 312.58
+      },
+      {
+        "city": "Oxenholme",
+        "longitude": -2.721,
+        "latitude": 54.305,
+        "x": 190.56,
+        "y": 193.08,
+        "number": 10,
+        "labelPosition": "left",
+        "pinX": 154.56,
+        "pinY": 183.08
+      },
+      {
+        "city": "Edinburgh",
+        "longitude": -3.19,
+        "latitude": 55.952,
+        "x": 183.52,
+        "y": 150.01,
+        "number": 11,
+        "labelPosition": "right",
+        "pinX": 215.52,
+        "pinY": 140.01
       }
     ],
     "tracks": [
-      "M229.45 266.23 L227.76 238.44 215.17 202.1 207.22 175.69 183.52 150.06 167.48 152.42 162.08 138.56 154.73 127.32",
-      "M154.73 127.32 L162.08 138.56 167.48 152.42 176.02 156.86 187.27 177.78 189.37 199.74 190.87 207.59 191.92 213.08 186.52 216.52"
+      "M229.45 266.23 L231.5 265.21 236.16 267.91 244.5 275.75 248.93 277.35 250.94 276.2",
+      "M154.73 127.32 L149.66 125.96 143.74 124.91 143.95 122.45",
+      "M186.52 216.52 L186.15 216.69 186.06 217.47 186.72 219.46 187.98 222.05",
+      "M155.42 298.76 L152.99 299.54 151.83 300.04 149.7 301.17 149.58 300.77 149.43 300.49 149.21 300.17",
+      "M183.69 267.04 L183.82 266.91 182.11 265.34 181.47 263.83 181.48 262.6 180.7 260.01",
+      "M214.97 202.15 L219.43 197.52 225.11 194.77 225.29 193.75",
+      "M209.42 217.31 L208.63 218.62 206.96 219.2 206.59 218.57 206.02 218.33 205.42 218.12 204.11 217.68",
+      "M250.97 236.95 L252.24 235.67 252.48 234.65 252.15 232.01 252.09 229.29 250.85 229.0",
+      "M178.23 286.58 L179.08 289.22 179.67 290.0 179.37 290.47 178.93 291.31 177.37 291.78",
+      "M190.56 193.08 L190.26 192.37 190.38 191.79 189.1 191.24 187.84 191.14",
+      "M183.52 150.01 L183.09 150.17 177.3 149.36 175.66 149.17 174.48 148.99 170.85 149.93 167.61 152.34"
     ],
     "labels": [
       {
@@ -221,8 +318,8 @@ const internationalCountryMaps=Object.freeze({
     "mapLabel": "Mapa kolejowa Wielkiej Brytanii",
     "countryLabel": "WIELKA BRYTANIA",
     "countryPosition": [
-      180,
-      312
+      78,
+      228
     ]
   },
   "us": {
@@ -305,7 +402,7 @@ function renderInternationalMap(countryId,nodesHtml,openSegments=[],translate=tr
     const trackLine=tracks.slice().sort((a,b)=>Number(a.open)-Number(b.open)).map(t=>'<path class="map-track '+(t.open?'map-track-open':'')+'" d="'+t.d+'"/>').join('');
     const labels=map.labels.map(l=>'<text x="'+l.x+'" y="'+l.y+'" class="'+(l.kind==='water'?'map-water-label':'map-region-label')+'">'+internationalMapText(translate(l.text))+'</text>').join('');
     const [countryX,countryY]=map.countryPosition;
-    const leaders=countryId==='pl'?map.places.filter(p=>p.pinX!=null).map(p=>'<path class="map-node-leader" d="M'+p.x+' '+p.y+' L'+p.pinX+' '+p.pinY+'"/>').join(''):'';
+    const leaders=countryId==='pl'||countryId==='gb'?map.places.filter(p=>p.pinX!=null).map(p=>'<path class="map-node-leader" d="M'+p.x+' '+p.y+' L'+p.pinX+' '+p.pinY+'"/>').join(''):'';
     const features=countryId==='pl'?'<g class="map-feature"><path d="M'+map.hel.join(' ')+' l20 -13h11"/><text x="'+(map.hel[0]+34)+'" y="'+(map.hel[1]-10)+'">'+internationalMapText(translate('Hel'))+'</text><path d="M'+map.rysy.join(' ')+' l9 -5h11"/><text x="'+(map.rysy[0]+22)+'" y="'+(map.rysy[1]-2)+'">▲ '+internationalMapText(translate('Rysy (2499 m)'))+'</text></g>':'';
     return '<div class="campaign-map country-map country-'+countryId+'" data-map-country="'+countryId+'" role="group" aria-label="'+label+'">'+
         '<svg viewBox="0 0 360 330" preserveAspectRatio="xMidYMid meet" class="map-art" aria-hidden="true">'+
@@ -389,7 +486,39 @@ const regionPostcards=Object.freeze({
         port:{name:['Liverpool i Mersey','Liverpool & the Mersey'],intro:['Liverpool wyrosło nad rzeką Mersey. Jego nabrzeża zachowały świadectwa morskiej historii.','Liverpool grew along the Mersey, and its waterfront preserves reminders of its maritime past.'],places:[
             ['liver','Royal Liver Building','Royal Liver Building','Dwie wieże z zegarami wyróżniają budynek wśród zabytkowej zabudowy nabrzeża.','Twin clock towers distinguish this landmark among the historic waterfront buildings.'],
             ['albert','Royal Albert Dock','Royal Albert Dock','Historyczne ceglane magazyny przy basenie portowym przypominają handel morski.','Historic brick warehouses around the dock recall maritime trade.'],
-            ['liverpool-cathedral','Katedra w Liverpoolu','Liverpool Cathedral','Wielka anglikańska katedra z charakterystyczną wieżą jest największą katedrą Wielkiej Brytanii.','The great Anglican cathedral with its distinctive tower is the largest cathedral in Britain.']]}
+            ['liverpool-cathedral','Katedra w Liverpoolu','Liverpool Cathedral','Wielka anglikańska katedra z charakterystyczną wieżą jest największą katedrą Wielkiej Brytanii.','The great Anglican cathedral with its distinctive tower is the largest cathedral in Britain.']]},
+        'gb-cornwall':{name:['Kornwalia','Cornwall'],intro:['Turkusowe zatoki, wysepka z zamkiem i dawne kopalnie cyny opowiadają o historii Kornwalii.','Turquoise bays, a castle-topped island and former tin mines tell Cornwall’s story.'],places:[
+            ['st-michaels-mount','St Michael’s Mount','St Michael’s Mount','Na skalistej wysepce stoi średniowieczny kościół i zamek. Przy odpływie można dojść groblą.','A medieval church and castle crown the rocky island; at low tide its causeway can be crossed.'],
+            ['st-ives-harbour','Port w St Ives','St Ives harbour','Kornwalijskie miasteczko wyróżniają jasne domy, mała przystań i piaszczyste plaże przy zatoce.','This Cornish town is known for pale cottages, its small harbour and sandy bay beaches.'],
+            ['botallack','Kopalnia Botallack','Botallack mine','Kamienne maszynownie dawnych kopalń cyny i miedzi stoją u stóp klifów wybrzeża.','The stone engine houses of the former tin and copper mines cling to the foot of the coastal cliffs.']]},
+        'gb-wales':{name:['Dolina Taff i Walia','Taff Valley & Wales'],intro:['Od zamków Cardiff po mosty i przemysłowe dziedzictwo Merthyr Tydfil.','From Cardiff’s castles to bridges and the industrial heritage of Merthyr Tydfil.'],places:[
+            ['cardiff-castle','Zamek w Cardiff','Cardiff Castle','Średniowieczna normańska wieża obronna góruje nad zamkowym dziedzińcem i zielonym parkiem.','A medieval Norman keep overlooks the castle courtyard and green park.'],
+            ['pontypridd-bridge','Stary Most w Pontypridd','Pontypridd Old Bridge','Charakterystyczny kamienny łuk przerzucono nad rzeką Taff. Wzdłuż doliny biegnie szlak Taff Trail.','A distinctive single stone arch spans the Taff; the Taff Trail follows the river valley.'],
+            ['cyfarthfa','Cyfarthfa Castle','Cyfarthfa Castle','Rezydencja dawnego właściciela huty w Merthyr Tydfil przypomina o bogatej historii walijskiego przemysłu.','An ironmaster’s former mansion in Merthyr Tydfil recalls Wales’s industrial heritage.']]},
+        'gb-yorkshire':{name:['Yorkshire i wybrzeże','Yorkshire & the coast'],intro:['Kamienne uliczki Yorku, wielkie lokomotywy i ruiny zamku na nadmorskim cyplu.','York’s stone streets, famous locomotives and a ruined castle on a seaside headland.'],places:[
+            ['york-minster','Katedra York Minster','York Minster','Gotycka katedra słynie z kamiennej architektury i średniowiecznych witraży.','The Gothic cathedral is celebrated for its stone architecture and medieval stained glass.'],
+            ['york-rail-museum','National Railway Museum','National Railway Museum','W muzeum kolei w Yorku można poznać historię słynnych lokomotyw, w tym rekordu parowozu Mallard.','York’s railway museum preserves famous engines and the story of Mallard’s steam speed record.'],
+            ['scarborough-castle','Zamek Scarborough','Scarborough Castle','Ruiny wielkiej wieży Henryka II stoją na cyplu pomiędzy dwiema zatokami.','The ruins of Henry II’s great tower stand on a headland between two bays.']]},
+        'gb-peak':{name:['Peak District','Peak District'],intro:['Surowe skały, zielone wzgórza i rozległe zbiorniki wodne w sercu Anglii.','Rugged rock edges, green hills and reservoirs in England’s heartland.'],places:[
+            ['mam-tor','Mam Tor','Mam Tor','Wzgórze nad doliną Hope jest celem pieszych wędrówek z okolic Edale.','The hill above Hope Valley is a hiking destination from the Edale area.'],
+            ['stanage-edge','Stanage Edge','Stanage Edge','Piaskowcowa krawędź skalna niedaleko Hathersage słynie wśród miłośników wspinaczki.','The gritstone escarpment near Hathersage is famous among climbers.'],
+            ['ladybower','Zbiornik Ladybower','Ladybower Reservoir','Rozgałęzione jezioro zaporowe w dolinie Derwent leży niedaleko Bamford.','The branching reservoir in the Derwent Valley lies near Bamford.']]},
+        'gb-east-anglia':{name:['Norfolk i Anglia Wschodnia','Norfolk & East Anglia'],intro:['Wieże Norwich, wiatraki w krainie wodnej i zabytkowa kolej na wybrzeżu.','Norwich’s spire, wetland windpumps and a heritage railway by the coast.'],places:[
+            ['norwich-cathedral','Katedra w Norwich','Norwich Cathedral','Iglica katedry ma 96 m wysokości, a krużganki przypominają o klasztornej przeszłości.','The cathedral’s spire rises 96 metres, and its cloisters recall its monastic past.'],
+            ['norfolk-broads','Norfolk Broads','Norfolk Broads','Wśród jezior, kanałów i trzcin spotkać można dawne wiatraki odwadniające mokradła.','Among the lakes, channels and reed beds stand historic windpumps used to drain the wetlands.'],
+            ['poppy-line','North Norfolk Railway','North Norfolk Railway','Zabytkowa linia Poppy Line łączy Sheringham z Holt. Kursują tu odrestaurowane pociągi parowe i spalinowe.','The heritage Poppy Line connects Sheringham with Holt using restored steam and diesel trains.']]},
+        'gb-devon':{name:['Devon i Riviera Angielska','Devon & the English Riviera'],intro:['Przy kolejowym falochronie Dawlish, katedrze Exeter i plażach Teignmouth odkryj nadmorską stronę Devon.','Discover coastal Devon at Dawlish’s railway seawall, Exeter’s cathedral and Teignmouth’s beaches.'],places:[
+            ['dawlish-seawall','Kolej w Dawlish','Dawlish seawall','Nadmorska kolej biegnie przy falochronie; po sztormach w 2014 r. wzmocniono ochronę linii.','The coastal railway runs beside a seawall; after the 2014 storms its protection was strengthened.'],
+            ['exeter-cathedral','Katedra w Exeter','Exeter Cathedral','Kamienna gotycka katedra wyróżnia się dwiema masywnymi normańskimi wieżami.','The Gothic stone cathedral is distinguished by two massive Norman towers.'],
+            ['teignmouth','Wybrzeże Teignmouth','Teignmouth coast','Przy ujściu rzeki Teign nadmorskie plaże i czerwone klify tworzą niezwykły krajobraz.','At the mouth of the River Teign, beaches and red cliffs form a striking coastal landscape.']]},
+        'gb-lake-district':{name:['Lake District i Kumbria','Lake District & Cumbria'],intro:['Jeziora otoczone górami, stare kamienne farmy i ślady prehistorii.','Mountains around lakes, old stone farmhouses and prehistoric traces.'],places:[
+            ['windermere','Jezioro Windermere','Lake Windermere','Łodzie pływają po długim jeziorze otoczonym zalesionymi wzgórzami.','Boats cross the long lake surrounded by wooded hills.'],
+            ['hill-top','Dom Hill Top','Hill Top','Beatrix Potter kupiła tę niewielką farmę w 1905 r.; jej otoczenie inspirowało kolejne książki.','Beatrix Potter bought this small farm in 1905, and its surroundings inspired later books.'],
+            ['castlerigg','Kamienny krąg Castlerigg','Castlerigg Stone Circle','Prehistoryczne kamienie ustawiono na wzgórzu z panoramicznym widokiem na góry Kumbrii.','The prehistoric stones stand on a hilltop with panoramic views of Cumbria’s mountains.']]},
+        'gb-lowlands':{name:['Szkockie Lowlands','Scottish Lowlands'],intro:['Między Edynburgiem i Glasgow odkrywamy zamki, kanały oraz przemysłową i artystyczną historię Szkocji.','Between Edinburgh and Glasgow discover castles, canals, industry and Scottish art.'],places:[
+            ['edinburgh-castle','Zamek w Edynburgu','Edinburgh Castle','Zamek na wulkanicznej skale od wieków dominuje nad panoramą szkockiej stolicy.','The castle on volcanic rock has dominated the Scottish capital’s skyline for centuries.'],
+            ['falkirk-wheel','Falkirk Wheel','Falkirk Wheel','Obrotowa podnośnia przenosi łodzie między Forth & Clyde Canal a Union Canal.','The rotating boat lift transfers vessels between the Forth & Clyde Canal and the Union Canal.'],
+            ['kelvingrove','Kelvingrove Museum','Kelvingrove Museum','Czerwonawy budynek muzeum i galerii sztuki jest ważną częścią panoramy parku Kelvingrove w Glasgow.','The red sandstone museum and art gallery is a landmark in Glasgow’s Kelvingrove Park.']]}
     },
     us:{
         city:{name:['Chicago i jezioro Michigan','Chicago & Lake Michigan'],intro:['W mieście nad Wielkimi Jeziorami wieżowce spotykają się z nabrzeżami i wielkomiejską koleją.','In this Great Lakes city, skyscrapers meet waterfronts and urban railways.'],places:[
@@ -408,7 +537,7 @@ const regionPostcards=Object.freeze({
 });
 // Content snapshots contain only public, bilingual presentation data.
 let postcardSnapshot=null;
-function postcardFor(country,id){return (postcardSnapshot?.manifest.regions||regionPostcards)[country]?.[id]||null}
+function postcardFor(country,id){return postcardSnapshot?.manifest.regions[country]?.[id]||regionPostcards[country]?.[id]||null}
 function postcardText(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 // Detailed original WebP postcard assets are bundled with the web game and the
@@ -548,7 +677,11 @@ function postcardManifestOK(m){
     const scenes=new Set(),sizes=new Map();
     for(const [country,original] of Object.entries(regionPostcards)){
         const regions=m.regions[country];
-        if(!keys(regions,Object.keys(original)))return false;
+        // During the British expansion an already published legacy snapshot
+        // contains the original three GB regions. Accept only that exact historical
+        // set or the complete current set, never arbitrary missing/extra regions.
+        // New GB postcards then use the bundled assets until a complete revision arrives.
+        if(!keys(regions,Object.keys(original))&&!(country==='gb'&&keys(regions,['city','mountain','port'])))return false;
         for(const region of Object.values(regions)){
             if(!keys(region,['name','intro','places'])||!pair(region.name,120)||!pair(region.intro,800)||!Array.isArray(region.places)||region.places.length<1||region.places.length>postcardLimits.perRegion)return false;
             for(const place of region.places){
@@ -693,7 +826,7 @@ function refreshPostcardContent(){
 // Local-only restoration at startup. Fetch public content only on an explicit
 // postcard visit, retaining the zero-network guarantee of ordinary offline play
 // and age-gated account screens. Every visitor gets the same catalog.
-function publicPostcardsEnabled(){return typeof location!=='undefined'&&typeof indexedDB!=='undefined'&&['https://jakubciszak.github.io','https://appassets.androidplatform.net'].includes(location.origin);}
+function publicPostcardsEnabled(){return typeof location!=='undefined'&&typeof indexedDB!=='undefined'&&['https://jakubciszak.github.io','https://appassets.androidplatform.net','https://zwrotnica.miedzykodem.dev'].includes(location.origin);}
 let lastPostcardCheck=0;
 function maybeRefreshPostcards(){
     if(!publicPostcardsEnabled())return Promise.resolve(false);

@@ -13,7 +13,7 @@ test('Late campaign junction maps have stable separate starts, real merges, sign
                     const board=campaignBoard(c.id,stage,save).board,again=campaignBoard(c.id,stage,round).board;
                     if(JSON.stringify(board)!==JSON.stringify(again))throw Error('replay changed');
                     if(!board.signals)continue;
-                    if(index<Math.floor(campaignList.length/2)||stage<4||c.tiers[stage]<10)throw Error('too early');
+                    if(!junctionRegionEligible(c.id)||stage<4||c.tiers[stage]<10)throw Error('too early');
                     const task=campaignOperation(board,c.id,stage),reference=campaignScoreReference(board,timetable(c.tiers[stage],'normal').limit,{operation:task});
                     if(campaignOperationKind(c.id,stage)&&!task)throw Error('missing task');
                     const named=junctionRouteInfo(campaignRouteInfo(country.id,c.id,stage),board,country.id,c.id);

@@ -24,6 +24,9 @@ test('country currencies on actual mobile routes, country switch, map, collectio
             await page.locator('#homeCampaigns').tap();
             await includes(page.locator('.currency-balance'),0,id);
             await page.locator('[data-campaign=city]').tap();await page.locator('[data-stage="0"]').tap();
+            if(await page.locator('#postcard-play').isVisible())await page.locator('#postcard-play').tap();
+            if(await page.locator('#route-play').isVisible())await page.locator('#route-play').tap();
+            assert.equal(await page.locator('#modal').evaluate(d=>d.open),false);
             for(let i=0;i<30&&await page.evaluate(()=>corrections().length);i++){const pos=await page.evaluate(()=>corrections()[0][0]);await page.locator('[data-i="'+pos+'"]').tap()}
             assert.equal(await page.evaluate(()=>corrections().length),0);
             await page.locator('#go').tap();await page.evaluate(()=>{for(let i=0;i<2000&&mode==='run';i++)advance(.025);advance(1.05)});

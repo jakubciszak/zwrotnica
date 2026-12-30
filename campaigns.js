@@ -213,9 +213,218 @@ const polishCampaigns=Object.freeze([...originalCampaigns, ...[
     "theme": "city"
   }
 ].map(c=>Object.freeze({...c,tiers:Object.freeze(c.tiers)}))]);
+// Preserve the original three GB regions, their IDs, tiers and seeds. Only
+// appended regions use the expanded itinerary; USA is unchanged.
+const britishNewCampaigns=Object.freeze([
+  {
+    "id": "gb-cornwall",
+    "name": "Kornwalia",
+    "description": "Po nadmorskiej linii prowadź składy przez rozjazdy i zamykaj rogatki.",
+    "icon": "≈",
+    "tiers": [
+      2,
+      3,
+      4,
+      5,
+      7,
+      9,
+      10,
+      13
+    ],
+    "seed": 332475771,
+    "theme": "coast"
+  },
+  {
+    "id": "gb-wales",
+    "name": "Dolina Taff i Walia",
+    "description": "Obsługuj stacje pasażerskie w dawnym przemysłowym sercu południowej Walii.",
+    "icon": "▲",
+    "tiers": [
+      3,
+      4,
+      6,
+      7,
+      8,
+      11,
+      12,
+      14
+    ],
+    "seed": 2206281901,
+    "theme": "hills"
+  },
+  {
+    "id": "gb-yorkshire",
+    "name": "Yorkshire i wybrzeże",
+    "description": "Połącz historyczny York z wybrzeżem: ustawiaj rozjazdy i obsługuj rogatki.",
+    "icon": "▥",
+    "tiers": [
+      2,
+      4,
+      5,
+      7,
+      9,
+      11,
+      13,
+      16
+    ],
+    "seed": 1253959089,
+    "theme": "fields"
+  },
+  {
+    "id": "gb-peak",
+    "name": "Peak District",
+    "description": "Wśród wrzosowisk pokonuj obowiązkowe objazdy i zatrzymuj się po pasażerów.",
+    "icon": "▲",
+    "tiers": [
+      4,
+      5,
+      7,
+      9,
+      10,
+      12,
+      14,
+      17
+    ],
+    "seed": 2105158572,
+    "theme": "hills"
+  },
+  {
+    "id": "gb-east-anglia",
+    "name": "Norfolk i Anglia Wschodnia",
+    "description": "Nad wodami Norfolk Broads pilnuj rozjazdów i rogatek.",
+    "icon": "≈",
+    "tiers": [
+      4,
+      5,
+      6,
+      8,
+      10,
+      12,
+      15,
+      18
+    ],
+    "seed": 568266947,
+    "theme": "lake"
+  },
+  {
+    "id": "gb-devon",
+    "name": "Devon i Riviera Angielska",
+    "description": "Prowadź kilka składów nad morzem, obsługuj przystanki i uważaj na rozjazdy.",
+    "icon": "◆",
+    "tiers": [
+      7,
+      8,
+      10,
+      11,
+      13,
+      15,
+      17,
+      19
+    ],
+    "seed": 1839472755,
+    "theme": "coast"
+  },
+  {
+    "id": "gb-lake-district",
+    "name": "Lake District i Kumbria",
+    "description": "Wśród jezior i wzgórz odkrywaj objazdy oraz obsługuj pasażerów.",
+    "icon": "≈",
+    "tiers": [
+      4,
+      5,
+      6,
+      8,
+      10,
+      12,
+      15,
+      18
+    ],
+    "seed": 3010571410,
+    "theme": "lake"
+  },
+  {
+    "id": "gb-lowlands",
+    "name": "Szkockie Lowlands",
+    "description": "Zostań dyspozytorem środkowej Szkocji: wypuszczaj składy ręcznie i obsługuj terminal kontenerowy.",
+    "icon": "▦",
+    "tiers": [
+      6,
+      7,
+      9,
+      10,
+      12,
+      14,
+      16,
+      19
+    ],
+    "seed": 2260216540,
+    "theme": "industry"
+  }
+].map(c=>Object.freeze({...c,tiers:Object.freeze(c.tiers)})));
+const britishRegionDetails=Object.freeze({
+  "city": {
+    "region": "Londyn i Tamiza",
+    "fact": "Londyn jest stolicą Wielkiej Brytanii; szybką koleją dojeżdżamy do hrabstwa Kent."
+  },
+  "mountain": {
+    "region": "Szkockie Highlands",
+    "fact": "West Highland Line prowadzi wśród wrzosowisk i szkockich jezior."
+  },
+  "port": {
+    "region": "Liverpool i Mersey",
+    "fact": "Kolej Wirral Line przekracza rzekę Mersey w tunelu."
+  },
+  "gb-cornwall": {
+    "region": "Kornwalia",
+    "fact": "W St Erth od głównej linii Kornwalii odgałęzia się krótka kolej do St Ives. Trasa przecina tereny nad zatoką i prowadzi przez Carbis Bay."
+  },
+  "gb-wales": {
+    "region": "Dolina Taff i Walia",
+    "fact": "Sieć Valley Lines łączy Cardiff z miastami doliny Taff, w tym Pontypridd i Merthyr Tydfil. Tory przypominają o przemysłowej historii dolin południowej Walii."
+  },
+  "gb-yorkshire": {
+    "region": "Yorkshire i wybrzeże",
+    "fact": "York jest ważnym węzłem wschodniej Anglii. Na trasie ku Morzu Północnemu pociągi zatrzymują się w Malton i Seamer, zanim dotrą do Scarborough."
+  },
+  "gb-peak": {
+    "region": "Peak District",
+    "fact": "Hope Valley Line między Sheffield i Manchesterem dociera do Grindleford, Hathersage, Bamford, Hope i Edale. To prawdziwa kolejowa brama do Peak District."
+  },
+  "gb-east-anglia": {
+    "region": "Norfolk i Anglia Wschodnia",
+    "fact": "Bittern Line prowadzi z Norwich przez Norfolk Broads do Cromer i Sheringham. W Hoveton & Wroxham można przesiąść się do wąskotorowej Bure Valley Railway."
+  },
+  "gb-devon": {
+    "region": "Devon i Riviera Angielska",
+    "fact": "Brunel wybrał nadmorski przebieg kolei między Exeter i Newton Abbot. W Dawlish i Teignmouth tory biegną przy klifach i falochronach."
+  },
+  "gb-lake-district": {
+    "region": "Lake District i Kumbria",
+    "fact": "Lakes Line odgałęzia się od głównej magistrali w Oxenholme i prowadzi przez Kendal, Burneside oraz Staveley do Windermere, bramy do Lake District."
+  },
+  "gb-lowlands": {
+    "region": "Szkockie Lowlands",
+    "fact": "Magistrala przez Falkirk High łączy Edinburgh Waverley i Glasgow Queen Street przez Haymarket, Linlithgow, Polmont i Croy. To jeden z głównych korytarzy środkowej Szkocji."
+  }
+});
+function newBritishRegion(id){return gameCountry==='gb'&&britishNewCampaigns.some(c=>c.id===id)}
+function campaignExistsInEarlierSave(saved,c){
+    // A pre-expansion UK save never attempted an appended region; do not
+    // freeze that region's newly unlocked frontier as legacy geometry.
+    return !newBritishRegion(c.id)||Array.isArray(saved.routes?.[c.id])&&saved.routes[c.id].length>0||saved.last?.id===c.id||
+        ['legacyRouteCounts','legacyGeometryCounts','legacyJunctionCounts'].some(k=>Object.hasOwn(saved[k]||{},c.id));
+}
+function junctionRegionEligible(id){
+    const i=campaignList.findIndex(c=>c.id===id);
+    const originalBritish=gameCountry==='gb'&&i>=0&&i<originalCampaigns.length;
+    return i>=0&&i>=Math.floor((originalBritish?originalCampaigns.length:campaignList.length)/2);
+}
+function regionalMountainMission(id){return ['mountain','dolny-slask','bieszczady','gb-peak','gb-lake-district'].includes(id)}
 function campaignsForCountry(id){
     const c=countryById(id);
-    return id==='pl'?polishCampaigns:Object.freeze(originalCampaigns.map((campaign,i)=>Object.freeze({...campaign,seed:c.seeds[i]})));
+    if(id==='pl')return polishCampaigns;
+    const base=originalCampaigns.map((campaign,i)=>Object.freeze({...campaign,seed:c.seeds[i]}));
+    return Object.freeze(id==='gb'?[...base,...britishNewCampaigns]:base);
 }
 let campaignList=campaignsForCountry(gameCountry);
 const campaignById=id=>campaignList.find(c=>c.id===id);
@@ -253,7 +462,7 @@ const campaignBoard=(id,stage,data)=>{
     const regionIndex=campaignList.findIndex(c=>c.id===id);
     // Geometry v3 inserts new exercises into later, not yet attempted stages.
     // The existing authored levels, scoring records and unlocked frontier survive.
-    if(data?.geometryVersion===3&&!(id==='wielkopolska'&&stage===5)&&regionIndex>=Math.floor(campaignList.length/2)&&stage>=4&&old.level>=10&&stage>=(data.legacyJunctionCounts?.[id]||0)&&(stage===7||(stage+regionIndex)%2===0)){
+    if(data?.geometryVersion===3&&!(id==='wielkopolska'&&stage===5)&&junctionRegionEligible(id)&&stage>=4&&old.level>=10&&stage>=(data.legacyJunctionCounts?.[id]||0)&&(stage===7||(stage+regionIndex)%2===0)){
         const rand=seededRandom(old.seed^0xf4b095cb),types=levels[old.level].trains===3?['common','separate','mixed']:['common','separate'];
         const variant=types[Math.floor(rand()*types.length)];
         for(let i=0;i<32;i++){
@@ -277,7 +486,7 @@ const campaignBoard=(id,stage,data)=>{
         if(board.m!==reference.m||!board.detour)continue;
         const expanded=campaignLoopBoard(board),task=campaignOperation(expanded,id,stage);
         if(expectedOperation&&!task)continue;
-        if(!campaignScoreReference(expanded,timetable(level,'normal').limit,{mountain:['mountain','dolny-slask','bieszczady'].includes(id),operation:task}))continue;
+        if(!campaignScoreReference(expanded,timetable(level,'normal').limit,{mountain:regionalMountainMission(id),operation:task}))continue;
         return {level,seed,board};
     }
     const board={...reference,detour:{...reference.detour,variant:variant.loop?'loop':'branch',shape:'rectangular'}};
@@ -339,18 +548,18 @@ function createCampaignProgress(saved,workshopVersion=3,geometryVersion=saved?.g
             // completed routes AND each already-unlocked frontier, since the
             // player may have attempted it then switched to classic or another
             // completed campaign. Further locked routes can use the new salt.
-            const count=campaignUnlocked(data,c.id)+1;
+            const count=campaignExistsInEarlierSave(saved,c)?campaignUnlocked(data,c.id)+1:0;
             if(count>0)data.legacyRouteCounts[c.id]=count;
         }
     }
     if([2,3].includes(data.geometryVersion))for(const c of campaignList){
         // Prior versions did not track attempted routes. Freeze every
         // completed level plus its available frontier, even if never played.
-        const count=[2,3].includes(saved.geometryVersion)?saved.legacyGeometryCounts?.[c.id]:campaignUnlocked(data,c.id)+1;
+        const count=[2,3].includes(saved.geometryVersion)?saved.legacyGeometryCounts?.[c.id]:campaignExistsInEarlierSave(saved,c)?campaignUnlocked(data,c.id)+1:0;
         if(Number.isInteger(count)&&count>0&&count<=c.tiers.length)data.legacyGeometryCounts[c.id]=count;
     }
     if(data.geometryVersion===3)for(const c of campaignList){
-        const count=saved.geometryVersion===3?saved.legacyJunctionCounts?.[c.id]:campaignUnlocked(data,c.id)+1;
+        const count=saved.geometryVersion===3?saved.legacyJunctionCounts?.[c.id]:campaignExistsInEarlierSave(saved,c)?campaignUnlocked(data,c.id)+1:0;
         if(Number.isInteger(count)&&count>0&&count<=c.tiers.length)data.legacyJunctionCounts[c.id]=count;
     }
     if(campaignSkins.some(k=>k.id===saved.skin&&k.unlocked(data)))data.skin=saved.skin;
@@ -746,6 +955,597 @@ const realRailwayCorridors=Object.freeze({
             routes:[[0,3,2],[3,5,4],[5,7,6],[0,8,7],[3,8,5,7],[8,0,3,6],[0,7,5,6],[8,1,3,7]],
             sources:[['Merseyrail — Wirral Line timetable and network map','https://merseyrail.org/media/gyjbec5o/wirral-line-booklet-sep-26-compressed.pdf#page=1'],['Merseyrail — station list','https://www.merseyrail.org/media/rocgdyjq/wirral-line-booklet-may-26-compressed.pdf#page=20']],
             fact:['Pociągi Wirral Line łączą stacje Liverpoolu z półwyspem Wirral, przekraczając Mersey. Hamilton Square to węzeł tras Wirral Line.','The Wirral Line connects central Liverpool to the Wirral across the Mersey. Hamilton Square is a junction for Wirral Line routes.'],card:5
+        },
+        "gb-cornwall":{
+          "line": [
+            "Cornish Main Line i St Ives Bay Line",
+            "Cornish Main Line & St Ives Bay Line"
+          ],
+          "stations": [
+            "Truro",
+            "Redruth",
+            "Camborne",
+            "St Erth",
+            "Lelant",
+            "Carbis Bay",
+            "St Ives"
+          ],
+          "routes": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              6,
+              5
+            ],
+            [
+              0,
+              6,
+              3
+            ],
+            [
+              6,
+              0,
+              3
+            ],
+            [
+              3,
+              6,
+              5,
+              4
+            ]
+          ],
+          "fact": [
+            "W St Erth od głównej linii Kornwalii odgałęzia się krótka kolej do St Ives. Trasa przecina tereny nad zatoką i prowadzi przez Carbis Bay.",
+            "The St Ives branch leaves the Cornish Main Line at St Erth and follows the bay through Carbis Bay."
+          ],
+          "sources": [
+            [
+              "GWR — St Ives Bay Line",
+              "https://www.gwr.com/-/media/gwr-sc-website/files/timetables/december-26-may-27/K5-train-times-13-December-2026-to-15-May-2027.pdf#page=1"
+            ],
+            [
+              "GWR — network map",
+              "https://www.gwr.com/travel-information/train-times"
+            ]
+          ],
+          "card": 5
+        },
+        "gb-wales":{
+          "line": [
+            "Valley Lines · dolina Taff",
+            "Valley Lines · Taff Valley"
+          ],
+          "stations": [
+            "Cardiff Central",
+            "Cardiff Queen Street",
+            "Taffs Well",
+            "Trefforest",
+            "Pontypridd",
+            "Abercynon",
+            "Quakers Yard",
+            "Merthyr Vale",
+            "Troed-y-rhiw",
+            "Pentre-bach",
+            "Merthyr Tydfil"
+          ],
+          "routes": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4,
+              2
+            ],
+            [
+              4,
+              5,
+              3
+            ],
+            [
+              5,
+              10,
+              7
+            ],
+            [
+              10,
+              0,
+              4
+            ],
+            [
+              0,
+              10,
+              5,
+              8
+            ]
+          ],
+          "fact": [
+            "Sieć Valley Lines łączy Cardiff z miastami doliny Taff, w tym Pontypridd i Merthyr Tydfil. Tory przypominają o przemysłowej historii dolin południowej Walii.",
+            "The Valley Lines link Cardiff with Taff Valley towns including Pontypridd and Merthyr Tydfil, recalling South Wales’s industrial heritage."
+          ],
+          "sources": [
+            [
+              "Transport for Wales — Cardiff–Merthyr Tydfil",
+              "https://tfw.wales/trains-cardiff-central-to-merthyr-tydfil"
+            ],
+            [
+              "TfW — South Wales network",
+              "https://tfw.wales/sites/default/files/2026-10/TfW-Fleet-Specification-V2_ENG.pdf#page=43"
+            ]
+          ],
+          "card": 6
+        },
+        "gb-yorkshire":{
+          "line": [
+            "Korytarz York–Scarborough",
+            "York–Scarborough corridor"
+          ],
+          "stations": [
+            "Leeds",
+            "Garforth",
+            "York",
+            "Malton",
+            "Seamer",
+            "Scarborough"
+          ],
+          "routes": [
+            [
+              0,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              5,
+              3
+            ],
+            [
+              5,
+              2,
+              4
+            ],
+            [
+              2,
+              5,
+              3
+            ],
+            [
+              5,
+              0,
+              2,
+              3
+            ],
+            [
+              0,
+              5,
+              3,
+              4
+            ]
+          ],
+          "fact": [
+            "York jest ważnym węzłem wschodniej Anglii. Na trasie ku Morzu Północnemu pociągi zatrzymują się w Malton i Seamer, zanim dotrą do Scarborough.",
+            "York is a major railway junction; the route towards the North Sea passes through Malton and Seamer before reaching Scarborough."
+          ],
+          "sources": [
+            [
+              "TransPennine Express — York–Scarborough",
+              "https://www.tpexpress.co.uk/travelling-with-us/routes/trains-from-york-to-scarborough"
+            ],
+            [
+              "TransPennine Express — York–Seamer",
+              "https://www.tpexpress.co.uk/travelling-with-us/routes/trains-from-york-to-seamer"
+            ],
+            [
+              "TransPennine Express — network timetables",
+              "https://www.tpexpress.co.uk/travel-updates/timetables"
+            ]
+          ],
+          "card": 6
+        },
+        "gb-peak":{
+          "line": [
+            "Hope Valley Line · Penniny",
+            "Hope Valley Line · Pennines"
+          ],
+          "stations": [
+            "Sheffield",
+            "Dore & Totley",
+            "Grindleford",
+            "Hathersage",
+            "Bamford",
+            [
+              "hope",
+              "Hope (Derbyshire)"
+            ],
+            "Edale",
+            "Chinley"
+          ],
+          "routes": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3,
+              1
+            ],
+            [
+              3,
+              5,
+              4
+            ],
+            [
+              5,
+              6,
+              1
+            ],
+            [
+              6,
+              0,
+              3
+            ],
+            [
+              0,
+              7,
+              4,
+              6
+            ],
+            [
+              7,
+              0,
+              5,
+              3
+            ]
+          ],
+          "fact": [
+            "Hope Valley Line między Sheffield i Manchesterem dociera do Grindleford, Hathersage, Bamford, Hope i Edale. To prawdziwa kolejowa brama do Peak District.",
+            "The Hope Valley Line between Sheffield and Manchester serves Grindleford, Hathersage, Bamford, Hope and Edale, a railway gateway to the Peak District."
+          ],
+          "sources": [
+            [
+              "Northern — Hope Valley Line timetable",
+              "https://www.northernrailway.co.uk/sites/default/files/templates/N23/2025-12-14-to-2026-05-16-1772119663.pdf#page=1"
+            ],
+            [
+              "Northern — Peak District by rail",
+              "https://www.northernrailway.co.uk/destinations/the-peak-district"
+            ]
+          ],
+          "card": 5
+        },
+        "gb-east-anglia":{
+          "line": [
+            "Bittern Line · Norfolk",
+            "Bittern Line · Norfolk"
+          ],
+          "stations": [
+            "Norwich",
+            "Salhouse",
+            "Hoveton & Wroxham",
+            "Worstead",
+            "North Walsham",
+            "Gunton",
+            "Cromer",
+            "West Runton",
+            "Sheringham"
+          ],
+          "routes": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4,
+              2
+            ],
+            [
+              4,
+              6,
+              5
+            ],
+            [
+              6,
+              8,
+              7
+            ],
+            [
+              8,
+              0,
+              4,
+              6
+            ],
+            [
+              0,
+              8,
+              2,
+              5
+            ]
+          ],
+          "fact": [
+            "Bittern Line prowadzi z Norwich przez Norfolk Broads do Cromer i Sheringham. W Hoveton & Wroxham można przesiąść się do wąskotorowej Bure Valley Railway.",
+            "The Bittern Line runs from Norwich through the Norfolk Broads to Cromer and Sheringham. Hoveton & Wroxham connects with the narrow-gauge Bure Valley Railway."
+          ],
+          "sources": [
+            [
+              "Greater Anglia — Bittern Line",
+              "https://www.greateranglia.co.uk/bittern-line"
+            ],
+            [
+              "Greater Anglia — route map",
+              "https://www.greateranglia.co.uk/media/9665/download?inline=#page=1"
+            ]
+          ],
+          "card": 6
+        },
+        "gb-devon":{
+          "line": [
+            "Riviera Line · Devon",
+            "Riviera Line · Devon"
+          ],
+          "stations": [
+            "Exeter St Davids",
+            "Exeter St Thomas",
+            "Marsh Barton",
+            "Starcross",
+            "Dawlish Warren",
+            "Dawlish",
+            "Teignmouth",
+            "Newton Abbot",
+            "Torre",
+            "Torquay",
+            "Paignton"
+          ],
+          "routes": [
+            [
+              0,
+              1,
+              2
+            ],
+            [
+              2,
+              3,
+              4
+            ],
+            [
+              3,
+              5,
+              4
+            ],
+            [
+              5,
+              6,
+              4
+            ],
+            [
+              6,
+              7,
+              8,
+              9
+            ],
+            [
+              7,
+              10,
+              9,
+              8
+            ],
+            [
+              10,
+              0,
+              5,
+              7
+            ],
+            [
+              0,
+              10,
+              6,
+              5
+            ]
+          ],
+          "fact": [
+            "Brunel wybrał nadmorski przebieg kolei między Exeter i Newton Abbot. W Dawlish i Teignmouth tory biegną przy klifach i falochronach.",
+            "Brunel chose a coastal railway between Exeter and Newton Abbot. At Dawlish and Teignmouth the tracks run beside cliffs and seawalls."
+          ],
+          "sources": [
+            [
+              "GWR — Riviera Line",
+              "https://www.gwr.com/-/media/gwr-sc-website/files/timetables/december-26-may-27/D1-train-times-13-December-2026-to-15-May-2027.pdf#page=1"
+            ],
+            [
+              "Network Rail — coastal route",
+              "https://www.networkrail.co.uk/wp-content/uploads/2019/05/West-of-Exeter-Route-Resilience-Study.pdf#page=9"
+            ]
+          ],
+          "card": 5
+        },
+        "gb-lake-district":{
+          "summary":"Oxenholme Lake District → Kendal → Windermere",
+          "line": [
+            "Lakes Line · Kumbria",
+            "Lakes Line · Cumbria"
+          ],
+          "stations": [
+            "Oxenholme Lake District",
+            "Kendal",
+            "Burneside",
+            "Staveley",
+            "Windermere",
+            "Lancaster"
+          ],
+          "routes": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4,
+              2
+            ],
+            [
+              4,
+              0,
+              1
+            ],
+            [
+              0,
+              4,
+              3
+            ],
+            [
+              4,
+              2,
+              1,
+              3
+            ],
+            [
+              1,
+              4,
+              0,
+              2
+            ]
+          ],
+          "fact": [
+            "Lakes Line odgałęzia się od głównej magistrali w Oxenholme i prowadzi przez Kendal, Burneside oraz Staveley do Windermere, bramy do Lake District. Lancaster leży na południowym dojeździe główną magistralą.",
+            "The Lakes Line branches off the main railway at Oxenholme and runs through Kendal, Burneside and Staveley to Windermere, a gateway to the Lake District. Lancaster is on the main-line approach from the south."
+          ],
+          "sources": [
+            [
+              "Northern — Lakes Line stations",
+              "https://www.northernrailway.co.uk/news/growing-number-tourists-travelling-popular-lake-district-destination-train-new-record-expected"
+            ],
+            [
+              "Northern — Kendal station",
+              "https://www.northernrailway.co.uk/stations/kendal"
+            ]
+          ],
+          "card": 6
+        },
+        "gb-lowlands":{
+          "line": [
+            "Edinburgh–Glasgow przez Falkirk High",
+            "Edinburgh–Glasgow via Falkirk High"
+          ],
+          "stations": [
+            "Edinburgh Waverley",
+            "Haymarket",
+            "Linlithgow",
+            "Polmont",
+            "Falkirk High",
+            "Croy",
+            "Glasgow Queen Street"
+          ],
+          "routes": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              2,
+              4,
+              3
+            ],
+            [
+              4,
+              6,
+              5
+            ],
+            [
+              6,
+              0,
+              4
+            ],
+            [
+              0,
+              6,
+              2,
+              4
+            ],
+            [
+              6,
+              1,
+              3,
+              5
+            ],
+            [
+              1,
+              6,
+              4,
+              2
+            ]
+          ],
+          "fact": [
+            "Magistrala przez Falkirk High łączy Edinburgh Waverley i Glasgow Queen Street przez Haymarket, Linlithgow, Polmont i Croy. To jeden z głównych korytarzy środkowej Szkocji.",
+            "The main line via Falkirk High connects Edinburgh Waverley with Glasgow Queen Street through Haymarket, Linlithgow, Polmont and Croy. It is a key railway corridor of central Scotland."
+          ],
+          "sources": [
+            [
+              "ScotRail — Edinburgh–Glasgow via Falkirk High",
+              "https://www.scotrail.co.uk/media/43532/download#page=18"
+            ],
+            [
+              "ScotRail — Queen Street station routes",
+              "https://www.scotrail.co.uk/media/3017/download?inline=#page=1"
+            ]
+          ],
+          "card": 5
         }
     },
     us:{
@@ -777,6 +1577,31 @@ function railwayStation(country,entry){
     const slug=name.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
     return {id:country+'-'+(identifier||slug),name};
 }
+// Compact, independently sourced UK station cards. The route and its
+// educational facts are separate from the fictional puzzle geometry.
+const gbStationFacts=Object.freeze({
+    'gb-london-st-pancras':{fact:['Nad stacją zbudowano w XIX wieku ogromną halę o dachu bez podpór wewnętrznych. Ceglana fasada neogotyckiego hotelu Midland Grand stała się symbolem St Pancras.','In the nineteenth century St Pancras gained a vast clear-span train shed; the red-brick Gothic Revival Midland Grand Hotel became its landmark.'],source:['Historic England — St Pancras','https://historicengland.org.uk/listing/the-list/list-entry/1342037']},
+    'gb-glasgow-queen-street':{fact:['Queen Street otwarto w 1842 r. Wiktoriańska kolebkowa hala z 1880 r. przetrwała i została włączona w przeszklony współczesny dworzec.','Queen Street opened in 1842. Its Victorian barrel-vaulted shed of 1880 survives within the modern glazed station.'],source:['Historic Environment Scotland — Queen Street','https://portal.historicenvironment.scot/apex/f?p=1505:300:::::VIEWTYPE,VIEWREF:designation,LB32822']},
+    'gb-liverpool-lime-street':{fact:['W 1867 roku rozpoczęto budowę żelaznej hali Lime Street; później powstała druga, równoległa hala. Kamienna fasada kryje monumentalne sklepienia.','Work on Lime Street’s iron train shed began in 1867; a second parallel shed followed. Its stone screen fronts the great vaulted roofs.'],source:['Historic England — Lime Street','https://historicengland.org.uk/listing/the-list/list-entry/1293335']},
+    'gb-st-erth':{fact:['Granity i łupek z Kornwalii, filigranowe wsporniki i ozdobne zadaszenia tworzą dobrze zachowany zespół dawnej West Cornwall Railway, zbudowany około 1852 r. To stacja węzłowa odnogi do St Ives.','Dating from around 1852, St Erth retains granite buildings, Cornish slate roofs and ornamental canopy brackets. It is the junction for the St Ives branch.'],source:['Historic England — St Erth','https://historicengland.org.uk/listing/the-list/list-entry/1143618']},
+    'gb-cardiff-central':{fact:['Przebudowa z lat 1932–1934 nadała stacji klasycyzującą fasadę z kamienia portlandzkiego, zegar nad dachem i kolumnowe pawilony. To wyjątkowo kompletny przykład architektury Great Western Railway.','A 1932–34 reconstruction gave Cardiff Central its classical Portland-stone front, rooftop clock and pedimented pavilions. It is an unusually complete Great Western Railway station of its era.'],source:['Cadw — Cardiff Central','https://cadwpublic-api.azurewebsites.net/reports/listedbuilding/FullReport?id=14063&lang=en']},
+    'gb-pontypridd':{fact:['Od 1907 r. stację rozbudowywano dla pasażerów i ruchu węglowego na Taff Vale Railway. Zachowany zakrzywiony peron wyspowy ma bogato zdobione ceglane budynki i długą stalową wiatę.','Reconstruction began in 1907 for the busy Taff Vale Railway. Its curved island platform retains ornamental brick buildings and a long steel canopy.'],source:['Cadw — Pontypridd','https://cadwpublic-api.azurewebsites.net/reports/listedbuilding/FullReport?id=13525']},
+    'gb-york':{fact:['Dworzec powstały w latach 1872–1877 zachwyca łukiem przeszklonej hali: żelazne kratownice wsparto na żeliwnych kolumnach. Cegła pochodziła ze Scarborough.','Built in 1872–77, York has a spectacular curved glazed train shed with iron trusses on cast-iron columns. Its yellow brick came from Scarborough.'],source:['Historic England — York','https://historicengland.org.uk/listing/the-list/list-entry/1256554']},
+    'gb-scarborough':{fact:['Stacja z 1845 r. ma trzy klasyczne pawilony. Charakterystyczną wieżę zegarową z ołowianą kopułą dostawiono w 1882 r., gdy nadmorski kurort przyciągał podróżnych.','Opened in 1845, Scarborough has three classical pavilions. Its distinctive Baroque clock tower with a lead dome was added in 1882.'],source:['Historic England — Scarborough','https://historicengland.org.uk/listing/the-list/list-entry/1243452']},
+    'gb-sheffield':{fact:['Po otwarciu bezpośredniej linii do Londynu w 1870 r. stację rozbudowano w latach 1904–1905. Jej front z piaskowca wyróżnia rytm dwunastu oszklonych łuków i zdobionych szczytów.','After the direct London route opened in 1870, Sheffield station expanded in 1904–05. The gritstone entrance is distinguished by twelve glazed arches and decorated gables.'],source:['Historic England — Sheffield','https://historicengland.org.uk/listing/the-list/list-entry/1270904']},
+    'gb-norwich':{fact:['Czerwonoceglany dworzec z 1886 r. jest bogato zdobiony klasycznymi detalami. Kopuła z latarnią i zegar nad głównym wejściem są jego znakami rozpoznawczymi.','The 1886 red-brick station is richly decorated with classical details. Its domed roof with lantern and the clock above the central entrance are distinctive landmarks.'],source:['Historic England — Norwich','https://historicengland.org.uk/listing/the-list/list-entry/1051837']},
+    'gb-dawlish':{fact:['Obecny dworzec otwarto w 1875 r. Budynki w stylu włoskim z tynku i granitu stoją tuż przy morzu. Pochyły kamienny cokół od strony morza chroni zabudowę przed falami.','The present Italianate station opened in 1875. Its stucco and granite buildings sit beside the sea; the battered stone base on the seaward side helps withstand the waves.'],source:['Historic England — Dawlish','https://historicengland.org.uk/listing/the-list/list-entry/1096669']},
+    'gb-windermere':{fact:['Linia z Oxenholme dotarła tutaj w 1847 r. Dzisiejszy niewielki budynek i wiata końcowej stacji są inne niż dawny rozległy dworzec; miejscowa grupa pasażerów pomogła zachować charakter zabudowy z kamienia.','The railway from Oxenholme reached Windermere in 1847. The modest present-day terminal is different from the former large station; a local rail users’ group helped secure a substantial local-stone shelter.'],source:['Lakes Line Rail User Group — historia / history','https://llrug.co.uk/group-history/']},
+    'gb-edinburgh-waverley':{fact:['Waverley otwarto w 1846 r., a przebudowano w latach 1892–1902. Dworzec w dolinie między Starym i Nowym Miastem ma niskie, przeszklone dachy, zaprojektowane tak, by nie zasłaniać panoramy Edynburga.','Waverley opened in 1846 and was rebuilt in 1892–1902. Set between the Old and New Towns, its glazed roofs were kept low to protect Edinburgh’s historic skyline.'],source:['Network Rail — Edinburgh Waverley','https://www.networkrail.co.uk/who-we-are/our-history/iconic-infrastructure/the-history-of-edinburgh-waverly-station/']},
+    'gb-corrour':{fact:['Na pustkowiu Rannoch Moor stacja wznosi się 408 m n.p.m. To najwyższa stacja kolei głównej Wielkiej Brytanii. Poczekalnia i nietypowa kwadratowa wieża nastawni z 1894 r. przypominają zabudowę posiadłości.','Standing 408 m above sea level on remote Rannoch Moor, Corrour is Britain’s highest mainline station. The 1894 waiting room and unusual square signal-box tower recall estate architecture.'],source:['Historic Environment Scotland — Corrour','https://portal.historicenvironment.scot/apex/f?p=1505:300:::::VIEWTYPE,VIEWREF:designation,LB52057'],extra:['ScotRail — najwyższa stacja / highest station','https://www.scotrail.co.uk/media/3499/download?inline=#page=1']},
+    'gb-glenfinnan':{fact:['Stacja z 1901 r. ma drewnianą poczekalnię z szerokim okapem oraz zabytkową nastawnię. Dziś mieści muzeum kolei West Highland; dawne dźwignie nastawni nadal są na miejscu.','Opened in 1901, Glenfinnan has a chalet-style waiting room and a historic timber signal box. Its railway museum preserves the old signal-box levers.'],source:['Historic Environment Scotland — Glenfinnan','https://portal.historicenvironment.scot/apex/f?p=1505:300:::::VIEWTYPE,VIEWREF:designation,LB312']}
+});
+function gbStationCards(stations){
+    return [...new Map(stations.filter(s=>Object.hasOwn(gbStationFacts,s.id)).map(s=>[s.id,{...s,...gbStationFacts[s.id]}])).values()];
+}
+function stationFactSources(base,cards){
+    return [...new Map([...base,...cards.flatMap(c=>c.extra?[c.source,c.extra]:[c.source])].map(pair=>[pair[1],pair])).values()];
+}
 const realRailwayRouteCache=new Map();
 function campaignRouteInfo(country,id,stage){
     if(!Number.isInteger(stage)||!Object.hasOwn(realRailwayCorridors,country)||!Object.hasOwn(realRailwayCorridors[country],id))return null;
@@ -788,7 +1613,12 @@ function campaignRouteInfo(country,id,stage){
     const [origin,...destinations]=row.map(i=>railwayStation(country,corridor.stations[i]));
     if(destinations.length!==levels[c.tiers[stage]].trains)throw Error('Railway route must name every destination');
     const details=corridor.routeDetails?.[stage]||corridor;
-    const info=Object.freeze({origin:Object.freeze(origin),destinations:Object.freeze(destinations.map(Object.freeze)),name:origin.name+' → '+destinations[0].name,line:details.line,fact:details.fact,sources:details.sources,card:stage===corridor.card||details.card===true,illustration:details.illustration||null});
+    const stationCards=country==='gb'?gbStationCards([...destinations,origin]):[];
+    // Only the first route containing a newly illustrated station introduces
+    // it automatically. All other routes still expose the station card via info.
+    const previous=country==='gb'?new Set(corridor.routes.slice(0,stage).flatMap(r=>r.map(i=>railwayStation(country,corridor.stations[i]).id))):null;
+    const stationIntro=stationCards.some(c=>!previous.has(c.id));
+    const info=Object.freeze({origin:Object.freeze(origin),destinations:Object.freeze(destinations.map(Object.freeze)),name:origin.name+' → '+destinations[0].name,line:details.line,fact:details.fact,sources:stationCards.length?stationFactSources(details.sources,stationCards):details.sources,card:stage===corridor.card||details.card===true||stationIntro,illustration:details.illustration||null,...(stationCards.length?{stationCards}: {})});
     realRailwayRouteCache.set(key,info);return info;
 }
 const junctionInfoCache=new WeakMap();
@@ -801,7 +1631,9 @@ function junctionRouteInfo(info,board,country,id){
     const origins=board.services.map((r,i)=>pool[i]||{id:'junction-start-'+i,name:'ABC'[i]});
     const destinations=board.services.map(r=>terminal.get(r.end));
     const name=origins.map(s=>s.name).join(' / ')+' → '+[...terminal.values()].map(s=>s.name).join(' / ');
-    const result={...info,origin:origins[0],origins,destinations,name};
+    const cards=country==='gb'?gbStationCards([...destinations,...origins]):[];
+    const baseSources=country==='gb'?info.sources.filter(([_,url])=>!(info.stationCards||[]).some(c=>c.source[1]===url||c.extra?.[1]===url)):info.sources;
+    const result={...info,origin:origins[0],origins,destinations,name,...(country==='gb'?{stationCards:cards,sources:stationFactSources(baseSources,cards)}:{})};
     junctionInfoCache.set(board,result);return result;
 }
 function campaignRailwaySummary(country,id){
@@ -867,7 +1699,7 @@ function masteryValue(data,ledger,spec,tier=0){
     if(spec.id==='hard')return campaignList.filter(c=>c.tiers.every((_,i)=>ledger.routes[masteryRouteId(c.id,i)]?.hard)).length;
     return Object.values(ledger.routes).filter(f=>masteryMatches(f,spec.id,tier)).length;
 }
-function masteryTargets(spec){return spec.regional?[1,Math.ceil(campaignList.length/2),campaignList.length]:spec.targets;}
+function masteryTargets(spec){return spec.regional?(gameCountry==='gb'?[1,2,3]:[1,Math.ceil(campaignList.length/2),campaignList.length]):spec.targets;}
 function masteryMedals(data,ledger){
     return masterySpecs.flatMap(spec=>masteryTargets(spec).map((target,tier)=>({id:spec.id,tier,target,points:masteryRewards[tier],done:masteryValue(data,ledger,spec,tier)>=target}))).filter(x=>x.done);
 }

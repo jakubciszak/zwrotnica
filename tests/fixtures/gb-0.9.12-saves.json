@@ -1,0 +1,852 @@
+{
+  "baseline": "cd9ea029781ac70ed45779f751bed063f19f6718",
+  "fixtures": [
+    {
+      "wire": 1,
+      "save": {
+        "version": 1,
+        "locomotiveUnlockVersion": 2,
+        "retainedLocomotives": [],
+        "routes": {
+          "city": [
+            {
+              "stars": 1,
+              "points": 345
+            },
+            {
+              "stars": 2,
+              "points": 402
+            },
+            {
+              "stars": 3,
+              "points": 459
+            },
+            {
+              "stars": 1,
+              "points": 516
+            },
+            {
+              "stars": 2,
+              "points": 573
+            },
+            {
+              "stars": 3,
+              "points": 630
+            },
+            {
+              "stars": 1,
+              "points": 687
+            },
+            {
+              "stars": 2,
+              "points": 744
+            }
+          ],
+          "mountain": [
+            {
+              "stars": 1,
+              "points": 345
+            },
+            {
+              "stars": 2,
+              "points": 402
+            },
+            {
+              "stars": 3,
+              "points": 459
+            },
+            {
+              "stars": 1,
+              "points": 516
+            },
+            {
+              "stars": 2,
+              "points": 573
+            },
+            {
+              "stars": 3,
+              "points": 630
+            },
+            {
+              "stars": 1,
+              "points": 687
+            },
+            {
+              "stars": 2,
+              "points": 744
+            }
+          ],
+          "port": [
+            {
+              "stars": 1,
+              "points": 345
+            },
+            {
+              "stars": 2,
+              "points": 402
+            },
+            {
+              "stars": 3,
+              "points": 459
+            },
+            {
+              "stars": 1,
+              "points": 516
+            },
+            {
+              "stars": 2,
+              "points": 573
+            },
+            {
+              "stars": 3,
+              "points": 630
+            },
+            {
+              "stars": 1,
+              "points": 687
+            },
+            {
+              "stars": 2,
+              "points": 744
+            }
+          ]
+        },
+        "last": {
+          "id": "port",
+          "stage": 7
+        },
+        "skin": "gb-class43",
+        "upgrades": [
+          {
+            "skin": "gb-class43",
+            "id": "precision",
+            "rank": 1,
+            "cost": 45,
+            "priceVersion": 2
+          }
+        ],
+        "equipment": {
+          "gb-class43": [
+            "precision"
+          ]
+        },
+        "layoutSeed": 729,
+        "legacyRouteCounts": {
+          "city": 5,
+          "mountain": 2,
+          "port": 8
+        }
+      },
+      "balance": 660,
+      "collection": [
+        "gb-scotsman",
+        "gb-mallard",
+        "gb-coronation",
+        "gb-9f",
+        "gb-class37",
+        "gb-class43",
+        "gb-class66",
+        "gb-class88",
+        "gb-8f",
+        "gb-class92",
+        "gb-class99"
+      ]
+    },
+    {
+      "wire": 2,
+      "save": {
+        "version": 1,
+        "locomotiveUnlockVersion": 2,
+        "retainedLocomotives": [],
+        "routes": {
+          "city": [
+            {
+              "stars": 1,
+              "points": 345
+            },
+            {
+              "stars": 2,
+              "points": 402
+            },
+            {
+              "stars": 3,
+              "points": 459
+            },
+            {
+              "stars": 1,
+              "points": 516
+            },
+            {
+              "stars": 2,
+              "points": 573
+            },
+            {
+              "stars": 3,
+              "points": 630
+            },
+            {
+              "stars": 1,
+              "points": 687
+            },
+            {
+              "stars": 2,
+              "points": 744
+            }
+          ],
+          "mountain": [
+            {
+              "stars": 1,
+              "points": 345
+            },
+            {
+              "stars": 2,
+              "points": 402
+            },
+            {
+              "stars": 3,
+              "points": 459
+            },
+            {
+              "stars": 1,
+              "points": 516
+            },
+            {
+              "stars": 2,
+              "points": 573
+            },
+            {
+              "stars": 3,
+              "points": 630
+            },
+            {
+              "stars": 1,
+              "points": 687
+            },
+            {
+              "stars": 2,
+              "points": 744
+            }
+          ],
+          "port": [
+            {
+              "stars": 1,
+              "points": 345
+            },
+            {
+              "stars": 2,
+              "points": 402
+            },
+            {
+              "stars": 3,
+              "points": 459
+            },
+            {
+              "stars": 1,
+              "points": 516
+            },
+            {
+              "stars": 2,
+              "points": 573
+            },
+            {
+              "stars": 3,
+              "points": 630
+            },
+            {
+              "stars": 1,
+              "points": 687
+            },
+            {
+              "stars": 2,
+              "points": 744
+            }
+          ]
+        },
+        "last": {
+          "id": "port",
+          "stage": 7
+        },
+        "skin": "gb-class43",
+        "upgrades": [
+          {
+            "skin": "shared",
+            "id": "precision",
+            "rank": 1,
+            "cost": 45,
+            "priceVersion": 2
+          }
+        ],
+        "equipment": {
+          "gb-class43": [
+            "precision"
+          ]
+        },
+        "layoutSeed": 729,
+        "legacyRouteCounts": {
+          "city": 5,
+          "mountain": 2,
+          "port": 8
+        },
+        "workshopVersion": 2
+      },
+      "balance": 660,
+      "collection": [
+        "gb-scotsman",
+        "gb-mallard",
+        "gb-coronation",
+        "gb-9f",
+        "gb-class37",
+        "gb-class43",
+        "gb-class66",
+        "gb-class88",
+        "gb-8f",
+        "gb-class92",
+        "gb-class99"
+      ]
+    },
+    {
+      "wire": 3,
+      "save": {
+        "version": 1,
+        "locomotiveUnlockVersion": 2,
+        "retainedLocomotives": [],
+        "routes": {
+          "city": [
+            {
+              "stars": 1,
+              "points": 345,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 402,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 459,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 516,
+              "reward": 16
+            },
+            {
+              "stars": 2,
+              "points": 573,
+              "reward": 16
+            },
+            {
+              "stars": 3,
+              "points": 630,
+              "reward": 16
+            },
+            {
+              "stars": 1,
+              "points": 687,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 744,
+              "reward": 15
+            }
+          ],
+          "mountain": [
+            {
+              "stars": 1,
+              "points": 345,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 402,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 459,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 516,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 573,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 630,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 687,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 744,
+              "reward": 15
+            }
+          ],
+          "port": [
+            {
+              "stars": 1,
+              "points": 345,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 402,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 459,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 516,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 573,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 630,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 687,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 744,
+              "reward": 15
+            }
+          ]
+        },
+        "last": {
+          "id": "port",
+          "stage": 7
+        },
+        "skin": "gb-class43",
+        "upgrades": [
+          {
+            "skin": "shared",
+            "id": "precision",
+            "rank": 1,
+            "cost": 45,
+            "priceVersion": 2
+          }
+        ],
+        "equipment": {
+          "gb-class43": [
+            "precision"
+          ]
+        },
+        "layoutSeed": 729,
+        "legacyRouteCounts": {
+          "city": 5,
+          "mountain": 2,
+          "port": 8
+        },
+        "workshopVersion": 3
+      },
+      "balance": 543,
+      "collection": [
+        "gb-scotsman",
+        "gb-mallard",
+        "gb-coronation",
+        "gb-9f",
+        "gb-class37",
+        "gb-class43",
+        "gb-class66",
+        "gb-class88",
+        "gb-8f",
+        "gb-class92",
+        "gb-class99"
+      ]
+    },
+    {
+      "wire": 4,
+      "save": {
+        "version": 1,
+        "locomotiveUnlockVersion": 2,
+        "retainedLocomotives": [],
+        "routes": {
+          "city": [
+            {
+              "stars": 1,
+              "points": 345,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 402,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 459,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 516,
+              "reward": 16
+            },
+            {
+              "stars": 2,
+              "points": 573,
+              "reward": 16
+            },
+            {
+              "stars": 3,
+              "points": 630,
+              "reward": 16
+            },
+            {
+              "stars": 1,
+              "points": 687,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 744,
+              "reward": 15
+            }
+          ],
+          "mountain": [
+            {
+              "stars": 1,
+              "points": 345,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 402,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 459,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 516,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 573,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 630,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 687,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 744,
+              "reward": 15
+            }
+          ],
+          "port": [
+            {
+              "stars": 1,
+              "points": 345,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 402,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 459,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 516,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 573,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 630,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 687,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 744,
+              "reward": 15
+            }
+          ]
+        },
+        "last": {
+          "id": "port",
+          "stage": 7
+        },
+        "skin": "gb-class43",
+        "upgrades": [
+          {
+            "skin": "shared",
+            "id": "precision",
+            "rank": 1,
+            "cost": 45,
+            "priceVersion": 2
+          }
+        ],
+        "equipment": {
+          "gb-class43": [
+            "precision"
+          ]
+        },
+        "layoutSeed": 729,
+        "legacyRouteCounts": {
+          "city": 5,
+          "mountain": 2,
+          "port": 8
+        },
+        "workshopVersion": 3,
+        "geometryVersion": 2,
+        "legacyGeometryCounts": {
+          "city": 8,
+          "mountain": 5,
+          "port": 2
+        }
+      },
+      "balance": 543,
+      "collection": [
+        "gb-scotsman",
+        "gb-mallard",
+        "gb-coronation",
+        "gb-9f",
+        "gb-class37",
+        "gb-class43",
+        "gb-class66",
+        "gb-class88",
+        "gb-8f",
+        "gb-class92",
+        "gb-class99"
+      ]
+    },
+    {
+      "wire": 5,
+      "save": {
+        "version": 1,
+        "locomotiveUnlockVersion": 2,
+        "retainedLocomotives": [],
+        "routes": {
+          "city": [
+            {
+              "stars": 1,
+              "points": 345,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 402,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 459,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 516,
+              "reward": 16
+            },
+            {
+              "stars": 2,
+              "points": 573,
+              "reward": 16
+            },
+            {
+              "stars": 3,
+              "points": 630,
+              "reward": 16
+            },
+            {
+              "stars": 1,
+              "points": 687,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 744,
+              "reward": 15
+            }
+          ],
+          "mountain": [
+            {
+              "stars": 1,
+              "points": 345,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 402,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 459,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 516,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 573,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 630,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 687,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 744,
+              "reward": 15
+            }
+          ],
+          "port": [
+            {
+              "stars": 1,
+              "points": 345,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 402,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 459,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 516,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 573,
+              "reward": 15
+            },
+            {
+              "stars": 3,
+              "points": 630,
+              "reward": 15
+            },
+            {
+              "stars": 1,
+              "points": 687,
+              "reward": 15
+            },
+            {
+              "stars": 2,
+              "points": 744,
+              "reward": 15
+            }
+          ]
+        },
+        "last": {
+          "id": "port",
+          "stage": 7
+        },
+        "skin": "gb-class43",
+        "upgrades": [
+          {
+            "skin": "shared",
+            "id": "precision",
+            "rank": 1,
+            "cost": 45,
+            "priceVersion": 2
+          }
+        ],
+        "equipment": {
+          "gb-class43": [
+            "precision"
+          ]
+        },
+        "layoutSeed": 729,
+        "legacyRouteCounts": {
+          "city": 5,
+          "mountain": 2,
+          "port": 8
+        },
+        "workshopVersion": 3,
+        "geometryVersion": 3,
+        "legacyGeometryCounts": {
+          "city": 8,
+          "mountain": 5,
+          "port": 2
+        },
+        "legacyJunctionCounts": {
+          "mountain": 6,
+          "port": 3
+        }
+      },
+      "balance": 543,
+      "collection": [
+        "gb-scotsman",
+        "gb-mallard",
+        "gb-coronation",
+        "gb-9f",
+        "gb-class37",
+        "gb-class43",
+        "gb-class66",
+        "gb-class88",
+        "gb-8f",
+        "gb-class92",
+        "gb-class99"
+      ]
+    }
+  ]
+}

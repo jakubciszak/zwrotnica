@@ -5,7 +5,7 @@ const {readFileSync,statSync}=require('node:fs');
 const {createHash,randomBytes,randomInt}=require('node:crypto');
 const {replay}=require('./replay.cjs');
 const {createGoogleAuth}=require('./google-auth.cjs');
-const {canonical,countryOK,backupFormat,modernBackup}=require('./cloud-campaign.cjs');
+const {canonical,countryOK,backupFormat,modernBackup,usesBritishExpansion}=require('./cloud-campaign.cjs');
 const {createFamilyRooms}=require('./family-rooms.cjs');
 const attempts=require('./attempts.cjs');
 const {createCoopRooms}=require('./coop-rooms.cjs');
@@ -176,15 +176,17 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
                 if(!p.googleLinked||!p.googleSession)throw error(403,'google_session_required');
                 const format=url.searchParams.get('format');
                 if(format!==null&&!['2','3','4','5'].includes(format))throw error(400,'invalid_campaign_format');
+                const catalog=url.searchParams.get('catalog');
+                if(catalog!==null&&catalog!=='gb2')throw error(400,'invalid_campaign_catalog');
                 const campaigns={};
                 for(const row of st('SELECT country,revision,save FROM campaign_backups WHERE player=?').all(p.id)){
                     const saved=JSON.parse(row.save);
-                    if(backupFormat(saved)>Number(format||1))throw error(426,'campaign_update_required');
+                    if(backupFormat(saved)>Number(format||1)||(catalog!=='gb2'&&usesBritishExpansion(row.country,saved)))throw error(426,'campaign_update_required');
                     const save=format?modernBackup(row.country,saved,Number(format)):canonical(row.country,saved,1);
                     if(!save)throw error(500,'invalid_stored_campaign');
                     campaigns[row.country]={revision:row.revision,save};
                 }
-                return send(200,format?{format:Number(format),campaigns}:{campaigns});
+                return send(200,{...(format?{format:Number(format)}:{}),...(catalog?{catalog}:{}),campaigns});
             }
             const campaignMatch=path.match(/^\/v1\/campaigns\/([a-z]{2})$/);
             if(campaignMatch&&req.method==='POST'){
@@ -193,13 +195,16 @@ function createServer({dbPath=':memory:',allowedOrigins=['https://jakubciszak.gi
                 if(!countryOK(country)||!Number.isSafeInteger(b.revision)||b.revision<0||b.revision>=Number.MAX_SAFE_INTEGER||Object.keys(b).some(k=>k!=='revision'&&k!=='save'))throw error(400,'invalid_campaign');
                 const format=url.searchParams.get('format');
                 if(format!==null&&!['2','3','4','5'].includes(format))throw error(400,'invalid_campaign_format');
+                const catalog=url.searchParams.get('catalog');
+                if(catalog!==null&&catalog!=='gb2')throw error(400,'invalid_campaign_catalog');
                 const save=canonical(country,b.save,Number(format||1));if(!save)throw error(400,'invalid_campaign');
+                if(catalog!=='gb2'&&usesBritishExpansion(country,save))throw error(426,'campaign_update_required');
                 // Recheck authentication after reading a potentially slow body.
                 const current=auth(req,now);if(current.id!==p.id||!current.googleSession||!current.googleLinked)throw error(403,'google_session_required');
                 // Check after body/auth and immediately before the synchronous
                 // CAS. An older client with a stale GET or guessed revision can
                 // never overwrite an account's migrated workshop backup.
-                if(st('SELECT save FROM campaign_backups WHERE player=?').all(p.id).some(r=>backupFormat(JSON.parse(r.save))>Number(format||1)))throw error(426,'campaign_update_required');
+                if(st('SELECT country,save FROM campaign_backups WHERE player=?').all(p.id).some(r=>{const stored=JSON.parse(r.save);return backupFormat(stored)>Number(format||1)||(catalog!=='gb2'&&usesBritishExpansion(r.country,stored));}))throw error(426,'campaign_update_required');
                 const changed=b.revision===0?st('INSERT OR IGNORE INTO campaign_backups (player,country,revision,save) VALUES (?,?,1,?)').run(p.id,country,JSON.stringify(save)).changes:
                     st('UPDATE campaign_backups SET revision=revision+1,save=? WHERE player=? AND country=? AND revision=?').run(JSON.stringify(save),p.id,country,b.revision).changes;
                 if(changed!==1)throw error(409,'campaign_conflict');

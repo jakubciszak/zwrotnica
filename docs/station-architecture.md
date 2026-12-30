@@ -20,4 +20,19 @@ These are original, hand-drawn canvas pixel-art interpretations, not photographs
 | Seattle King Street | Red brick and granite trim; campanile with clock and pointed roof inspired by Venice | [Seattle Department of Transportation](https://itservicehub.seattle.gov/transportation/projects-and-programs/programs/transit-program/king-street-station), [Seattle historic property record](https://web.seattle.gov/dpd/historicalsite/QueryResult.aspx?ID=1657836700) |
 | Portland Union Station | Romanesque brick station and pale masonry clock tower with reddish trim | [City of Portland River District design guidelines, p. 24](https://www.portland.gov/sites/default/files/2019-07/river_district_dg_2008sm.pdf), [City historic designation](https://www.portland.gov/bps/planning/historic-resources/news/2026/9/24/national-park-service-recognizes-portlands-union) |
 
+| St Erth | Cornish slate roofs, granite facades and canopy ironwork | [Historic England](https://historicengland.org.uk/listing/the-list/list-entry/1143618) |
+| Cardiff Central | Portland stone, 1930s classical clock and pedimented pavilions | [Cadw](https://cadwpublic-api.azurewebsites.net/reports/listedbuilding/FullReport?id=14063&lang=en) |
+| Pontypridd | Ornamental brick island-platform buildings with long canopy | [Cadw](https://cadwpublic-api.azurewebsites.net/reports/listedbuilding/FullReport?id=13525) |
+| York | Curved great iron-and-glass shed, pale yellow brick | [Historic England](https://historicengland.org.uk/listing/the-list/list-entry/1256554) |
+| Scarborough | Three classical pavilions and later domed clock tower | [Historic England](https://historicengland.org.uk/listing/the-list/list-entry/1243452) |
+| Sheffield | Gritstone frontage, series of glazed arches and gables | [Historic England](https://historicengland.org.uk/listing/the-list/list-entry/1270904) |
+| Norwich | Red brick, central clock and domed lantern | [Historic England](https://historicengland.org.uk/listing/the-list/list-entry/1051837) |
+| Dawlish | Italianate stucco beside the granite sea wall | [Historic England](https://historicengland.org.uk/listing/the-list/list-entry/1096669) |
+| Windermere | Schematic contemporary modest local-stone shelter, not the former station | [Lakes Line Rail User Group](https://llrug.co.uk/group-history/) |
+| Edinburgh Waverley | Low glazed roofs in the valley with skyline behind | [Network Rail](https://www.networkrail.co.uk/who-we-are/our-history/iconic-infrastructure/the-history-of-edinburgh-waverly-station/) |
+| Corrour | Remote moorland, chalet waiting room, square box tower | [Historic Environment Scotland](https://portal.historicenvironment.scot/apex/f?p=1505:300:::::VIEWTYPE,VIEWREF:designation,LB52057), [ScotRail](https://www.scotrail.co.uk/media/3499/download?inline=#page=1) |
+| Glenfinnan | Timber chalet waiting room and signal box | [Historic Environment Scotland](https://portal.historicenvironment.scot/apex/f?p=1505:300:::::VIEWTYPE,VIEWREF:designation,LB312) |
+
+UK routes now include localized station facts and source references for these illustrations, plus the three existing illustrated British stations. When a named station first appears in a corridor's progression, its card opens before play; station facts remain accessible from the in-board route heading. Multiple illustrated stations on the same board receive separate images and facts. No geographic or timetable claims about the generated game board are inferred from the art.
+
 Assets live in the already bundled `art.js`, render to local canvases, and never fetch anything at runtime. `stationSprite(id, fleetIndex)` returns a cached 70×68 sprite for recognized stations. `drawStationPortrait(id)` returns a 220×138 original illustration or `null` for an unillustrated station. Browser and Android use the same local game code.

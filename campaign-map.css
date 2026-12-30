@@ -55,3 +55,14 @@
 .country-pl .map-track-base{stroke-width:2.5}
 .country-pl .map-track{stroke-width:1.15;stroke-dasharray:1.7 2.5}
 .country-pl .map-track-open{stroke-width:1.65}
+
+/* Dense British islands use the same accessible, numbered pin layout as Poland. */
+.country-gb .map-node{min-width:28px;min-height:28px}
+.country-gb .map-node-pin{width:26px;height:26px;font-size:13px;border-width:2px;box-shadow:0 2px #17242c}
+.country-gb .map-node-label{position:absolute;width:1px;height:1px;min-width:0;max-width:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.country-gb .map-available .map-node-pin{box-shadow:0 0 12px #ffbd51}
+.country-gb .map-complete .map-node-pin{box-shadow:0 0 8px #61d19c}
+.country-gb .map-locked .map-node-pin{opacity:.83;background:#273c48;border-color:#77919a}
+.country-gb .map-track-base{stroke-width:2.5}
+.country-gb .map-track{stroke-width:1.15;stroke-dasharray:1.7 2.5}
+.country-gb .map-track-open{stroke-width:1.65}

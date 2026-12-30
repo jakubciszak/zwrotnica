@@ -7,10 +7,10 @@ test('campaign grades follow the exact integer thresholds and do not require the
     assert.equal(api.campaignScoreGrade(899,999),2);
     assert.equal(api.campaignScoreGrade(900,999),3);
 });
-test('ideal authored reference uses min rotations and unique rail visits, operation, gate and original difficulty budgets for 2176 boards',()=>{
-    const all=api.all();assert.equal(all.length,2176);
+test('ideal authored reference uses min rotations and unique rail visits, operation, gate and original difficulty budgets for 3200 boards',()=>{
+    const all=api.all();assert.equal(all.length,3200);
     for(const {board,tier,region,stage} of all){
-        const mountain=['mountain','dolny-slask','bieszczady'].includes(region),operation=api.campaignOperation(board,region,stage);
+        const mountain=['mountain','dolny-slask','bieszczady','gb-peak','gb-lake-district'].includes(region),operation=api.campaignOperation(board,region,stage);
         const hard=api.campaignScoreReference(board,api.timetable(tier,'hard').limit,{mountain,operation});
         const easy=api.campaignScoreReference(board,api.timetable(tier,'easy').limit,{mountain,operation});
         assert.ok(hard&&easy,region+' '+stage);

@@ -21,12 +21,12 @@ test('Android bundle includes every local script and stylesheet, and only the ex
     assert.match(android,/uri\.getPath\(\)\.startsWith\("\/api\/"\)/);
     assert.match(android,/return !isLocal\(uri\)/);
 });
-test('All 54 local postcard illustrations are bundled and within mobile asset budget',()=>{
+test('Every local postcard illustration is bundled within the expanded mobile asset budget',()=>{
     const names=fs.readdirSync(path.join(__dirname,'..')).filter(name=>/^postcard-[a-z-]+\.webp$/.test(name));
-    const regionStart=read('country-map.js').indexOf('const regionPostcards='),regionEnd=read('country-map.js').indexOf('function postcardFor');
-    const regionText=read('country-map.js').slice(regionStart,regionEnd);
-    const expected=[...regionText.matchAll(/\['([a-z-]+)','[^']+','[^']+'/g)].map(m=>'postcard-'+m[1]+'.webp');
-    assert.equal(names.length,54);assert.deepEqual(names.sort(),expected.sort());
+    const {regionPostcards}=require('../country-map.js');
+    assert.deepEqual(Object.fromEntries(Object.entries(regionPostcards).map(([country,regions])=>[country,Object.keys(regions).length])),{pl:11,gb:11,us:3});
+    const expected=Object.values(regionPostcards).flatMap(regions=>Object.values(regions).flatMap(region=>region.places.map(place=>'postcard-'+place[0]+'.webp')));
+    assert.ok(expected.length>=78);assert.equal(new Set(expected).size,expected.length);assert.deepEqual(names.sort(),expected.sort());
     const sizes=names.map(name=>{const data=fs.readFileSync(path.join(__dirname,'..',name));assert.equal(data.subarray(0,4).toString(),'RIFF');assert.equal(data.subarray(8,12).toString(),'WEBP');return data.length});
     assert.ok(sizes.reduce((a,b)=>a+b,0)<5*1024*1024,'postcard asset budget exceeded');
     assert.ok(read('android/build.sh').includes('../postcard-*.webp'));

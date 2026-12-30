@@ -21,7 +21,7 @@ test('one distinct locomotive per route milestone, no replay farming, no star co
     for(const id of ['pl','gb','us']){
         api.selectCampaignCountry(id);
         const data=api.createCampaignProgress(null), total=api.campaignTotals(data).total, models=api.models();
-        const expected=id==='pl'?[1,9,17,25,33,41,48,56,64,72,80,88]:[1,3,6,8,10,12,16,17,19,22,24];
+        const expected=id==='pl'?[1,9,17,25,33,41,48,56,64,72,80,88]:id==='gb'?[1,3,6,8,10,12,16,17,19,22,24,32,48,64,88]:[1,3,6,8,10,12,16,17,19,22,24];
         const unlocked=[];
         for(let i=1;i<=total;i++){
             const {id,stage}=api.campaignResume(data);
@@ -53,4 +53,24 @@ test('existing star-earned model, selected locomotive, paid gold and equipped up
     const restored=api.createCampaignProgress(JSON.parse(JSON.stringify(data)));
     assert.deepEqual(Array.from(restored.retainedLocomotives),['pt47','ty2','ol49']);
     assert.equal(restored.skin,'ol49');assert.equal(api.workshopBalance(restored),18*35-20);
+});
+test('expanding Britain never relocks the original 24-route collection or alters selected model and saved economy',()=>{
+    const api=vm.runInNewContext(source+'\n({selectCampaignCountry,createCampaignProgress,awardCampaign,campaignResume,campaignTotals,collectionCount,locomotiveById,locomotiveProgress,workshopBalance})');
+    api.selectCampaignCountry('gb');
+    const data=api.createCampaignProgress(null);
+    const milestones=[1,3,6,8,10,12,16,17,19,22,24];
+    for(let i=1;i<=24;i++){
+        const {id,stage}=api.campaignResume(data);
+        assert.equal(api.awardCampaign(data,id,stage,3,200).unlocks.length,Number(milestones.includes(i)));
+    }
+    const before=api.workshopBalance(data);
+    data.skin='gb-class88';
+    const restored=api.createCampaignProgress(JSON.parse(JSON.stringify(data)));
+    assert.equal(api.collectionCount(restored),11);
+    assert.equal(restored.skin,'gb-class88');
+    assert.equal(api.workshopBalance(restored),before);
+    for(const [id,target] of [['gb-castle',32],['gb-terrier',48],['gb-class08',64],['gb-class91',88]]){
+        const p=api.locomotiveProgress(api.locomotiveById(id),restored);
+        assert.equal(p.target,target);assert.equal(p.unlocked,false);
+    }
 });

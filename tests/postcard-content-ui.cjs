@@ -127,9 +127,25 @@ test('Mobile campaign postcards take verified bilingual content updates without 
             offline=true;await page.reload();await page.locator('#home:not([hidden])').waitFor();
             assert.equal(await page.evaluate(()=>refreshPostcardContent()),false);assert.equal(await page.evaluate(()=>postcardSnapshot),null);
             assert.equal(await page.evaluate(()=>postcardFor(gameCountry,'city').name[gameLanguage==='pl'?0:1]),locale==='pl-PL'?'Mazowsze':'London & the Thames');
+            // The deployed old catalogue still covers its original places. The
+            // new British regions must remain accessible with bundled imagery.
+            offline=false;
+            const previousRegions=structuredClone(regions),previousAssets=structuredClone(assets);
+            for(const id of Object.keys(previousRegions.gb))if(!['city','mountain','port'].includes(id)){
+                for(const [scene] of previousRegions.gb[id].places)delete previousAssets[scene];
+                delete previousRegions.gb[id];
+            }
+            manifest=makeRevision(previousRegions,previousAssets);
+            assert.equal(await page.evaluate(()=>refreshPostcardContent()),true);
+            assert.equal(await page.evaluate(()=>postcardSnapshot.manifest.revision),manifest.revision);
+            const newRegion=Object.keys(regions.gb).find(id=>!['city','mountain','port'].includes(id));
+            assert.ok(newRegion);
+            const expected=regions.gb[newRegion];
+            const bundled=await page.evaluate(async id=>{const region=postcardFor('gb',id),canvas=document.createElement('canvas');return {region,ok:await postcardArt(canvas,region.places[0][0]),state:canvas.dataset.postcardArt};},newRegion);
+            assert.deepEqual(bundled,{region:expected,ok:true,state:'illustrated'});
             await context.close();images.delete(sha);
         }
-        // A completely fresh offline installation still sees all 54 bundled
+        // A completely fresh offline installation still sees all bundled
         // illustrations (the separate regional UI test verifies all of them).
         const context=await browser.newContext({locale:'pl-PL',viewport:{width:393,height:873},isMobile:true,hasTouch:true});
         const page=await context.newPage();

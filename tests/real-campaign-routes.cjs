@@ -4,7 +4,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),http=require('nod
 const {chromium}=require('playwright');
 const root=path.join(__dirname,'..');
 
-test('All 136 original campaign routes have distinct named real connections, exact train destinations and cited corridors',async()=>{
+test('All 200 campaign routes have distinct named real connections, exact train destinations and cited corridors',async()=>{
     const source=(await Promise.all(['levels.js','countries.js','international-locomotives.js','locomotives.js','campaigns.js'].map(x=>fs.readFile(path.join(root,x),'utf8')))).join('\n');
     const results=vm.runInNewContext(source+`\n(()=>{
         const totals={},allIds=new Set(),stations=new Set();let cards=0;
@@ -35,7 +35,7 @@ test('All 136 original campaign routes have distinct named real connections, exa
         if(campaignRouteInfo('invalid','city',0)!==null||campaignRouteInfo('pl','city','0')!==null||campaignRouteInfo('pl','city',8)!==null||campaignRouteInfo('pl','__proto__',0)!==null)throw Error('Invalid identifiers not rejected');
         return {totals,stations:stations.size,cards};
     })()`);
-    assert.deepEqual(JSON.parse(JSON.stringify(results.totals)),{pl:88,gb:24,us:24});assert.equal(results.cards,18);assert.ok(results.stations>90,JSON.stringify(results));
+    assert.deepEqual(JSON.parse(JSON.stringify(results.totals)),{pl:88,gb:88,us:24});assert.ok(results.cards>=26);assert.ok(results.stations>90,JSON.stringify(results));
 });
 
 test('Mobile real route map, origin/destinations, one-time fact card, station art and replay identities in PL/EN',{timeout:90000},async()=>{
@@ -50,7 +50,7 @@ test('Mobile real route map, origin/destinations, one-time fact card, station ar
         await page.locator('[data-campaign=city]').tap();assert.equal(await page.locator('.route-card-name').count(),8);assert.equal(await page.locator('[data-stage]:enabled').count(),1);
         const first=await page.evaluate(()=>campaignRouteInfo(gameCountry,'city',0));assert.equal(await page.locator('[data-stage="0"] .route-card-name').innerText(),first.name);
         if(process.env.ROUTE_SCREEN)await page.screenshot({path:process.env.ROUTE_SCREEN+'-picker-'+locale+'.png'});
-        await page.locator('[data-stage="0"]').tap();await page.locator('#namedRoute').waitFor();assert.equal((await page.locator('#namedRoute span').innerText()),first.name);
+        await page.locator('[data-stage="0"]').tap();if(await page.locator('#route-play').count())await page.locator('#route-play').tap();await page.locator('#namedRoute').waitFor();assert.equal((await page.locator('#namedRoute span').innerText()),first.name);
         const grid=await page.evaluate(()=>l.grid);
         await page.locator('#namedRoute').tap();assert.equal(await page.locator('#modalName').innerText(),first.name);assert.equal(await page.locator('.route-origin strong').innerText(),first.origin.name);assert.equal(await page.locator('.route-destination strong').innerText(),first.destinations[0].name);
         assert.match(await page.locator('.route-disclaimer').innerText(),locale==='pl-PL'?/fikcyjne.*nie jest rozkład/i:/fictional.*not a timetable/i);

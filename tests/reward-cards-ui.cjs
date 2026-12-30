@@ -11,6 +11,9 @@ test('Earned reward cards: open all after real mobile win, preserve earned progr
         await page.route('**/*',route=>{if(!route.request().url().startsWith(url)){external.push(route.request().url());return route.abort()}return route.continue()});
         await page.goto(url);await page.locator('#home:not([hidden])').waitFor();await page.locator('#homePlay').tap();await page.locator('#tutorialSkip').tap();
         async function complete(maxRemaining=null){
+            if(await page.locator('#postcard-play').isVisible())await page.locator('#postcard-play').tap();
+            if(await page.locator('#route-play').isVisible())await page.locator('#route-play').tap();
+            assert.equal(await page.locator('#modal').evaluate(d=>d.open),false);
             // Solve through the visible touch controls, then advance the real simulation.
             for(let i=0;i<30&&await page.evaluate(()=>corrections().length);i++){const pos=await page.evaluate(()=>corrections()[0][0]);await page.locator('[data-i="'+pos+'"]').tap()}
             assert.equal(await page.evaluate(()=>corrections().length),0);

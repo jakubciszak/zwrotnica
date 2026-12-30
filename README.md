@@ -72,7 +72,7 @@ Polska zaczyna się od Warszawy (Mazowsze), Chabówki (Podhale i Tatry) i Gdyni 
 
 Wybierz kraj w menu lub na mapie kampanii: Polska, Wielka Brytania
 (Londyn, Fort William, Liverpool) albo USA (Chicago, Denver, Seattle).
-Polska ma 88 tras, Wielka Brytania i USA po 24, czyli 136 tras łącznie. Każdy kraj ma osobny zapis, a wybór kraju nie zmienia języka. Kontury krajów opierają się na Natural Earth 1:10m. Schematy odwołują się do istniejących korytarzy kolejowych, nie są mapą nawigacyjną. [Dane kartograficzne i źródła](docs/geography.md).
+Polska i Wielka Brytania mają po 11 kampanii i 88 tras, a USA 3 kampanie i 24 trasy, czyli 200 tras łącznie. Każdy kraj ma osobny zapis, a wybór kraju nie zmienia języka. Kontury krajów opierają się na Natural Earth 1:10m. Schematy odwołują się do istniejących korytarzy kolejowych, nie są mapą nawigacyjną. [Dane kartograficzne i źródła](docs/geography.md).
 
 Podczas jazdy offline możesz zmienić prędkość 1×/2×/4×. Odliczanie przed
 odjazdem i zasady wyzwań online pozostają bez zmian.
