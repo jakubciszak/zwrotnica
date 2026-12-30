@@ -13,6 +13,10 @@ const fieldPoints=10, stationPoints=150, bridgePoints=100;
 let records=[],stationVisited=false,bridgeOpen=false,newRecord=false;
 let campaignId=null,campaignStage=0,challengeConfig=null,previousDifficulty=null,newRewards=[],revealedRewards=new Set(),newRegions=[];
 let campaignProgress=loadCampaignProgress(),touristProgress=loadTouristProgress();
+// An owner-only preview never modifies campaign, Tourist or ranked progress.
+let developerRun=null;
+const developerAuthorized=()=>window.SwitchyardPlayGamesBackup?.developerAuthorized?.()===true;
+const devText=(pl,en)=>document.documentElement.lang==='en'?en:pl;
 let driverProfile=loadDriver(),touristProfile=loadTouristProfile(),driverDifficulty='normal';
 let onlineAccumulator=0;
 let playbackRate=1,operation=null,streetTraffic=null,streetArt=null;
@@ -148,6 +152,7 @@ function animateHomeTrain(){
 // entry against the Android manifest. The remote feed only carries a published
 // Play version, never code, URLs, account information or installation IDs.
 const releaseHistory=Object.freeze([
+    {code:41,version:'0.9.10',pl:['Usprawnienia narzędzi testowych i testowania tras bez zmiany zapisanych postępów.'],en:['Improved route testing tools without modifying saved progress.']},
     {code:40,version:'0.9.9',pl:['Przyciski menu online i kooperacji mają teraz pikselowe obramowania i przetłoczenia zgodne ze stylem gry.','Pola wyboru, zaproszeń i kontrolki wspólnej dyspozytorni wyglądają spójnie na telefonie i komputerze.'],en:['Online and co-op buttons now use the same pixel-art borders and bevels as the rest of the game.','Selection fields, invitations and shared-dispatch controls have a consistent look on mobile and desktop.']},
     {code:39,version:'0.9.8',pl:['Zapraszaj do kooperacji przez link. Po kliknięciu otworzysz właściwy pokój w aplikacji lub przeglądarce.','Nowe czytelne menu online z osobnymi trybami i przeprojektowaną wspólną dyspozytornią.','Resetuj lokalne postępy w ustawieniach po potwierdzeniu. Konto i ustawienia pozostają; kopia w chmurze jest zachowana, a synchronizacja wstrzymana.'],en:['Invite friends to co-op with a link. Open the correct room in the app or browser.','Redesigned online mode selection and shared dispatch interface.','Reset local progress in settings after confirmation. Your account and preferences remain; cloud backup is preserved and sync is paused.']},
     {code:38,version:'0.9.7',pl:['Nowe węzły kolejowe: dwa lub trzy składy z różnych stacji, wspólne i osobne cele oraz semafory STOP/JEDŹ.','Automatyczny nastawniczy i cofnięcie obrotu nie przerywają wybranych pętli ani objazdów. Nadal poprawiają błędnie ustawione rozjazdy.','Ukończone i odblokowane wcześniej trasy pozostają bez zmian.'],en:['New railway junctions: two or three trains from different stations, shared and separate destinations and STOP/GO signals.','Automatic signalman and undo no longer interrupt chosen loops or detours. They still correct misaligned switches.','Previously completed and unlocked routes are preserved.']},
@@ -266,6 +271,14 @@ window.addEventListener('message',e=>{
 });
 
 function showHome(skipCloud=false){
+    if(developerRun){
+        difficulty=developerRun.previousDifficulty;developerRun=null;
+        withoutMechanicIntro(()=>{
+            const last=playLast();
+            if(last?.id==='classic'){campaignId=null;reset(Math.min(last.stage,levels.length-1),false);}
+            else {const route=last&&playAvailable(last.id)?last:playResume();campaignId=route.id;campaignStage=Math.min(route.stage,playUnlocked(route.id));reset(campaignById(campaignId).tiers[campaignStage],false);}
+        });
+    }
     if(onboarding){finishTutorial(true);return;}
     clearPracticeLink();
     if(modal.open)modal.close();
@@ -405,7 +418,7 @@ function finishTutorial(forceHome=false){
     syncTutorialStep();
     $('#go').hidden=false;$('#go').classList.remove('tutorial-target');
     document.body.dataset.theme=currentTheme();
-    $('#difficulty').disabled=onlineActive();$('#shuffle').disabled=onlineActive()||!!campaignId;
+    $('#difficulty').disabled=onlineActive()||!!developerRun;$('#shuffle').disabled=onlineActive()||!!campaignId;
     $('#difficulty').dataset.mode=difficulty;$('#difficultyName').textContent=tr(offlineDifficulties[difficulty].name);
     $('#difficulty').setAttribute('aria-label',tr('Poziom trudności: ')+tr(offlineDifficulties[difficulty].name)+tr('. Zmień trudność'));
     $('#moves').hidden=fleet.length>1;$('#dispatch').hidden=fleet.length===1;
@@ -498,7 +511,7 @@ function toggleHomeTourist(){
 function homeSettings(){
     show(tr('Ustawienia'),'<p>'+tr('Dźwięk')+': '+tr(sound?'Włączony':'Wyłączony')+'</p>'+choice('homeSound',tr(sound?'Wyłącz dźwięk':'Włącz dźwięk'),false)+
         '<p>'+tr('Trudność')+': '+tr(offlineDifficulties[difficulty].name)+'</p>'+choice('homeDifficulty',tr('Poziom trudności'),false)+
-        '<p>'+tr('Wybierz język')+'</p>'+choice('homeLanguage','PL / EN',false)+choice('settingsCountry',tr('Wybierz kraj'),false)+choice('resetProgress',tr('Resetuj postępy'),false)+choice('homeSettingsBack',tr('Wróć do menu'),false));
+        '<p>'+tr('Wybierz język')+'</p>'+choice('homeLanguage','PL / EN',false)+choice('settingsCountry',tr('Wybierz kraj'),false)+choice('resetProgress',tr('Resetuj postępy'),false)+(developerAuthorized()&&!onlineActive()?choice('developerUnlock',devText('Odblokuj wszystkie trasy','Unlock all routes'),false):'')+choice('homeSettingsBack',tr('Wróć do menu'),false)+(window.SwitchyardPlayGamesBackup?.developerPairAvailable?.()?'<button id="developerVersion" type="button" class="home-release-link">'+devText('Wersja ','Version ')+currentRelease.version+'</button>':''));
     $('#homeSound').onclick=()=>{$('#sound').click();homeSettings()};
     $('#homeDifficulty').disabled=onlineActive();
     $('#homeDifficulty').onclick=()=>chooseDifficulty(homeSettings);
@@ -506,7 +519,41 @@ function homeSettings(){
     $('#settingsCountry').disabled=onlineActive();$('#settingsCountry').onclick=()=>countryPicker(homeSettings);
     $('#resetProgress').disabled=onlineActive()||!!onboarding;
     $('#resetProgress').onclick=confirmProgressReset;
+    if($('#developerUnlock'))$('#developerUnlock').onclick=()=>developerRegions(homeSettings);
+    if($('#developerVersion')){
+        let taps=0,lastTap=0;
+        $('#developerVersion').onclick=()=>{const now=Date.now();taps=now-lastTap>1500?1:taps+1;lastTap=now;if(taps>=7){taps=0;window.SwitchyardPlayGamesBackup?.developerPair?.();}};
+    }
     $('#homeSettingsBack').onclick=dismiss;
+}
+// Preview latest geometry from the player's existing salt without migrating real saves.
+function developerLayout(){return createCampaignProgress({version:1,layoutSeed:campaignProgress.layoutSeed,geometryVersion:3},3,3);}
+function developerBoard(id,stage,layout=developerLayout()){return campaignLoopBoard(campaignBoard(id,stage,layout).board);}
+function developerRegions(back=homeSettings){
+    if(!developerAuthorized()||onlineActive()){showHome();return;}
+    show(devText('Tryb deweloperski','Developer preview'),'<p>'+devText('Wszystkie trasy w wybranym kraju. Wyniki, żetony i postępy nie są zapisywane.','All routes in the selected country. Scores, tokens and progress are not saved.')+'</p>'+campaignList.map(c=>'<button class="key" data-developer-region="'+c.id+'">'+routeEscape(tr(c.name))+'</button>').join('')+choice('developer-back',tr('Wróć'),false),back);
+    for(const b of modal.querySelectorAll('[data-developer-region]'))b.onclick=()=>developerRoutes(b.dataset.developerRegion,back);
+    $('#developer-back').onclick=back;
+}
+function developerRoutes(id,back=homeSettings){
+    if(!developerAuthorized()||onlineActive()){showHome();return;}
+    const c=campaignById(id);if(!c)return;const layout=developerLayout();
+    show(devText('TEST: ','TEST: ')+tr(c.name),'<p>'+devText('Wybierz dowolną planszę, niezależnie od postępów.','Choose any board, regardless of progress.')+'</p><div class="campaign-pick">'+c.tiers.map((tier,stage)=>{
+        const board=developerBoard(id,stage,layout),raw=campaignRouteInfo(gameCountry,id,stage),info=board.signals?junctionRouteInfo(raw,board,gameCountry,id):raw;
+        return '<button class="key" data-developer-stage="'+stage+'">'+pad(stage+1)+'<strong class="route-card-name">'+routeEscape(info.name)+'</strong>'+(board.signals?'<span class="size">🚦 '+tr('Semafory')+'</span>':'')+'<span class="size">'+board.services.length+' '+tr('pociągi')+'</span></button>';
+    }).join('')+'</div>'+choice('developer-regions',tr('Wróć'),false),()=>developerRegions(back));
+    for(const b of modal.querySelectorAll('[data-developer-stage]'))b.onclick=()=>startDeveloperRoute(id,Number(b.dataset.developerStage),layout);
+    $('#developer-regions').onclick=()=>developerRegions(back);
+}
+function startDeveloperRoute(id,stage,layout=developerLayout()){
+    if(!developerAuthorized()||onlineActive()||!campaignById(id)||!Number.isInteger(stage)||stage<0||stage>=campaignById(id).tiers.length)return;
+    developerRun={previousDifficulty:developerRun?.previousDifficulty??difficulty};
+    if(touristMode())difficulty=driverDifficulty;
+    campaignId=id;campaignStage=stage;reset(campaignById(id).tiers[stage],false,developerBoard(id,stage,layout));
+}
+function developerAccessChanged(){
+    if(developerAuthorized()){if(modal.open&&$('#homeSettingsBack'))homeSettings();return;}
+    if(developerRun||modal.open&&($('#developerUnlock')||modal.querySelector('[data-developer-stage],[data-developer-region]')))showHome();
 }
 function confirmProgressReset(){
     if(!homeVisible()||onlineActive()||onboarding)return;
@@ -560,7 +607,7 @@ const onlineActive=()=>challengeConfig!==null;
 const currentTheme=()=>campaignById(campaignId)?.theme||campaignId||'mountain';
 const stageIndex=()=>campaignId?campaignStage:level;
 const stageCount=()=>campaignId?campaignById(campaignId).tiers.length:levels.length;
-const stageName=()=>campaignId?tr(campaignById(campaignId).name):onlineActive()?tr('Wyzwanie'):practice?tr('Trening'):tr('Poziom');
+const stageName=()=>campaignId?(developerRun?'TEST · ':'')+tr(campaignById(campaignId).name):onlineActive()?tr('Wyzwanie'):practice?tr('Trening'):tr('Poziom');
 const playRoutes=id=>touristMode()?campaignRoutes(touristProgress,id):campaignRoutes(campaignProgress,id);
 const playPrerequisites=id=>touristMode()?!!campaignById(id):campaignPrerequisites(campaignProgress,id);
 const playAvailable=id=>touristMode()?!!campaignById(id):campaignAvailable(campaignProgress,id);
@@ -641,7 +688,7 @@ function startCampaign(id,stage){
     reset(c.tiers[stage],false);
 }
 function startChallenge(config){
-    if(onboarding)return;
+    if(onboarding||developerRun)return;
     if(!config||!Number.isInteger(config.level)||config.level<0||config.level>=levels.length||
         !Number.isInteger(config.seed)||config.seed<0||config.seed>0xffffffff||!Object.hasOwn(difficulties,config.difficulty)||
         typeof config.id!=='string')throw new Error('Invalid challenge');
@@ -659,7 +706,7 @@ function challengePanel(){
     window.SwitchyardOnline.open();
 }
 window.SwitchyardGame={
-    startChallenge,showCampaigns:picker,
+    startChallenge,showCampaigns:picker,developerAccessChanged,
     cloudSafe:()=>homeVisible()&&!onlineActive(),
     cloudAutoSafe:()=>homeVisible()&&!onlineActive()&&!onboarding&&mode!=='run'&&mode!=='count'&&(mode!=='ready'||moves===0),
     cloudReload:()=>{
@@ -816,7 +863,7 @@ try{
     }
 }catch{}
 function save(){
-    const preferred=previousDifficulty||difficulty;if(Object.hasOwn(difficulties,preferred))driverDifficulty=preferred;
+    const preferred=developerRun?.previousDifficulty||previousDifficulty||difficulty;if(Object.hasOwn(difficulties,preferred))driverDifficulty=preferred;
     try{localStorage.setItem(storeKey,JSON.stringify({stars:stamps,sound,difficulty:preferred,driverDifficulty,records}))}catch{}
 }
 function enableAudio(){
@@ -896,7 +943,7 @@ function reset(n=level,training=practice,boardData=null){
     onlineAccumulator=0;
     newRewards=[];revealedRewards.clear();newRegions=[];
     if(onlineActive())window.SwitchyardOnline?.begin(challengeConfig);
-    $('#difficulty').disabled=onlineActive();
+    $('#difficulty').disabled=onlineActive()||!!developerRun;
     $('#shuffle').disabled=onlineActive()||!!campaignId;
     document.body.dataset.theme=currentTheme();
     landscape();
@@ -2141,6 +2188,9 @@ function endGame(win){
         else onboarding.failed=true;
         paused=true;syncTutorialStep(true);paint();return;
     }
+    if(developerRun){
+        updateMission();updateQueue();defaultTip();action();timer();$('#hint').disabled=true;return;
+    }
     if(win){
         [392,494,587,784].forEach((f,i)=>tone(f,.38,.07,'triangle',i*.107));
         if(onlineActive()){
@@ -2597,6 +2647,7 @@ function bindPractice(){
     };
 }
 function picker(back=exitPicker){
+    if(developerRun){developerRegions(back);return;}
     const reopen=()=>picker(back);
     const total=playTotals();
     show(tr('Kampanie i trening'),
@@ -2965,6 +3016,10 @@ function bindRewardCards(){
 }
 function rating(){return offlineScoreGrading()?campaignScoreGrade(basePoints().total,scoreReference.total):1+Number(hints===3)+Number(hints===3&&moves<=starLimit())}
 function result(){
+    if(developerRun){
+        show(devText('Test trasy','Route test'),'<p>'+devText('Próba testowa. Nie zapisano żadnych postępów ani nagród.','Test attempt. No progress or rewards saved.')+'</p>'+tally()+choice('developer-again',tr('Powtórz trasę'))+choice('developer-more',devText('Wybierz trasę','Choose route'),false)+choice('developer-exit',tr('Menu główne'),false),showHome);
+        $('#developer-again').onclick=retry;$('#developer-more').onclick=()=>developerRoutes(campaignId,result);$('#developer-exit').onclick=showHome;return;
+    }
     if(onboarding){syncTutorialStep();return;}
     const win=mode==='won',final=win&&!practice&&!onlineActive()&&stageIndex()===stageCount()-1,ratingNow=rating();
     const nextAllowed=!campaignId||campaignStage+1<=playUnlocked(campaignId);
@@ -3226,7 +3281,7 @@ const mechanicLessons=Object.freeze([
 const mechanicLessonMap=new Map(mechanicLessons.map(x=>[x.id,x]));
 function loadMechanicSeen(){try{const saved=JSON.parse(localStorage.getItem(mechanicGuideKey));return new Set(Array.isArray(saved)?saved.filter(id=>mechanicLessonMap.has(id)):[])}catch{return new Set()}}
 let mechanicSeen=loadMechanicSeen(),mechanicGuideSuspended=0,mechanicGuideFrame=0;
-function rememberMechanics(ids){for(const id of ids)if(mechanicLessonMap.has(id))mechanicSeen.add(id);try{localStorage.setItem(mechanicGuideKey,JSON.stringify([...mechanicSeen]))}catch{}}
+function rememberMechanics(ids){if(developerRun)return;for(const id of ids)if(mechanicLessonMap.has(id))mechanicSeen.add(id);try{localStorage.setItem(mechanicGuideKey,JSON.stringify([...mechanicSeen]))}catch{}}
 function withoutMechanicIntro(fn){mechanicGuideSuspended++;try{return fn()}finally{mechanicGuideSuspended--}}
 function mechanicsForRun(){
     if(!l||!fleet)return [];

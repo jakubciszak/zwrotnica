@@ -11,6 +11,7 @@
     const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
     const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
     let bridge=null, task=null, pending=null, opened=false, seq=0, notice='', discard=null, handoff=null, authenticated='checking', autoCapable=false, autoStatus='', lastAuto=0, autoFingerprint=null, autoBlocked=false, storeBuild=false;
+    let developerAllowed=false;
     const card=document.getElementById('homePgsBackup');
     if(!card||window.SwitchyardPlayGamesPilot!==true)return;
 
@@ -352,13 +353,18 @@
     window.addEventListener('message',event=>{
         if(location.origin!=='https://appassets.androidplatform.net'||(event.origin!=='https://appassets.androidplatform.net'&&event.origin!=='')||event.data!=='switchyard-play-games-pilot'||event.ports.length!==1)return;
         if(bridge)bridge.close();
-        bridge=event.ports[0];seq=crypto.getRandomValues(new Uint32Array(1))[0];task=null;pending=null;authenticated='checking';autoCapable=false;autoFingerprint=null;autoBlocked=false;autoStatus='';
+        bridge=event.ports[0];seq=crypto.getRandomValues(new Uint32Array(1))[0];task=null;pending=null;authenticated='checking';developerAllowed=false;window.SwitchyardGame?.developerAccessChanged?.();autoCapable=false;autoFingerprint=null;autoBlocked=false;autoStatus='';
         const incomingPort=bridge;
         bridge.onmessage=({data})=>{
             if(bridge!==incomingPort)return;
             let r;try{r=JSON.parse(data)}catch{return}
+            if(r?.type==='developerState'&&typeof r.authorized==='boolean'){
+                const next=r.authorized===true&&authenticated===true&&storeBuild;
+                if(next!==developerAllowed){developerAllowed=next;window.SwitchyardGame?.developerAccessChanged?.();}
+                return;
+            }
             if(r?.type==='authState'&&(r.authenticated===null||typeof r.authenticated==='boolean')){
-                const was=authenticated;authenticated=r.authenticated;autoCapable=r.automatic===true;storeBuild=r.store===true;if(was!==authenticated){autoFingerprint=null;if(authenticated!==true){autoBlocked=false;autoStatus='';}}updateAuthUI();if(authenticated===true&&was!==true)setTimeout(()=>autoTick(true),50);return;
+                const was=authenticated;authenticated=r.authenticated;autoCapable=r.automatic===true;storeBuild=r.store===true;if((authenticated!==true||!storeBuild)&&developerAllowed){developerAllowed=false;window.SwitchyardGame?.developerAccessChanged?.();}if(was!==authenticated){autoFingerprint=null;if(authenticated!==true){autoBlocked=false;autoStatus='';}}updateAuthUI();if(authenticated===true&&was!==true)setTimeout(()=>autoTick(true),50);return;
             }
             if(!task||r.id!==task.id)return;
             const finished=task;task=null;
@@ -377,7 +383,11 @@
     });
     // Shared settings reset must not race an in-flight native operation. The
     // caller persists pauseKey before committing new empty campaign progress.
-    window.SwitchyardPlayGamesBackup={progressResetReady:()=>!task&&!opened&&!pending&&!discard&&!handoff,progressResetCommitted:()=>{autoFingerprint=null;autoStatus='';updateAuthUI();}};
+    window.SwitchyardPlayGamesBackup={
+        developerAuthorized:()=>developerAllowed&&authenticated===true&&storeBuild,
+        developerPairAvailable:()=>!!bridge&&authenticated===true&&storeBuild&&!developerAllowed,
+        developerPair:()=>{if(bridge&&authenticated===true&&storeBuild&&!developerAllowed)bridge.postMessage(JSON.stringify({type:'developerPair'}));},
+        progressResetReady:()=>!task&&!opened&&!pending&&!discard&&!handoff,progressResetCommitted:()=>{autoFingerprint=null;autoStatus='';updateAuthUI();}};
     card.onclick=open;
     setInterval(()=>autoTick(),2000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoTick(true)});
