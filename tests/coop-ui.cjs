@@ -28,8 +28,8 @@ test('Two actual mobile browsers share a private co-op board and complete a team
         const a=await newPage('en'),b=await newPage('pl-PL');assert.equal(network.length,0);
         async function family(page,pl){
             await page.locator('#homeOnline').tap();
-            await page.getByLabel(pl?'Dzień':'Day',{exact:true}).fill('10');await page.getByLabel(pl?'Miesiąc':'Month',{exact:true}).fill('4');await page.getByLabel(pl?'Rok':'Year',{exact:true}).fill(String(new Date().getFullYear()-10));
-            await page.getByRole('button',{name:pl?'Dalej':'Continue',exact:true}).tap();await page.getByRole('button',{name:pl?'Graj online bez konta':'Play online without an account'}).tap();
+            assert.equal(await page.locator('#switchyard-online-dialog input').count(),0);
+            await page.getByRole('button',{name:pl?'Tryb rodzinny online':'Family online mode',exact:true}).tap();
             await page.getByRole('button',{name:pl?'Rozpocznij grę online':'Start online play'}).tap();
             await page.getByRole('button',{name:pl?'Kooperacja na żywo':'Live co-op',exact:true}).tap();
         }

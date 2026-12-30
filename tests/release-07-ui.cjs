@@ -32,11 +32,11 @@ test('0.7 integration: legacy progress, real regional routes, new freight and sh
         assert.equal(await page.locator('#homeRoutes').innerText(),'24/88');assert.equal(await page.locator('#homeCollection').innerText(),'12/12');
         assert.equal(await page.evaluate(()=>workshopBalance(campaignProgress)),840);
         assert.equal(await page.evaluate(()=>campaignProgress.skin),'et22');
-        await page.locator('#homeOnline').tap();await page.getByRole('heading',{name:'Date of birth'}).waitFor();
-        assert.doesNotMatch(await page.locator('#switchyard-online-dialog').innerText(),/18|adult|minimum age/i);
-        await page.getByLabel('Day',{exact:true}).fill('2');await page.getByLabel('Month',{exact:true}).fill('3');
-        await page.getByLabel('Year',{exact:true}).fill(String(new Date().getFullYear()-10));
-        await page.getByRole('button',{name:'Continue',exact:true}).tap();await page.getByRole('heading',{name:'Play without an account'}).waitFor();
+        await page.locator('#homeOnline').tap();await page.getByRole('heading',{name:'Play online'}).waitFor();
+        assert.equal(await page.locator('#switchyard-online-dialog input').count(),0);
+        await page.getByRole('button',{name:'Rankings and Google profile'}).tap();await page.getByRole('heading',{name:'Choose age group'}).waitFor();
+        assert.equal(await page.locator('#switchyard-online-dialog input').count(),0);
+        await page.getByRole('button',{name:'Under 18',exact:true}).tap();await page.getByRole('heading',{name:'Play without an account'}).waitFor();
         assert.equal(await page.evaluate(()=>window.SwitchyardOnline.externalAllowed()),false);
         assert.equal(await page.getByRole('button',{name:'Continue with Google'}).count(),0);
         assert.equal(await page.evaluate(()=>{try{window.SwitchyardOnline.board({kind:'daily',id:'d:integration',level:0,seed:1,difficulty:'normal'});return false}catch{return true}}),true);

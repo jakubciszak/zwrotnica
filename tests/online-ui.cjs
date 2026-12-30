@@ -32,7 +32,7 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
         }
         const a=await newPage('en'),b=await newPage('pl-PL');assert.equal(network.length,0);
         async function panel(page){if(await page.locator('#home').isVisible())await page.locator('#homeOnline').click();else{await page.locator('#levels').click();await page.locator('#online').click();}await page.locator('#switchyard-online-dialog[open]').waitFor();}
-        async function declareAdult(page,pl=false){await page.getByLabel(pl?'Dzień':'Day',{exact:true}).fill('10');await page.getByLabel(pl?'Miesiąc':'Month',{exact:true}).fill('4');await page.getByLabel(pl?'Rok':'Year',{exact:true}).fill('1980');await page.getByRole('button',{name:pl?'Dalej':'Continue',exact:true}).click();}
+        async function declareAdult(page,pl=false){await page.getByRole('button',{name:pl?'Ranking i profil Google':'Rankings and Google profile'}).click();await page.getByRole('button',{name:pl?'18 lat lub więcej':'18 or older',exact:true}).click();}
         await panel(a.page);assert.equal(network.length,0);await declareAdult(a.page);assert.equal(network.length,0);await a.page.getByRole('button',{name:'Enable rankings and duels'}).click();await a.page.getByRole('button',{name:'Play daily challenge'}).waitFor();
         await panel(b.page);await declareAdult(b.page,true);await b.page.getByRole('button',{name:'Włącz ranking i pojedynki'}).click();await b.page.getByRole('button',{name:'Zagraj wyzwanie dnia'}).waitFor();
         // Guard actual panel geometry against the game's global section flex
@@ -123,11 +123,8 @@ test('Actual mobile game: explicit opt-in, real replay submission and two-player
         const from=network.length;
         async function family(page,pl){
             await panel(page);
-            await page.getByLabel(pl?'Dzień':'Day',{exact:true}).fill('10');
-            await page.getByLabel(pl?'Miesiąc':'Month',{exact:true}).fill('4');
-            await page.getByLabel(pl?'Rok':'Year',{exact:true}).fill(String(new Date().getFullYear()-10));
-            await page.getByRole('button',{name:pl?'Dalej':'Continue',exact:true}).click();
-            await page.getByRole('button',{name:pl?'Graj online bez konta':'Play online without an account'}).click();
+            assert.equal(await page.locator('#switchyard-online-dialog input').count(),0);
+            await page.getByRole('button',{name:pl?'Tryb rodzinny online':'Family online mode',exact:true}).click();
             assert.ok(network.slice(from).every(x=>x[1].startsWith('/api/v1/family/')));
             await page.getByRole('button',{name:pl?'Rozpocznij grę online':'Start online play'}).click();
             await page.getByRole('button',{name:pl?'Zagraj wyzwanie dnia':'Play daily challenge'}).waitFor();

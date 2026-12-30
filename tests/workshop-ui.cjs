@@ -147,11 +147,8 @@ test('Workshop mobile entry, persistent loadout, abilities and online isolation'
             assert.ok(brake.after[0]>brake.before[0],JSON.stringify(brake));assert.equal(brake.before[1],brake.after[1]);assert.equal(brake.left,0);assert.equal(brake.paused,false);assert.ok(brake.locks);
             // The real local age screen now guards even seeded online profiles.
             await page.evaluate(()=>showHome());await page.locator('#homeOnline').tap();
-            const labels=language==='pl'?['Dzień','Miesiąc','Rok','Dalej']:['Day','Month','Year','Continue'];
-            await page.getByLabel(labels[0],{exact:true}).fill('10');
-            await page.getByLabel(labels[1],{exact:true}).fill('4');
-            await page.getByLabel(labels[2],{exact:true}).fill('1980');
-            await page.getByRole('button',{name:labels[3],exact:true}).tap();
+            await page.getByRole('button',{name:language==='pl'?'Ranking i profil Google':'Rankings and Google profile'}).tap();
+            await page.getByRole('button',{name:language==='pl'?'18 lat lub więcej':'18 or older',exact:true}).tap();
             await page.waitForFunction(()=>window.SwitchyardOnline.externalAllowed());
             await page.evaluate(()=>window.SwitchyardOnline.closeIfOpen());
             // Online challenge physics/replay protocol stays unchanged, and practice earns nothing.

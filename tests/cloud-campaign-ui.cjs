@@ -32,7 +32,7 @@ test('mobile cloud backup is explicitly enabled, restores campaign across device
         const page=await context.newPage();await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));await page.goto(url);await page.locator('#home:not([hidden])').waitFor();return {context,page,calls};
     }
     async function adult(page,main=true){
-        await page.locator(main?'#homeGoogle':'#homeOnline').tap();await page.getByLabel('Day',{exact:true}).fill('10');await page.getByLabel('Month',{exact:true}).fill('4');await page.getByLabel('Year',{exact:true}).fill('1980');await page.getByRole('button',{name:'Continue',exact:true}).tap();await page.getByRole('heading',{name:'Daily challenge'}).waitFor();
+        await page.locator(main?'#homeGoogle':'#homeOnline').tap();if(!main)await page.getByRole('button',{name:'Rankings and Google profile'}).tap();await page.getByRole('button',{name:'18 or older',exact:true}).tap();await page.getByRole('heading',{name:'Daily challenge'}).waitFor();
     }
     const seed={version:1,locomotiveUnlockVersion:2,retainedLocomotives:[],routes:{city:Array.from({length:3},()=>({stars:3,points:100}))},last:{id:'city',stage:3},skin:'classic',upgrades:[{skin:'classic',id:'precision',rank:1,cost:45,priceVersion:2}],equipment:{classic:['precision']},layoutSeed:729,legacyRouteCounts:{}};
     try{

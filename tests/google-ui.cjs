@@ -58,7 +58,7 @@ test('Web Google sign-in redirects and completes automatically, retains guest sc
                 }
             },{keys,guest});
             const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
-            assert.equal(requests.length,0);await page.locator(mainEntry?'#homeGoogle':'#homeOnline').click();await page.getByRole('heading',{name:'Date of birth'}).waitFor();assert.equal(requests.length,0);await declareAdult(page);
+            assert.equal(requests.length,0);await page.locator(mainEntry?'#homeGoogle':'#homeOnline').click();if(!mainEntry){await page.getByRole('button',{name:'Family online mode',exact:true}).waitFor();assert.equal(await page.getByLabel('Day',{exact:true}).count(),0);await page.getByRole('button',{name:'Rankings and Google profile'}).click();}await page.getByRole('heading',{name:'Choose age group'}).waitFor();assert.equal(await page.locator('#switchyard-online-dialog input').count(),0);assert.equal(requests.length,0);await page.getByRole('button',{name:'18 or older',exact:true}).click();
             const btn=page.getByRole('button',{name:seedGuest?'Link Google account':'Sign in with Google',exact:true});if(!mainEntry)await btn.waitFor();
             const storage=key=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
             const stats=()=>({starts,polls,opens,requests,errors,logout});
