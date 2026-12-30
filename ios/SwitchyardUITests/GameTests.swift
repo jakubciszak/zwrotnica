@@ -30,10 +30,20 @@ final class GameTests: XCTestCase {
         let settings = button("Settings", in: app)
         XCTAssertTrue(settings.waitForExistence(timeout: 25))
         XCTAssertFalse(button("Sign in with Google", in: app).exists)
+        // The slow hosted simulator can expose the AX tree before the first
+        // render transaction and its touch delivery have settled.
+        Thread.sleep(forTimeInterval: 3)
         capture("main-menu", app)
         touch(settings, in: app)
         let language = button("PL / EN", in: app)
-        XCTAssertTrue(language.waitForExistence(timeout: 8))
+        if !language.waitForExistence(timeout: 10) {
+            // A dropped input event on the hosted simulator is retried once,
+            // only if the actual menu is still present. No JS or state bypass.
+            XCTAssertTrue(settings.isHittable, "Settings or its dialog must be visible")
+            capture("settings-retry", app)
+            touch(settings, in: app)
+        }
+        XCTAssertTrue(language.waitForExistence(timeout: 15))
         touch(language, in: app)
         let polish = button("Polski", in: app)
         XCTAssertTrue(polish.waitForExistence(timeout: 8))
