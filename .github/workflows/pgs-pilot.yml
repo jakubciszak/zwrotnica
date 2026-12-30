@@ -7,6 +7,8 @@ on:
       - 'android/build-store.sh'
       - 'android/src/main/**'
       - '.github/workflows/pgs-pilot.yml'
+      - '.github/workflows/android-release.yml'
+      - 'scripts/verify_android_release.py'
       - 'online.js'
 permissions:
   contents: read

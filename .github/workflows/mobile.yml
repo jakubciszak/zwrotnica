@@ -1,5 +1,6 @@
 name: Zwrotnica mobile
 on:
+  workflow_call:
   pull_request:
   push:
     branches: [main, 'feat/**']
@@ -16,6 +17,7 @@ jobs:
       - run: npm install --no-save playwright@1.62.1
       - run: npx playwright install --with-deps chromium
       - run: node --test tests/*.cjs
+      - run: python3 -m unittest discover -s tests -p test_play_release.py
   android-build:
     runs-on: ubuntu-latest
     steps:
@@ -58,47 +60,3 @@ jobs:
             unzip -p "$apk" "assets/$file" | cmp - "$file"
           done
       # CI validates a disposable build only, not a distributable release.
-  release-android:
-    # Publish only the already verified, independently signed APK after main CI.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [game, android-build]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - name: Publish independently signed, checked APK
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          version=$(jq -er .version release-manifest.json)
-          archive=$(jq -er .archive_commit release-manifest.json)
-          digest=$(jq -er .sha256 release-manifest.json)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$archive" =~ ^[a-f0-9]{40}$ && "$digest" =~ ^[a-f0-9]{64}$ ]]
-          grep -F "android:versionName=\"$version\"" android/src/main/AndroidManifest.xml >/dev/null
-          tag=android-v$version
-          if gh release view "$tag" > /dev/null 2>&1; then
-            echo "Release already exists; leave it unchanged."
-            exit 0
-          fi
-          mkdir -p "$RUNNER_TEMP/switchyard-release"
-          apk="$RUNNER_TEMP/switchyard-release/Switchyard-$version.apk"
-          curl -fsSL --retry 2 -o "$apk" "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$archive/artifacts/Switchyard-$version.apk"
-          echo "$digest  $apk" | sha256sum -c
-          for file in style.css campaign-map.css i18n.js levels.js land.js art.js icons.js game.js campaigns.js locomotives.js locomotive-art.js countries.js international-locomotives.js international-locomotive-art.js country-map.js international-map.css driver.js driver-art.js online.js online.css postcard-*.webp; do
-            unzip -p "$apk" "assets/$file" | cmp - "$file"
-          done
-          if [ "$(jq -r '.variant // "legacy"' release-manifest.json)" = 'play-games' ]; then
-            unzip -p "$apk" assets/index.html | sed '/<script src="play-games-pilot-mode.js"><\/script>/d; /<script src="play-games-backup.js"><\/script>/d' | cmp - index.html
-            for asset in play-games-pilot-mode.js play-games-backup.js; do
-              unzip -p "$apk" "assets/$asset" | cmp - "android/play-games-pilot/src/main/assets/$asset"
-            done
-          else
-            unzip -p "$apk" assets/index.html | cmp - index.html
-          fi
-          (cd "$(dirname "$apk")" && sha256sum "$(basename "$apk")" > "Switchyard-$version.apk.sha256")
-          gh release create "$tag" "$apk" "$apk.sha256" --target "$GITHUB_SHA" \
-            --title "Switchyard / Zwrotnica $version (Android)" --prerelease \
-            --notes-file RELEASE_NOTES.md

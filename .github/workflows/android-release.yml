@@ -1,0 +1,147 @@
+name: Signed Android tag release
+on:
+  push:
+    tags: ['android-v*']
+permissions:
+  contents: read
+concurrency:
+  group: zwrotnica-android-release
+  cancel-in-progress: false
+
+jobs:
+  verify-tag:
+    if: github.repository_id == '1500374397' && github.actor_id == '30110635' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/android-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the owner tag points at tested main history
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^android-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$(git rev-list -n1 "$GITHUB_REF")"
+          git merge-base --is-ancestor HEAD origin/main
+          python3 - <<'PYCODE'
+          import os, sys
+          sys.path.insert(0, "scripts")
+          from play_release import metadata
+          version, code, _ = metadata()
+          assert os.environ["GITHUB_REF_NAME"] == "android-v" + version
+          assert code > 42, "Historical 0.9.11 and earlier releases cannot be rebuilt by this workflow"
+          PYCODE
+
+  ci:
+    needs: verify-tag
+    uses: ./.github/workflows/mobile.yml
+    permissions:
+      contents: read
+
+  release:
+    needs: [verify-tag, ci]
+    if: github.repository_id == '1500374397' && github.actor_id == '30110635' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/android-v')
+    environment: android-signing
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+      - name: Install verified Android SDK archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/zwrotnica-sdk"
+          mkdir -p "$sdk/platforms" "$sdk/build-tools"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 -o signed-platform.zip https://dl.google.com/android/repository/platform-36_r02.zip
+          echo '2c1a80dd4d9f7d0e6dd336ec603d9b5c55a6f576  signed-platform.zip' | sha1sum -c
+          unzip -q signed-platform.zip -d "$sdk/platforms"
+          curl -fsSL --retry 2 -o signed-tools.zip https://dl.google.com/android/repository/build-tools_r36_linux.zip
+          echo 'b0b6376977657e8ad9b969bacf4093601da2c6fb  signed-tools.zip' | sha1sum -c
+          unzip -q signed-tools.zip -d "$sdk/build-tools"
+          mv "$sdk/build-tools/android-16" "$sdk/build-tools/36.0.0"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
+      - name: Sign the real Play Games package and verify certificate/assets
+        shell: bash
+        env:
+          UPLOAD_KEY_BASE64: ${{ secrets.ZWROTNICA_KEYSTORE_BASE64 }}
+          UPLOAD_PASSWORD: ${{ secrets.ZWROTNICA_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keydir="$(mktemp -d "$RUNNER_TEMP/signing.XXXXXX")"
+          trap 'rm -rf "$keydir"' EXIT
+          test -n "$UPLOAD_KEY_BASE64" && test -n "$UPLOAD_PASSWORD"
+          printf '%s' "$UPLOAD_KEY_BASE64" | base64 --decode > "$keydir/upload.p12"
+          printf '%s' "$UPLOAD_PASSWORD" > "$keydir/key.pass"
+          unset UPLOAD_KEY_BASE64 UPLOAD_PASSWORD
+          export ZWROTNICA_KEYSTORE="$keydir/upload.p12"
+          export ZWROTNICA_KEYSTORE_PASS_FILE="$keydir/key.pass"
+          export PGS_PROJECT_ID=978906511196
+          bash android/build-store.sh
+          v="${GITHUB_REF_NAME#android-v}"
+          python3 scripts/verify_android_release.py --apk "android/build/Switchyard-$v.apk" \
+            --aab "android/build/Switchyard-$v.aab" --sdk-tools "$ANDROID_HOME/build-tools/36.0.0" --java-bin "$JAVA_HOME/bin"
+          (cd android/build && sha256sum "Switchyard-$v.apk" > "Switchyard-$v.apk.sha256" && sha256sum "Switchyard-$v.aab" > "Switchyard-$v.aab.sha256")
+      - name: Publish APK to the immutable GitHub tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v="${GITHUB_REF_NAME#android-v}"
+          apk="Switchyard-$v.apk"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # Reruns never overwrite an existing release; verify its exact package and contents.
+            d="$(mktemp -d)"
+            trap 'rm -rf "$d"' EXIT
+            gh release download "$GITHUB_REF_NAME" --dir "$d" --pattern "$apk" --pattern "$apk.sha256"
+            expected="$(sha256sum "$d/$apk" | cut -d' ' -f1)"
+            test "$(cat "$d/$apk.sha256")" = "$expected  $apk"
+            python3 scripts/verify_android_release.py --apk "$d/$apk" --sdk-tools "$ANDROID_HOME/build-tools/36.0.0"
+            echo "Existing verified APK retained"
+          else
+            gh release create "$GITHUB_REF_NAME" "android/build/$apk" "android/build/$apk.sha256" --verify-tag \
+              --title "Switchyard / Zwrotnica $v (Android)" --prerelease --notes-file RELEASE_NOTES.md
+          fi
+      - name: Authenticate to Google Play with short-lived OIDC
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        id: google
+        with:
+          workload_identity_provider: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GOOGLE_PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 1800s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Submit only the existing closed Alpha track and check review state
+        shell: bash
+        env:
+          GOOGLE_PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f "android/build/Switchyard-${GITHUB_REF_NAME#android-v}.aab"' EXIT
+          v="${GITHUB_REF_NAME#android-v}"
+          aab="android/build/Switchyard-$v.aab"
+          digest="$(cut -d' ' -f1 "$aab.sha256")"
+          python3 scripts/play_release.py --publish --aab "$aab" --sha256 "$digest" \
+            --wait-seconds 600 --status-file "$RUNNER_TEMP/play-status.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Clean up signed App Bundle
+        if: always()
+        shell: bash
+        run: rm -f "android/build/Switchyard-${GITHUB_REF_NAME#android-v}.aab"
