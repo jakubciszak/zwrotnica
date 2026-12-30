@@ -261,3 +261,17 @@
 
 /* Keep invitation notices inside the dispatch desk, never a competing flex pane. */
 #coopGame #coopInviteConflict{margin:0;font-size:12px;line-height:1.35}
+
+/* A notched iPhone in landscape has a wide but short safe-area viewport.
+   Keep the room creation and joining controls beside each other, not below
+   the fold. Privacy disclosure stays visible; the modal can still scroll. */
+@media(orientation:landscape) and (max-height:540px) and (min-width:600px){
+    .ios-native .sw-online-dialog.sw-coop-setup{width:98vw;max-width:98vw;max-height:98dvh;padding:0 10px 6px}
+    .ios-native .sw-coop-setup .sw-online-heading{padding:3px 0;margin-bottom:4px}
+    .ios-native .sw-coop-setup .sw-lobby-intro{padding:6px;margin-bottom:5px}
+    .ios-native .sw-coop-setup .sw-mode-heading{grid-template-columns:58px minmax(0,1fr);gap:7px;margin-bottom:3px}
+    .ios-native .sw-coop-setup .sw-mode-art{width:58px}
+    .ios-native .sw-coop-setup .sw-lobby-intro>.sw-online-note{margin-top:3px;font-size:12px}
+    .ios-native .sw-coop-setup .sw-coop-forms{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+    .ios-native .sw-coop-setup .sw-room-form{padding:6px;gap:4px}
+}

@@ -2,7 +2,7 @@
 const game=$('#game'),board=$('#grid'),modal=$('#modal');
 const dx=[0,1,0,-1],dy=[-1,0,1,0],flip=d=>(d+2)%4;
 const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const touchControls=location.hostname==='appassets.androidplatform.net'||matchMedia('(pointer:coarse)').matches;
+const touchControls=window.SwitchyardIOS===true||location.hostname==='appassets.androidplatform.net'||matchMedia('(pointer:coarse)').matches;
 const holdDelay=460;
 const pad=n=>String(n).padStart(2,'0');
 let level=0,l,tiles,terrain,mode,moves,hints,remaining,limit,speed,elapsed,stageT=0;
@@ -178,6 +178,7 @@ const releaseNative=location.hostname==='appassets.androidplatform.net';
 // The packaged Android WebView retains its original layout contract.
 const responsiveWeb=!releaseNative;
 if(responsiveWeb)document.documentElement.classList.add('web-responsive');
+if(window.SwitchyardIOS===true)document.documentElement.classList.add('ios-native');
 const releaseText=(pl,en)=>gameLanguage==='pl'?pl:en;
 const releaseRead=k=>{try{return localStorage.getItem(k)}catch{return null}};
 const releaseWrite=(k,v)=>{try{localStorage.setItem(k,String(v));return true}catch{return false}};
@@ -2603,7 +2604,7 @@ function picker(back=exitPicker){
         '<span><strong>★ '+total.stars+'/'+(total.total*3)+'</strong>'+tr('Gwiazdki')+'</span>'+
         '<span><strong>'+total.points+'</strong>'+tr('Punkty')+'</span></div>'+
         (touristMode()?'<p class="tourist-note">'+tr('Tryb Turysta zapisuje tylko lokalne postępy zwiedzania. Nie przyznaje żetonów, lokomotyw ani odznak.')+'</p>':'<p class="currency-balance">'+currencyBalanceLabel()+'</p>')+campaignMap()+
-        (window.SwitchyardOnline?.open?'<button class="campaign-card campaign-online" id="online"><span class="campaign-mark" aria-hidden="true">◎</span><span class="campaign-info"><strong>'+tr('Graj online')+'</strong><span>'+tr(window.SwitchyardPlayGamesPilot===true&&location.origin==='https://appassets.androidplatform.net'?'Wyzwanie dnia i gra ze znajomymi':'Wyzwanie dnia, ranking i pojedynki ze znajomymi')+'</span></span><span aria-hidden="true">❯</span></button>':'')+
+        (window.SwitchyardOnline?.open?'<button class="campaign-card campaign-online" id="online"><span class="campaign-mark" aria-hidden="true">◎</span><span class="campaign-info"><strong>'+tr('Graj online')+'</strong><span>'+tr((window.SwitchyardIOS===true||window.SwitchyardPlayGamesPilot===true&&location.origin==='https://appassets.androidplatform.net')?'Wyzwanie dnia i gra ze znajomymi':'Wyzwanie dnia, ranking i pojedynki ze znajomymi')+'</span></span><span aria-hidden="true">❯</span></button>':'')+
         choice('profile',tr('Kolekcja lokomotyw'),false)+choice('classic',tr('Klasyczne 20 poziomów'),false)+
         practiceHtml()+choice('back',tr(homeVisible()?'Wróć do menu':'Wróć do gry'),false),
         back);
@@ -3117,7 +3118,7 @@ modal.addEventListener('click',e=>{
     const rect=modal.getBoundingClientRect();
     if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)requestModalClose();
 });
-$('#expand').hidden=location.hostname==='appassets.androidplatform.net'||!document.fullscreenEnabled;
+$('#expand').hidden=window.SwitchyardIOS===true||location.hostname==='appassets.androidplatform.net'||!document.fullscreenEnabled;
 $('#expand').onclick=async()=>{
     try{
         if(!document.fullscreenElement)await document.documentElement.requestFullscreen();

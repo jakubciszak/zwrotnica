@@ -1,0 +1,47 @@
+name: Zwrotnica iOS simulator
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+      - '*.js'
+      - '*.css'
+      - '*.html'
+      - '*.webp'
+permissions:
+  contents: read
+jobs:
+  ios-simulator:
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find a simulator
+        id: simulator
+        shell: bash
+        run: |
+          xcodebuild -version
+          id="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=json.load(sys.stdin)["devices"]; print(next(d["udid"] for v,ds in reversed(list(devices.items())) if "iOS" in v for d in ds if d["name"].startswith(sys.argv[1])))' '${{ matrix.device }}')"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$id" || true
+          xcrun simctl bootstatus "$id" -b
+      - name: Build and test without Apple credentials
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/Switchyard.xcodeproj -scheme Switchyard -destination 'id=${{ steps.simulator.outputs.id }}' -derivedDataPath "$RUNNER_TEMP/ios-build" -resultBundlePath "$RUNNER_TEMP/ios-tests.xcresult" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+      - name: Verify the packaged shared assets
+        run: |
+          mkdir -p "$RUNNER_TEMP/reference-game"
+          bash ios/copy-game.sh "$RUNNER_TEMP/reference-game"
+          diff -qr "$RUNNER_TEMP/reference-game/Game" "$RUNNER_TEMP/ios-build/Build/Products/Debug-iphonesimulator/Switchyard.app/Game"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-simulator-test-results-${{ matrix.device }}
+          retention-days: 1
+          path: ${{ runner.temp }}/ios-tests.xcresult
