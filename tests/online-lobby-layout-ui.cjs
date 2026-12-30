@@ -52,15 +52,25 @@ test('Railway lobby and dispatch desk fit mobile, landscape and desktop with rea
                 const bounds=dialog.getBoundingClientRect(),left=bounds.left+dialog.clientLeft,right=left+dialog.clientWidth;
                 const cards=[...dialog.querySelectorAll('.sw-mode-card')];
                 const art=cards.map(card=>card.querySelector('canvas').toDataURL());
+                // The online controls share the original game key's bevel,
+                // solid colors and typeface, not flat rounded gradients.
+                const buttons=[...dialog.querySelectorAll('.sw-online-button:not(.sw-google-button)')].filter(el=>el.getBoundingClientRect().width>0);
+                const styleIssues=buttons.filter(el=>{const s=getComputedStyle(el),heel=getComputedStyle(el,'::before');return s.backgroundImage!=='none'||!s.fontFamily.includes('Trebuchet MS')||!s.boxShadow.includes('inset')||parseFloat(s.borderRadius)>3||parseFloat(s.minHeight)<44||heel.content==='none'||heel.backgroundColor==='rgba(0, 0, 0, 0)'}).map(el=>el.textContent);
+                const primary=getComputedStyle(dialog.querySelector('.sw-mode-daily .sw-online-primary')).backgroundColor;
+                const coop=getComputedStyle(dialog.querySelector('.sw-mode-coop .sw-online-primary')).backgroundColor;
+                const fields=[...dialog.querySelectorAll('input,select')].filter(el=>el.getBoundingClientRect().width>0).map(el=>{const s=getComputedStyle(el);return s.boxShadow.includes('inset')&&parseFloat(s.borderRadius)<=2&&s.fontFamily.includes('Trebuchet MS')&&parseFloat(s.minHeight)>=44;});
                 const out=[...dialog.querySelectorAll('.sw-mode-card button,.sw-mode-card select,.sw-mode-card input,.sw-mode-heading h3,.sw-lobby-intro,.sw-room-form')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&(r.left<left-1||r.right>right+1)}).map(el=>el.textContent.slice(0,40));
                 const rectangles=cards.map(c=>{const r=c.getBoundingClientRect();return {className:c.className,x:r.x,y:r.y,right:r.right,width:r.width}});
-                return {width:bounds.width,art:[...new Set(art)].length,cards:rectangles,inside:out,scroll:dialog.scrollWidth<=dialog.clientWidth+1};
+                return {width:bounds.width,art:[...new Set(art)].length,cards:rectangles,inside:out,scroll:dialog.scrollWidth<=dialog.clientWidth+1,styleIssues,primary,coop,fields};
             });
-            assert.equal(data.cards.length,3);assert.equal(data.art,3);assert.deepEqual(data.inside,[]);assert.ok(data.scroll,JSON.stringify(data));
+            assert.equal(data.cards.length,3);assert.equal(data.art,3);assert.deepEqual(data.inside,[]);assert.ok(data.scroll,JSON.stringify(data));assert.deepEqual(data.styleIssues,[]);assert.ok(data.fields.every(Boolean));assert.equal(data.primary,'rgb(255, 186, 41)');assert.equal(data.coop,'rgb(111, 225, 174)');
             if(width>=1000){assert.ok(data.width>=900&&data.cards[1].y>data.cards[0].y&&data.cards[2].x>data.cards[0].right,JSON.stringify(data));}
             else assert.ok(data.cards.every((c,i)=>!i||c.y>data.cards[i-1].y),JSON.stringify(data));
-            if(process.env.LOBBY_SHOTS&&width!==873)await p.screenshot({path:path.join(process.env.LOBBY_SHOTS,'online-lobby-'+(p===pl?'pl':'en')+'-'+width+'.png')});
+            if(process.env.LOBBY_SHOTS){const locale=await p.evaluate(()=>document.documentElement.lang);const kind=new URL(p.url()).origin===native?'android':'web';await p.screenshot({path:path.join(process.env.LOBBY_SHOTS,'online-lobby-'+kind+'-'+locale+'-'+width+'.png')});if(kind==='android'&&locale==='pl'&&width===393){const dialog=p.locator('.sw-family-lobby');await dialog.evaluate(d=>d.scrollTop=d.scrollHeight);await p.screenshot({path:path.join(process.env.LOBBY_SHOTS,'online-lobby-android-pl-393-bottom.png')});await dialog.evaluate(d=>d.scrollTop=0);}}
         }
+        const androidPL=await open(native,'pl-PL');
+        for(const [w,h] of [[393,873],[873,393],[1366,800]])await lobbyLayout(androidPL,w,h);
+        await androidPL.context().close();
         for(const p of [pl,en]){
             for(const [w,h] of [[320,720],[393,873],[873,393],[1366,800]])await lobbyLayout(p,w,h);
             await p.setViewportSize({width:393,height:873});

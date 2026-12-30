@@ -261,3 +261,60 @@
 
 /* Keep invitation notices inside the dispatch desk, never a competing flex pane. */
 #coopGame #coopInviteConflict{margin:0;font-size:12px;line-height:1.35}
+
+/* Match the game's existing .key controls: an ink silhouette made of four
+   stepped edges, solid enamel faces, bright top/side inset and a dark heel.
+   Keep layout/semantics untouched; Google's own branded button keeps its
+   separate brand treatment, and co-op track cells keep their board styling. */
+.sw-online-dialog .sw-online-button:not(.sw-google-button),
+.sw-online-dialog input,.sw-online-dialog select{
+    --control-p:3px;--control-neg:calc(-1 * var(--control-p));
+    --control-ink:#191a2d;--control-face:#424f6d;--control-hi:#7c8eb0;
+    --control-side:#5c6e8e;--control-low:#29324e;--control-shade:#101a2a99;
+    font-family:'Trebuchet MS',Arial,sans-serif;
+    background:var(--control-face);border:0;border-radius:var(--control-p);
+    box-shadow:0 var(--control-neg) var(--control-ink),0 var(--control-p) var(--control-ink),
+        var(--control-neg) 0 var(--control-ink),var(--control-p) 0 var(--control-ink),
+        0 calc(2 * var(--control-p)) var(--control-shade),inset 0 var(--control-p) var(--control-hi),
+        inset var(--control-p) 0 var(--control-side),inset var(--control-neg) 0 var(--control-side),inset 0 var(--control-neg) var(--control-low);
+}
+.sw-online-dialog .sw-online-button:not(.sw-google-button){
+    position:relative;isolation:isolate;color:#fff4d8;font-weight:900;
+    text-shadow:0 1px #22283b;line-height:1.2;padding-block:9px 13px;
+}
+.sw-online-dialog .sw-online-button:not(.sw-google-button)::before{
+    content:'';position:absolute;bottom:var(--control-p);left:0;right:0;
+    height:calc(1.45 * var(--control-p));background:var(--control-low);z-index:-1;pointer-events:none;
+}
+.sw-online-dialog .sw-online-primary:not(.sw-google-button){
+    --control-ink:#291d2e;--control-face:#ffba29;--control-hi:#fff199;--control-side:#f88a19;--control-low:#ce611d;
+    color:#2d2031;text-shadow:none;
+}
+.sw-online-dialog .sw-mode-coop>.sw-online-primary{
+    --control-face:#6fe1ae;--control-hi:#b3f4d0;--control-side:#46bb92;--control-low:#2b7d63;
+    color:#153a32;text-shadow:none;
+}
+.sw-online-dialog .sw-online-close:not(.sw-google-button){
+    --control-p:2px;display:grid;place-items:center;padding:0 0 3px;font-size:25px;line-height:1;
+}
+.sw-online-dialog .sw-online-button:not(.sw-google-button):not(:disabled):active{
+    transform:translateY(var(--control-p));filter:brightness(.93);
+}
+.sw-online-dialog .sw-online-button:not(.sw-google-button):disabled{
+    opacity:1;filter:saturate(.23) brightness(.77);cursor:not-allowed;
+}
+.sw-online-dialog input,.sw-online-dialog select{
+    --control-p:2px;--control-face:#26334a;--control-hi:#171c32;--control-side:#202a40;--control-low:#53627e;
+    color:#fff4d8;font-weight:750;box-shadow:0 var(--control-neg) var(--control-ink),0 var(--control-p) var(--control-ink),
+        var(--control-neg) 0 var(--control-ink),var(--control-p) 0 var(--control-ink),
+        inset 0 3px var(--control-hi),inset 2px 0 var(--control-side),inset -2px 0 var(--control-side),inset 0 -2px var(--control-low);
+}
+.sw-online-dialog input::placeholder{color:#bbcadb}
+.sw-online-dialog .sw-online-button:focus-visible,.sw-online-dialog input:focus-visible,.sw-online-dialog select:focus-visible{
+    outline:3px solid #fff9a4;outline-offset:4px;
+}
+#coopGame .coop-room-footer>.sw-online-button:last-child{
+    --control-face:#70505a;--control-hi:#b68a8b;--control-side:#8c6269;--control-low:#46313d;
+    background:var(--control-face);color:#fff3dd;
+}
+#coopGame .coop-controls button,#coopGame .coop-room-footer>.sw-online-button{--control-p:2px}
