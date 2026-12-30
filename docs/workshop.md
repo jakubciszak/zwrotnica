@@ -1,4 +1,4 @@
-# Workshop (0.9.6)
+# Workshop (0.9.7)
 
 Rail tokens are fictional in-game rewards (◈ PL, ◈ GB, ◈ US), not real money.
 Each country retains its own existing integer balance and purchases. Route rewards
@@ -27,7 +27,7 @@ metadata remains in the canonical save for backward compatibility.
 
 Charges are consumed only when an automatic effect applies and reset on retry.
 Automatic track corrections spend neither a player move nor a hint. Optional
-detour choices remain available. No occupied tile is modified; no physics is
+detour choices remain available: at a detour or key-loop endpoint, a connected switch is left in the player’s chosen position, including when taking another lap. Signalman and undo still repair invalid connections and other genuine alignment errors. Warning does not treat a connected route choice as an error. No occupied tile is modified; no physics is
 rewound. A stopped train can still block other trains and time continues. Only
 offline campaign and classic free play use these effects; online challenges,
 training and Tourist mode retain their current rules and no workshop bonuses.

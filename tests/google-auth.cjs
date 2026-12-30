@@ -236,6 +236,16 @@ test('private campaign backups are Google-session-only, revision-safe, restored 
     const winningSave=concurrentSaves[concurrent.findIndex(r=>r.status===200)];
     assert.deepEqual((await v4(a2.token)).campaigns.pl,{revision:6,save:winningSave});
     assert.equal((await v3Put(6,changed)).status,426);assert.deepEqual((await v4(b.token)).campaigns,{});
+    const v5=async token=>await (await f.req(path+'?format=5',{token})).json(),junction=(await v5(a2.token)).campaigns.pl;
+    assert.equal(junction.revision,6);assert.equal(junction.save.geometryVersion,3);
+    assert.deepEqual(junction.save.routes,winningSave.routes);assert.deepEqual(junction.save.legacyJunctionCounts,{city:3});
+    assert.deepEqual((await v4(a2.token)).campaigns.pl,{revision:6,save:winningSave});
+    const v5Put=(revision,save)=>f.req(path+'/pl?format=5',{method:'POST',token:a2.token,data:{revision,save}});
+    assert.equal((await v5Put(6,{...junction.save,legacyJunctionCounts:{city:99}})).status,400);
+    assert.deepEqual(await(await v5Put(6,junction.save)).json(),{revision:7});
+    assert.equal((await v4Put(7,winningSave)).status,426);
+    assert.equal((await f.req(path+'?format=4',{token:a2.token})).status,426);
+    assert.deepEqual((await v5(a2.token)).campaigns.pl,{revision:7,save:junction.save});
     assert.equal((await f.req('/api/v1/me',{method:'DELETE',token:a2.token})).status,200);
     const a3=await signIn('backup-a');assert.deepEqual(await read(a3.token),{});
 });

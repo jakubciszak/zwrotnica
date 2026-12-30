@@ -1,5 +1,10 @@
 'use strict';
 const english = Object.freeze({
+    "Semafory":"Signals","Semafor":"Signal","JEDŹ":"GO","STOP":"STOP","Minięty":"Passed","Pociąg czeka":"Train waiting",
+    "Ustaw rozjazdy i semafory. Wspólny tor przepuszcza tylko jeden skład naraz.":"Set the switches and signals. Let only one train through the shared track at a time.",
+    "Semafory zatrzymują składy przed wspólnym torem. Przełączaj STOP / JEDŹ, przepuszczaj pojedynczo i ustawiaj rozjazdy dla odpowiedniej stacji. Zielone światło nie gwarantuje wolnego toru.":"Signals stop trains before the shared track. Switch STOP / GO, release them one at a time and align points for the correct destination. A green light does not guarantee a clear track.",
+    "Węzeł kolejowy":"Railway junction",
+
     "Prawdziwe stacje i połączenia kolejowe. Układ torów, zadania i pociągi na planszy są fikcyjne. To nie jest rozkład jazdy ani gwarancja bezpośredniego połączenia.": "Real stations and railway connections. The puzzle tracks, tasks and trains are fictional. This is not a timetable or a guarantee of direct service.",
     "Początek trasy": "Departure station",
     "Źródła kolejowe": "Railway sources",
@@ -113,7 +118,7 @@ const english = Object.freeze({
     "Pozostałe użycia tarczy: ": "Shield uses remaining: ",
 
     "Premia za pierwszy poprawny przejazd każdego składu przez rozjazd: +10 / 20 / 30%.": "Bonus on each train's first correct traversal of a switch: +10 / 20 / 30%.",
-    "Przed nadjeżdżającym składem automatycznie ustawia błędny wolny rozjazd zgodnie z jego trasą. 1 / 2 / 3 użycia na trasę.": "Automatically aligns a misaligned, unoccupied switch on the approaching train’s route. 1 / 2 / 3 uses per route.",
+    "Przed nadjeżdżającym składem automatycznie poprawia błędny wolny rozjazd, nie zmieniając wybranych objazdów ani pętli. 1 / 2 / 3 użycia na trasę.": "Automatically corrects a misaligned, unoccupied switch without overriding chosen detours or loops. 1 / 2 / 3 uses per route.",
     "Automatycznie zatrzymuje skład na 3 sekundy przed zajętym lub błędnie połączonym torem, jeśli inne zabezpieczenie nie pomoże. Pozostałe jadą dalej. 1 / 2 / 3 użycia.": "Automatically stops a train for 3 seconds before an occupied or disconnected track when other protection cannot help. Other trains keep moving. 1 / 2 / 3 uses.",
     "Automatycznie podświetla błędy w najbliższych 2 / 4 / 6 polach trasy jadącego składu przez 4 sekundy gry. Jedno użycie na trasę.": "Automatically highlights mistakes in the moving train’s next 2 / 4 / 6 tiles for 4 seconds of game time. Once per route.",
     "Dodatkowe 3 / 6 / 10 sekund na ustawienie torów przed odjazdem.": "3 / 6 / 10 additional seconds to set tracks before departure.",

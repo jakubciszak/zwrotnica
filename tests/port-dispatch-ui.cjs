@@ -93,6 +93,15 @@ test('Port dispatcher: safe manual releases, real PL/EN UI, all regional routes 
                             let releaseCount=0,steps=0;
                             for(;steps<12000&&mode==='run';steps++){
                                 fix();const next=nextPortDispatch();
+                                // Later junction variants use the exact same
+                                // port operation, but depart from different
+                                // origins and wait at individual red signals.
+                                if(l.signals){
+                                    const waiting=fleet.find(f=>!f.signalPassed&&!f.signalGreen);
+                                    if(waiting&&(waiting.id===0||fleet[waiting.id-1].arrived)){
+                                        document.querySelector('[data-signal-train="'+waiting.id+'"]').click();releaseCount++;
+                                    }
+                                }
                                 if(next&&fleet[next.id-1].arrived&&portDispatchStatus(next).ready){
                                     document.querySelector('#portDispatch').click();releaseCount++;
                                     if(nextPortDispatch()&&portDispatchStatus().ready)throw Error('following train bypassed safe clearance');
@@ -103,7 +112,7 @@ test('Port dispatcher: safe manual releases, real PL/EN UI, all regional routes 
                                 }
                                 advance(.025);
                             }
-                            played.push({country,stage,mode,issue,releaseCount,expected:fleet.length-1,arrived:fleet.filter(f=>f.arrived).length,required:fleet.length,points:points().total});
+                            played.push({country,stage,mode,issue,releaseCount,expected:l.signals?fleet.length:fleet.length-1,arrived:fleet.filter(f=>f.arrived).length,required:fleet.length,points:points().total});
                             if(mode!=='won')return played;
                         }
                     }

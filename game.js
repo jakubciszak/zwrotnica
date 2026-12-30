@@ -148,6 +148,7 @@ function animateHomeTrain(){
 // entry against the Android manifest. The remote feed only carries a published
 // Play version, never code, URLs, account information or installation IDs.
 const releaseHistory=Object.freeze([
+    {code:38,version:'0.9.7',pl:['Nowe węzły kolejowe: dwa lub trzy składy z różnych stacji, wspólne i osobne cele oraz semafory STOP/JEDŹ.','Automatyczny nastawniczy i cofnięcie obrotu nie przerywają wybranych pętli ani objazdów. Nadal poprawiają błędnie ustawione rozjazdy.','Ukończone i odblokowane wcześniej trasy pozostają bez zmian.'],en:['New railway junctions: two or three trains from different stations, shared and separate destinations and STOP/GO signals.','Automatic signalman and undo no longer interrupt chosen loops or detours. They still correct misaligned switches.','Previously completed and unlocked routes are preserved.']},
     {code:37,version:'0.9.6',pl:['Kupione ulepszenia uruchamiają się same w odpowiednich sytuacjach.','Żetony kolejowe zastępują symbole prawdziwych walut. Zachowano wszystkie salda i zakupy.','Warsztat pozostaje przy kupowanym ulepszeniu, a awatar jest widoczny podczas przewijania garderoby.'],en:['Purchased upgrades trigger automatically in appropriate situations.','Rail tokens replace real-money currency symbols. All balances and purchases are preserved.','The workshop stays at the purchased upgrade and the avatar stays visible while browsing wardrobes.']},
     {code:36,version:'0.9.5',pl:['Pocztówki w trybie Turysta i kampanii mają osobną historię. Odblokowanie regionu w kampanii pokaże ciekawostki niezależnie od wcześniejszego zwiedzania.'],en:['Tourist and campaign postcards have separate viewing histories. Unlocking a campaign region now shows its postcard even after a Tourist visit.']},
     {code:35,version:'0.9.4',pl:['Graj online otwiera od razu wyzwanie dnia, prywatne pojedynki i kooperację. Play Games nadal synchronizuje postępy kampanii.'],en:['Play online opens daily challenges, private duels and co-op directly. Play Games still syncs campaign progress.']},
@@ -394,7 +395,7 @@ function finishTutorial(forceHome=false){
     if(!onboarding)return;
     const previous=onboarding;
     onboarding=null;rememberTutorial();clearTimeout(tipTimeout);
-    previous.restore();
+    previous.restore();resetSignals();
     // Restore the actual prior board and HUD; no saved route is written.
     syncTutorialStep();
     $('#go').hidden=false;$('#go').classList.remove('tutorial-target');
@@ -517,7 +518,7 @@ const playClassicStars=()=>touristMode()?touristProgress.classic.map(r=>r.stars)
 const playClassicPoints=()=>touristMode()?touristProgress.classic.map(r=>r.points):records;
 function rememberPlayRoute(id,stage){
     if(touristMode()){
-        if(!touristProgress.layout){const {layoutSeed,legacyRouteCounts,geometryVersion,legacyGeometryCounts}=campaignProgress;touristProgress.layout={layoutSeed,legacyRouteCounts:{...legacyRouteCounts},geometryVersion,legacyGeometryCounts:{...legacyGeometryCounts}};}
+        if(!touristProgress.layout){const {layoutSeed,legacyRouteCounts,geometryVersion,legacyGeometryCounts,legacyJunctionCounts}=campaignProgress;touristProgress.layout={layoutSeed,legacyRouteCounts:{...legacyRouteCounts},geometryVersion,legacyGeometryCounts:{...legacyGeometryCounts},...(geometryVersion===3?{legacyJunctionCounts:{...legacyJunctionCounts}}:{})};}
         touristProgress.last={id,stage};saveTouristProgress(touristProgress);
         // Keep the existing board salt stable for a newly visited country.
         // Never emit a cloud change from tourist progression.
@@ -551,6 +552,26 @@ function startTraining(n){
     campaignId=null;
     reset(n,true);
 }
+function prepareJunctionGeometry(id){
+    if(campaignList.findIndex(c=>c.id===id)<Math.floor(campaignList.length/2))return;
+    if(touristMode()){
+        const l=touristProgress.layout||campaignProgress;
+        if(l.geometryVersion===3)return;
+        const legacyJunctionCounts={};
+        for(const c of campaignList){
+            const count=Math.min(c.tiers.length,(touristProgress.routes[c.id]?.length||0)+1);
+            if(count>0)legacyJunctionCounts[c.id]=count;
+        }
+        // Keep earlier Tourist layouts as they were, including v1 geometry.
+        const legacyGeometryCounts={...l.legacyGeometryCounts};
+        if(l.geometryVersion!==2)for(const c of campaignList)legacyGeometryCounts[c.id]=legacyJunctionCounts[c.id];
+        touristProgress.layout={layoutSeed:l.layoutSeed,legacyRouteCounts:{...l.legacyRouteCounts},geometryVersion:3,legacyGeometryCounts,legacyJunctionCounts};
+        saveTouristProgress(touristProgress);
+    }else if(campaignProgress.geometryVersion!==3){
+        campaignProgress=createCampaignProgress(campaignProgress,3,3);
+        saveCampaignProgress(campaignProgress);
+    }
+}
 function startCampaign(id,stage){
     const c=campaignById(id);
     if(!c||!Number.isInteger(stage)||stage<0)return;
@@ -561,6 +582,7 @@ function startCampaign(id,stage){
     clearPracticeLink();
     leaveChallenge();
     campaignId=id;campaignStage=stage;
+    prepareJunctionGeometry(id);
     rememberPlayRoute(id,stage);
     reset(c.tiers[stage],false);
 }
@@ -656,6 +678,7 @@ function updateMission(){
     }else{
         parts.push(l.detour?tr('Objazd +')+extraPoints()+tr(' pkt'):tr('+10 pkt za pole'));
     }
+    if(l.signals)parts.push('<span class="prize">🚦 '+tr('Semafory')+'</span>');
     if(l.optionalLoop)parts.push('<span class="prize">↻ '+tr('Pętla dostępna')+'</span>');
     if(workshopCargoActive()){
         const delivered=fleet.filter(f=>f.cargo&&f.arrived).length;
@@ -701,6 +724,7 @@ function missionDetails(){
         details.push(tr('<strong>Most dla C.</strong> Przestaw oba turkusowe rozjazdy, żeby skierować A przez klucz i z powrotem na główny tor. Przejazd przez klucz otwiera most dla C.'));
     }
     if(operation)details.push(operationInstructions());
+    if(l.signals)details.push(tr('Semafory zatrzymują składy przed wspólnym torem. Przełączaj STOP / JEDŹ, przepuszczaj pojedynczo i ustawiaj rozjazdy dla odpowiedniej stacji. Zielone światło nie gwarantuje wolnego toru.'));
     if(touristMode())details.push(tr('Turysta: pociągi ruszają tylko na Twoje polecenie. Dowolnie zatrzymuj i wznawiaj każdy skład. Bez premii za czas i ulepszeń warsztatu; zadania i bezpieczeństwo torów pozostają ważne.'));
     if(portDispatchMode()&&!touristMode())details.push(tr('<strong>Dyspozytura portu.</strong> A rusza normalnie. Ustaw tory dla B i C, a następnie wypuszczaj je ręcznie przyciskiem odjazdu kolejnego składu. Przycisk odblokuje się po zwolnieniu toru wjazdowego i upływie odstępu od poprzedniego odjazdu.'))
     if(workshopCargoActive())details.push(tr('Każdy skład przewozi ładunek. Bonus otrzymasz za dotarcie do przypisanej stacji.'));
@@ -791,6 +815,7 @@ function defaultTip(){
     }
     if(touristMode()&&mode==='ready'&&!operation)s=tr('Bez zegara. Ustaw tory i wypuść pierwszy skład, gdy zechcesz.');
     if(operation&&mode!=='run'&&mode!=='won'&&mode!=='lost')s=tr(operation.kind==='crossing'?'Zamknij rogatki, gdy pociąg się zbliży.':operation.kind==='station'?'Obsłuż przystanek i wypuść skład.':operation.branchRequired?'Terminal na objazdzie lub pętli. Załaduj kontenery.':'Zatrzymaj skład przy terminalu i załaduj kontenery.');
+    if(l.signals&&['ready','count','run'].includes(mode))s=tr('Ustaw rozjazdy i semafory. Wspólny tor przepuszcza tylko jeden skład naraz.');
     if(mode==='won')s=fleet.length>1?tr('Wszystkie składy na miejscu!'):tr('Pociąg dotarł do stacji!');
     if(mode==='lost')s=reasonText();
     showMessage(s);
@@ -836,6 +861,7 @@ function reset(n=level,training=practice,boardData=null){
     speed=settings.speed;
     elapsed=0;stageT=0;effect=0;
     fleet=makeFleet(settings.spacing);occupied=new Map();finished=false;
+    resetSignals();
     const task=campaignId&&!practice&&!onlineActive()?campaignOperation(l,campaignId,campaignStage):null;
     operation=task?{...task,phase:task.kind==='crossing'?'open':'approach',penalty:false,deadline:0,stopAt:0}:null;
     scoreReference=!onlineActive()&&!onboarding?campaignScoreReference(l,originalPlanningLimit,{mountain:mountainMission(),operation:task}):null;
@@ -873,7 +899,7 @@ function updateNumbers(){
     $('#hint').setAttribute('aria-label',tr('Ustaw kolejny tor. Pozostałe podpowiedzi: ')+hints);
 }
 function syncPlayback(){
-    syncPortDispatch();syncWorkshopControls();syncOperation();syncTouristControls();
+    syncPortDispatch();syncWorkshopControls();syncOperation();syncTouristControls();syncSignals();
     const control=$('#fastForward'),available=mode==='run'&&!paused&&!onlineActive();
     control.hidden=!available;control.disabled=!available||operationUrgent();
     control.dataset.rate=String(playbackRate);
@@ -975,7 +1001,8 @@ function layout(){
     const operationSpace=operation?$('#operationBar').offsetHeight+(compact?parseFloat(style.rowGap):6*u):0;
     const raceSpace=$('#raceStatus').hidden?0:$('#raceStatus').offsetHeight+(compact?parseFloat(style.rowGap):6*u);
     const touristSpace=$('#touristControls').hidden?0:$('#touristControls').offsetHeight+(compact?parseFloat(style.rowGap):6*u);
-    const spare=Math.max(1,h-raceSpace-touristSpace-tutorialSpace-toolsSpace-$('#controls').offsetHeight-hud.offsetHeight-header.offsetHeight-$('.tip').offsetHeight-chrome-operationSpace);
+    const signalsSpace=$('#signalControls').hidden?0:$('#signalControls').offsetHeight+(compact?parseFloat(style.rowGap):6*u);
+    const spare=Math.max(1,h-raceSpace-touristSpace-signalsSpace-tutorialSpace-toolsSpace-$('#controls').offsetHeight-hud.offsetHeight-header.offsetHeight-$('.tip').offsetHeight-chrome-operationSpace);
     const x=l.w*S,y=l.h*S;
     const fitScale=portrait?Math.min(w*.95/(y+26),spare/(x+148)):Math.min(w*.99/(x+159),spare/(y+26));
     const a=portrait?y:x,b=portrait?x:y;
@@ -1058,7 +1085,8 @@ function nameCell(i){
     if(!c)return;
     const dir=[tr('góra'),tr('prawo'),tr('dół'),tr('lewo')],a=(tiles[i]+Number(portrait))%4,b=(a+(tiles[i]<4?1:2))%4;
     c.disabled=occupied.has(i)||i===l.gate?.bridge||!!onboarding&&tutorialMoves[onboarding.step]?.tile!==i;
-    const taskLabel=i===operation?.tile?tr('Zadanie kolejowe')+' · '+operationName()+'. ':'';
+    const signalLabel=l.signals?.find(s=>s.tile===i);
+    const taskLabel=(signalLabel?tr('Semafor')+' '+letters[signalLabel.train]+'. ':'')+(i===operation?.tile?tr('Zadanie kolejowe')+' · '+operationName()+'. ':'');
     const label=i===l.gate?.left||i===l.gate?.right?tr('Rozjazd przy kluczu. '):mountainMission()&&i===l.detour.marker?tr('Wymagany przystanek pociągu ')+letters[l.detour.train]+'. ':i===l.bonus?tr('Stacja premiowa. '):i===l.gate?.key?tr('Klucz do stacji ')+letters[l.gate.to]+(bridgeOpen?tr(' zebrany. '):tr('. Zbiera skład ')+letters[l.gate.from]+'. '):
         i===l.gate?.bridge?(bridgeOpen?tr('Most otwarty. '):tr('Most zamknięty. '))+tr('Stacja ')+letters[l.gate.to]+'. ':'';
     c.setAttribute('aria-label',taskLabel+label+tr('Rząd ')+c.style.gridRowStart+tr(', kolumna ')+c.style.gridColumnStart+(l.sw?.[i]?.length===3?tr('. Rozjazd trzydrożny: '):l.sw?.[i]?tr('. Rozjazd: '):tr('. Tor: '))+dir[a]+', '+dir[b]);
@@ -1109,13 +1137,14 @@ const letters='ABC';
 // The port is a dispatcher campaign. Ordinary/offline classic and ranked
 // runs keep the original automatic departure schedule and replay rules.
 function portDispatchMode(){
-    return !onlineActive()&&!!fleet&&fleet.length>1&&(touristMode()||(!practice&&(campaignId==='port'||campaignId==='zachodnie-pomorze')));
+    return !onlineActive()&&!!fleet&&fleet.length>1&&(touristMode()||(!l?.signals&&!practice&&(campaignId==='port'||campaignId==='zachodnie-pomorze')));
 }
 function nextPortDispatch(){return portDispatchMode()?fleet.find(f=>!f.launched):null}
 function portDispatchStatus(f=nextPortDispatch()){
     if(!f)return {ready:false,wait:0,state:'complete'};
     const previous=fleet[f.id-1],spacing=playTimetable(level,difficulty).spacing;
     if(!previous.launched||mode!=='run')return {ready:false,wait:Math.ceil(spacing),state:'queued'};
+    if(l.signals)return {ready:!paused,wait:0,state:paused?'paused':'ready'};
     const wait=Math.max(0,Math.ceil(previous.release+spacing-elapsed-1e-8));
     // The full preceding consist must clear the shared entrance block.
     // Checking only occupied would briefly permit release before it enters.
@@ -1175,12 +1204,49 @@ function toggleTouristTrain(id){
 }
 function makeFleet(spacing){
     return l.services.map((s,id)=>({
-        id,letter:letters[id],route:s,release:spacing*id,launched:id===0,
+        id,letter:letters[id],route:s,release:!touristMode()&&l.departures?l.departures[id]:spacing*id,launched:id===0,
+        signalGreen:false,signalWaiting:false,signalPassed:false,
         arrived:false,exiting:false,brakeUntil:0,shieldStopped:false,touristStopped:false,cargo:workshopCargoActive(),pos:-.58,edge:0,log:[],passed:new Set(),cursor:0,chosen:null,detourEntry:null,
-        next:{i:l.start*l.w,from:3},
+        next:{i:(s.start??l.start)*l.w,from:3},
         total:routeLength(s)
     }));
 }
+// These are player-controlled game signals, not real interlocking. A red
+// signal holds the locomotive outside the approach tile. Green is permission
+// to move, not protection against incorrectly set points or occupied track.
+function resetSignals(){
+    const panel=$('#signalControls');panel.hidden=!l.signals;
+    panel.replaceChildren();
+    if(l.signals)for(const f of fleet){
+        const button=document.createElement('button');button.type='button';button.className='key rail-signal';
+        button.dataset.signalTrain=f.id;
+        button.addEventListener('click',()=>toggleRailSignal(f.id));panel.append(button);
+    }
+    syncSignals();
+}
+function toggleRailSignal(id){
+    const f=fleet?.[id];
+    if(!l?.signals||paused||!['ready','count','run'].includes(mode)||!f||f.signalPassed||f.arrived)return false;
+    f.signalGreen=!f.signalGreen;
+    if(f.signalGreen)f.signalWaiting=false;
+    syncSignals();paint();return true;
+}
+function syncSignals(){
+    const panel=$('#signalControls'),active=!!l?.signals;if(!panel)return;
+    panel.hidden=!active;
+    if(!active)return;
+    for(const f of fleet){
+        const b=panel.querySelector('[data-signal-train="'+f.id+'"]');if(!b)continue;
+        const state=f.signalPassed?'passed':f.signalGreen?'green':'red';
+        b.dataset.state=state;
+        const text=f.letter+' · '+(f.signalPassed?'✓':f.signalGreen?tr('JEDŹ'):tr('STOP'))+(f.signalWaiting?' Ⅱ':'');
+        if(b.textContent!==text)b.textContent=text;
+        b.disabled=f.signalPassed||paused||!['ready','count','run'].includes(mode);
+        b.setAttribute('aria-pressed',String(f.signalGreen&&!f.signalPassed));
+        b.setAttribute('aria-label',tr('Semafor')+' '+f.letter+' · '+(f.signalPassed?tr('Minięty'):f.signalGreen?tr('JEDŹ'):tr('STOP'))+(f.signalWaiting?' · '+tr('Pociąg czeka'):''));
+    }
+}
+function signalUrgent(){return !!l?.signals&&mode==='run'&&fleet.some(f=>!f.arrived&&f.launched&&!f.signalPassed&&f.route.path.indexOf(l.signals[f.id].tile)-f.cursor<=3);}
 function routeLength(route){
     return 1.85+Array.from(route.turns,t=>t<4?PI/4:1).reduce((a,b)=>a+b,0);
 }
@@ -1203,7 +1269,12 @@ function plannedRoute(f){
 function plan(){
     // Prioritise the first train still to use each piece of track.
     const expected=new Map();
-    for(const f of fleet){
+    // In junction puzzles the player, not the letter, chooses dispatch order.
+    // Once a train has crossed its signal, its route has priority; red
+    // approaches cannot steal hints or automatic point alignment from green.
+    const priority=f=>f.signalPassed?0:f.signalGreen?1:2;
+    const planningFleet=l.signals?[...fleet].sort((a,b)=>priority(a)-priority(b)||a.id-b.id):fleet;
+    for(const f of planningFleet){
         if(f.arrived||f.exiting)continue;
         // A loop revisits its switches. Only skip completed steps, not
         // every tile ever visited. Honour a chosen detour at both endpoints.
@@ -1230,8 +1301,18 @@ function workshopUndoable(){
 function workshopConsume(id){
     runWorkshop.used[id]=(runWorkshop.used[id]||0)+1;
 }
+// A connected branch at an optional detour or key-loop endpoint is a
+// player's routing decision, not an alignment error. The canonical plan
+// describes one successful exit, not every possible lap of a loop.
+function workshopRouteChoice(f,i,from){
+    const detour=l.detour,gate=l.gate;
+    const endpoint=(detour?.train===f.id&&(i===detour.left||i===detour.right))||
+        (gate?.loop&&gate.from===f.id&&(i===gate.left||i===gate.right));
+    return !!endpoint&&!!l.sw?.[i]?.includes(tiles[i])&&trackConnects(i,from);
+}
 function workshopAutoAlign(f,i,from){
     if(!workshopActive()||(!workshopRemaining('undo')&&!workshopRemaining('switchman'))||mode!=='run'||paused||finished||i<0||i===l.gate?.bridge||occupied.has(i)||plannedRoute(f).path[f.cursor]!==i)return false;
+    if(workshopRouteChoice(f,i,from))return false;
     const goal=plan().get(i);
     const connects=t=>from===t%4||from===(t%4+(t>=4?2:1))%4;
     if(!goal||goal.owner!==f.id||goal.need===tiles[i]||!connects(goal.need))return false;
@@ -1253,7 +1334,8 @@ function workshopAutoWarning(f){
     const expected=plan(),cells=[];
     for(let j=f.cursor;j<Math.min(route.path.length,f.cursor+2*workshopRank('warning'));j++){
         const i=route.path[j],goal=expected.get(i);
-        if(tiles[i]!==Number(route.turns[j])&&goal?.owner===f.id&&!occupied.has(i)&&i!==l.gate?.bridge)cells.push(i);
+        const from=j===f.cursor?f.next.from:[-l.w,1,l.w,-1].indexOf(route.path[j-1]-i);
+        if(tiles[i]!==Number(route.turns[j])&&goal?.owner===f.id&&!occupied.has(i)&&i!==l.gate?.bridge&&!workshopRouteChoice(f,i,from))cells.push(i);
     }
     if(!cells.length)return;
     runWorkshop.warning={cells,until:stageT+4};workshopConsume('warning');
@@ -1610,7 +1692,7 @@ function operationDistance(){
     return distance;
 }
 function operationHolds(f){return !!operation&&f?.id===operation.train&&['waiting','working','ready'].includes(operation.phase)}
-function operationUrgent(){return !!operation&&mode==='run'&&operation.phase!=='done'&&(['blocked','clear','waiting','working','ready','stopping','passing'].includes(operation.phase)||operationDistance()<=7);}
+function operationUrgent(){return signalUrgent()||!!operation&&mode==='run'&&operation.phase!=='done'&&(['blocked','clear','waiting','working','ready','stopping','passing'].includes(operation.phase)||operationDistance()<=7);}
 // Passenger stops use game time, not wall time. The train is physically
 // secured throughout the stop; early/late actions lose only the task bonus,
 // never release moving passengers or force the player into an unwinnable run.
@@ -1818,6 +1900,9 @@ function progress(dt){
         workshopAutoWarning(f);
         while(f.pos>=f.edge&&!f.exiting){
             const {i,from}=f.next;
+            if(l.signals&&!f.signalPassed&&i===l.signals[f.id].tile&&!f.signalGreen){
+                f.signalWaiting=true;f.pos=f.edge-.001;break;
+            }
             if(i===-2){
                 incident(f,fleet.some(other=>other.route.end===f.next.wrong&&other.exiting)?'collision':'station');return;
             }
@@ -1837,6 +1922,7 @@ function progress(dt){
             }
             const out=a===from?b:a;
             const length=t>=4?1:PI/4;
+            if(l.signals&&!f.signalPassed&&i===l.signals[f.id].tile){f.signalPassed=true;f.signalWaiting=false;f.signalGreen=false;}
             f.log.push({i,from,out,start:f.edge,t,length});
             if(workshopActive())runWorkshop.tileEntries.set(i,(runWorkshop.tileEntries.get(i)||0)+1);
             f.edge+=length;
@@ -1896,15 +1982,15 @@ function progress(dt){
         }
     }
     operationClock();syncOperation();
-    if(operation&&mode==='run'&&!paused&&$('#fastForward').disabled!==operationUrgent())syncPlayback();
+    if((operation||l.signals)&&mode==='run'&&!paused&&$('#fastForward').disabled!==operationUrgent())syncPlayback();
     updateQueue();timer();
 }
 function updateQueue(){
-    syncPortDispatch();syncWorkshopControls();syncTouristControls();
+    syncPortDispatch();syncWorkshopControls();syncTouristControls();syncSignals();
     if(fleet.length<2)return;
     for(const f of fleet){
         const e=$('#car'+f.id);
-        const braking=f.touristStopped||f.shieldStopped||operationHolds(f)||hasWorkshop('brake')&&elapsed<f.brakeUntil;
+        const braking=f.signalWaiting||f.touristStopped||f.shieldStopped||operationHolds(f)||hasWorkshop('brake')&&elapsed<f.brakeUntil;
         const status=f.arrived?'done':!f.launched?'waiting':braking?'braking':'active';
         const station=currentRouteInfo()?.destinations[f.id]?.name;
         const manual=portDispatchMode()&&!f.launched,dispatch=manual?portDispatchStatus(f):null;
@@ -1938,11 +2024,11 @@ function advance(dt){
 }
 function locate(f,d){
     const edge=f.edge,path=f.log;
-    if(d<0)return {x:d*S,y:(l.start+.5)*S,angle:0};
+    if(d<0)return {x:d*S,y:((f.route.start??l.start)+.5)*S,angle:0};
     if(f.exiting&&d>=edge)return {x:(l.w+d-edge)*S,y:(f.route.end+.5)*S,angle:0};
     let seg=path.find(s=>s.start+s.length>=d);
     if(!seg){
-        if(!path.length)return {x:0,y:(l.start+.5)*S,angle:0};
+        if(!path.length)return {x:0,y:((f.route.start??l.start)+.5)*S,angle:0};
         seg=path[path.length-1];d=seg.start+seg.length;
     }
     let {i,from,out,start,t}=seg,x=(i%l.w+.5)*S,y=(floor(i/l.w)+.5)*S;
@@ -2163,10 +2249,14 @@ function paintStationNames(g,w,ay){
     const short=station=>station.name.replace(/^(Warszawa|Kraków|Wrocław|Poznań|Szczecin|Gdynia|London|Chicago|Denver|Seattle|Portland|Liverpool) /,'').replace(/ International$| Station$| \(Wirral Line\)$/,'');
     // In portrait, place the departure plate beside the starting engine, not
     // behind it; the terminal plates sit above the controller-safe margin.
-    plate(portrait?-50:-42,portrait?ay+(ay>l.h*S/2?-58:58):ay-30,short(info.origin),'#2d4258');
+    if(l.signals){
+        for(const f of fleet){const sy=(f.route.start+.5)*S;
+            plate(portrait?-48:-41,portrait?sy:sy-29,f.letter+' · '+short(info.origins[f.id]),fleetColors[f.id][1]);}
+    }else plate(portrait?-50:-42,portrait?ay+(ay>l.h*S/2?-58:58):ay-30,short(info.origin),'#2d4258');
     for(const f of fleet){const station=info.destinations[f.id];if(!station)continue;
-        const by=(f.route.end+.5)*S;
-        plate(portrait?w+55:w+44,portrait?by:by+13,(fleet.length>1?letters[f.id]+' · ':'')+short(station),fleetColors[f.id][1]);
+        const by=(f.route.end+.5)*S,group=fleet.filter(t=>t.route.end===f.route.end);
+        if(l.signals&&group[0]!==f)continue;
+        plate(portrait?w+55:w+44,portrait?by:by+13,(fleet.length>1?group.map(t=>t.letter).join('/')+' · ':'')+short(station),group.length>1?'#2d4258':fleetColors[f.id][1]);
     }
 }
 function paint(){
@@ -2203,6 +2293,11 @@ function paint(){
         if(i===l.gate?.key)landmark(g,x,y,true,bridgeOpen);
         if(i===l.gate?.bridge)drawBridge(g,x,y);
         if(i===operation?.tile)drawOperation(g,x,y);
+        const railSignal=l.signals?.find(s=>s.tile===i);
+        if(railSignal){
+            const f=fleet[railSignal.train];signal(g,x+37,y+25,f.signalGreen&&!f.signalPassed);
+            badge(g,x+10,y+9,f.id,f.signalPassed);
+        }
         if(fleet.some(f=>f.shieldStopped&&f.next.i===i)||hasWorkshop('warning')&&runWorkshop.warning?.cells.includes(i)&&stageT<runWorkshop.warning.until){
             g.strokeStyle='#ff594e';g.lineWidth=4;g.strokeRect(x+3,y+3,S-6,S-6);
         }
@@ -2213,10 +2308,12 @@ function paint(){
         }
     }
     if(streetTraffic)streetCars(g,l,operation.road,streetTraffic,false);
-    trestle(g,-73,ay,73);
-    const route=campaignId&&!onlineActive()&&!practice&&typeof campaignRouteInfo==='function'?campaignRouteInfo(gameCountry,campaignId,campaignStage):null;
+    if(l.signals){for(const f of fleet){const sy=(f.route.start+.5)*S;trestle(g,-73,sy,73);badge(g,-57,sy+19,f.id,false);if(!f.launched)drawTrain(g,f);}}
+    else trestle(g,-73,ay,73);
+    const route=currentRouteInfo();
     for(const f of fleet){
-        const by=(f.route.end+.5)*S;
+        const by=(f.route.end+.5)*S,group=fleet.filter(t=>t.route.end===f.route.end);
+        if(l.signals&&group[0]!==f)continue;
         trestle(g,w,by,72);
         g.save();
         const stationId=route?.destinations?.[f.id]?.id;
@@ -2227,11 +2324,13 @@ function paint(){
         }else g.drawImage(depot,w+5,by-65);
         g.restore();
         if(fleet.length>1||onboarding){
-            if(portrait)badge(g,w+40,by-21,f.id,f.arrived);
-            else badge(g,w+40,by-48,f.id,f.arrived);
+            for(const [j,t] of group.entries()){
+                if(portrait)badge(g,w+40,by-21+j*19,t.id,t.arrived);
+                else badge(g,w+(l.signals?20+j*20:40),by-48,t.id,t.arrived);
+            }
         }
     }
-    signal(g,-14,ay-12,mode==='run'||mode==='won'||solved());
+    if(!l.signals)signal(g,-14,ay-12,mode==='run'||mode==='won'||solved());
     for(const f of fleet)if(f.launched)drawTrain(g,f);
     paintStationNames(g,w,ay);
     g.restore();
@@ -2478,8 +2577,12 @@ function rememberRouteFact(id,stage){try{const seen=seenRouteFacts();seen.add(ga
 const routeLanguage=()=>gameLanguage==='pl'?0:1;
 function routeEscape(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);}
 const routeDisclaimer=()=>tr('Prawdziwe stacje i połączenia kolejowe. Układ torów, zadania i pociągi na planszy są fikcyjne. To nie jest rozkład jazdy ani gwarancja bezpośredniego połączenia.');
-function currentRouteInfo(){return campaignId&&!practice&&!onlineActive()?campaignRouteInfo(gameCountry,campaignId,campaignStage):null;}
-function routeManifest(info){return '<div class="route-manifest"><div class="route-origin"><span>'+tr('Początek trasy')+'</span><strong>'+routeEscape(info.origin.name)+'</strong></div>'+info.destinations.map((station,i)=>'<div class="route-destination"><span class="route-train-letter" data-train-letter="'+letters[i]+'">'+letters[i]+'</span><strong>'+routeEscape(station.name)+'</strong></div>').join('')+'</div>';}
+function currentRouteInfo(){
+    if(!campaignId||practice||onlineActive())return null;
+    const info=campaignRouteInfo(gameCountry,campaignId,campaignStage);
+    return l?.signals?junctionRouteInfo(info,l,gameCountry,campaignId):info;
+}
+function routeManifest(info){return '<div class="route-manifest">'+(info.origins?info.origins.map((origin,i)=>'<div class="route-origin"><span>'+tr('Początek trasy')+' '+letters[i]+'</span><strong>'+routeEscape(origin.name)+'</strong></div>').join(''):'<div class="route-origin"><span>'+tr('Początek trasy')+'</span><strong>'+routeEscape(info.origin.name)+'</strong></div>')+info.destinations.map((station,i)=>'<div class="route-destination"><span class="route-train-letter" data-train-letter="'+letters[i]+'">'+letters[i]+'</span><strong>'+routeEscape(station.name)+'</strong></div>').join('')+'</div>';}
 function routeSources(info){
     const allow=location.hostname!=='appassets.androidplatform.net'&&window.SwitchyardOnline?.externalAllowed?.();
     return '<details class="route-sources"><summary>'+tr('Źródła kolejowe')+' ('+info.sources.length+')</summary>'+info.sources.map(([label,url])=>'<p>'+(allow?'<a href="'+routeEscape(url)+'" target="_blank" rel="noopener noreferrer">'+routeEscape(label)+'</a>':routeEscape(label))+'<small>'+routeEscape(new URL(url).hostname)+'</small></p>').join('')+'</details>';
@@ -2502,9 +2605,17 @@ function shouldIntroduceRegion(id,stage){
     return stage===0&&id!==campaignList[0]?.id&&playAvailable(id)&&
         !playRoutes(id).length&&!postcardSeen(id)&&!!postcardFor(gameCountry,id);
 }
+function routeInfoForPlay(id,stage){
+    const info=campaignRouteInfo(gameCountry,id,stage);if(!info)return null;
+    const data=touristMode()?touristProgress.layout||campaignProgress:campaignProgress;
+    if(data?.geometryVersion!==3)return info;
+    const b=campaignBoard(id,stage,data).board;
+    return b.signals?junctionRouteInfo(info,b,gameCountry,id):info;
+}
 function openCampaignRoute(id,stage,back=()=>campaignPicker(id)){
-    const info=campaignRouteInfo(gameCountry,id,stage);
-    if(!info||!playAvailable(id)||stage>playUnlocked(id))return;
+    if(!playAvailable(id)||stage>playUnlocked(id))return;
+    const info=routeInfoForPlay(id,stage);
+    if(!info)return;
     if(shouldIntroduceRegion(id,stage)){
         showRegionPostcard(id,{celebrate:!touristMode(),play:()=>openCampaignRoute(id,stage,back),back});
         return;
@@ -2516,8 +2627,8 @@ function updateNamedRoute(){
     const info=currentRouteInfo(),button=$('#namedRoute');
     button.hidden=!info;$('#hud').classList.toggle('has-named-route',!!info);
     if(!info)return;
-    button.querySelector('span').textContent=info.name+(info.destinations.length>1?' · +'+(info.destinations.length-1):'');
-    const description=tr('Początek trasy')+': '+info.origin.name+'. '+info.destinations.map((destination,i)=>letters[i]+': '+destination.name).join(' · ');
+    button.querySelector('span').textContent=info.name+(info.destinations.length>1&&!info.origins?' · +'+(info.destinations.length-1):'');
+    const description=tr('Początek trasy')+': '+(info.origins?info.origins.map((station,i)=>letters[i]+': '+station.name).join(' · '):info.origin.name)+'. '+info.destinations.map((destination,i)=>letters[i]+': '+destination.name).join(' · ');
     button.title=description;button.setAttribute('aria-label',description+' · '+tr('Informacje o trasie'));
     button.onclick=()=>routeFact(info);
 }
@@ -2528,11 +2639,11 @@ function campaignPicker(id,back=picker){
     const routes=playRoutes(id);
     const unlocked=playUnlocked(id);
     const buttons=c.tiers.map((tier,stage)=>{
-        const enabled=stage<=unlocked,result=routes[stage],selected=campaignId===id&&campaignStage===stage,info=campaignRouteInfo(gameCountry,id,stage);
+        const enabled=stage<=unlocked,result=routes[stage],selected=campaignId===id&&campaignStage===stage,info=enabled?routeInfoForPlay(id,stage):campaignRouteInfo(gameCountry,id,stage);
         return '<button class="key '+(selected?'gold':result?'passed':'')+'" data-stage="'+stage+'" '+(enabled?'':'disabled')+
             ' aria-label="'+tr('Poziom ') +(stage+1)+(result?tr('. Gwiazdki: ')+result.stars:'')+' · '+routeEscape(info.name)+'">'+
             (enabled?pad(stage+1)+(result?'<span class="stars">'+'★'.repeat(result.stars)+'</span>':''):'<canvas data-icon="lock"></canvas>')+
-            '<strong class="route-card-name">'+routeEscape(info.name)+'</strong><span class="size">'+levels[tier].w+'×'+levels[tier].h+(info.destinations.length>1?' · '+info.destinations.length+' '+tr('pociągi'):'')+'</span>'+(result?'<span class="record">'+result.points+tr(' pkt</span>'):'')+'</button>';
+            '<strong class="route-card-name">'+routeEscape(info.name)+'</strong>'+(info.origins?'<span class="size">🚦 '+tr('Węzeł kolejowy')+'</span>':'')+'<span class="size">'+levels[tier].w+'×'+levels[tier].h+(info.destinations.length>1?' · '+info.destinations.length+' '+tr('pociągi'):'')+'</span>'+(result?'<span class="record">'+result.points+tr(' pkt</span>'):'')+'</button>';
     }).join('');
     const detail=gameCountry==='pl'?polishRegionDetails[id]:null,railway=campaignRailwayHeading(gameCountry,id);
     show(tr(campaignCity(id))+' · '+tr(detail?.region||c.name),'<div class="campaign-hero campaign-'+id+'"><span aria-hidden="true">'+c.icon+'</span><p>'+tr(c.description)+'</p></div>'+'<div class="region-fact"><strong>'+routeEscape(railway[routeLanguage()])+'</strong><p>'+routeEscape(campaignRailwaySummary(gameCountry,id))+'</p>'+(detail?'<p>'+tr(detail.fact)+'</p>':'')+'<p class="route-disclaimer">'+routeDisclaimer()+'</p></div>'+
@@ -3013,7 +3124,8 @@ const mechanicLessons=Object.freeze([
     {id:'station',icon:'▣',title:lessonText('Postój pasażerski','Passenger stop'),intro:lessonText('Wyznaczony skład sam zatrzyma się przy przystanku. Otwórz drzwi i zamknij je w zielonych oknach, aby zdobyć premię. W trybie Turysta nie ma limitów czasu.','The designated train stops at the platform. Open and close the doors in the green windows for a bonus. Tourist mode has no time limits.'),steps:[lessonText('Doprowadź skład do oznaczonego przystanku.','Guide the train to the marked platform.'),lessonText('Otwórz drzwi, gdy pojawi się zielony sygnał. Poczekaj na zakończenie wsiadania.','Open the doors when the green signal appears. Wait for boarding to finish.'),lessonText('Zamknij drzwi w zielonym oknie, by kontynuować trasę.','Close the doors in the green window to continue.')]},
     {id:'cargo',icon:'▤',title:lessonText('Załadunek kontenerów','Container loading'),intro:lessonText('Pociąg zatrzymuje się przy terminalu. Ułóż kontenery na wagonie i ręcznie wypuść go do stacji.','The train stops at the terminal. Fit the containers on its wagon, then dispatch it to the station.'),steps:[lessonText('Doprowadź wyznaczony pociąg do terminalu.','Route the designated train to the terminal.'),lessonText('Przesuń hak nad kontener, chwyć go, przesuń nad wagon i opuść. Obróć w razie potrzeby.','Move the hook over a container, grab it, move it above the wagon and lower it. Rotate if needed.'),lessonText('Po załadunku naciśnij Wypuść skład.','After loading, press Dispatch train.')]},
     {id:'cargo-branch',icon:'▤↻',title:lessonText('Terminal na bocznym torze','Side-track terminal'),intro:lessonText('Na tej trasie terminal znajduje się na objazdzie lub pętli. Skrót omija załadunek, więc nie kończy zadania.','On this route the terminal is on the detour or loop. The shortcut misses loading and cannot complete the operation.'),steps:[lessonText('Zaplanuj objazd albo pełną pętlę powrotną.','Plan a detour or a full return loop.'),lessonText('Zatrzymaj skład w terminalu, załaduj kontenery.','Stop at the terminal and load containers.'),lessonText('Po zakończeniu załadunku wyprowadź go do stacji.','Once loading finishes, route the train to its station.')]},
-    {id:'workshop',icon:'⚒',title:lessonText('Automatyczne ulepszenia','Automatic upgrades'),intro:lessonText('Kupione wyposażenie samo reaguje na sytuację na trasie. Zabezpieczenia mają limity użyć, a premie działają bez klikania.','Purchased equipment responds automatically to events on the route. Protection has usage limits; bonuses need no taps.'),steps:[lessonText('Nastawniczy poprawi wolny rozjazd, gdy nadjedzie skład.','The signalman fixes a free switch as a train approaches.'),lessonText('Hamulec, sygnał i tarcza zadziałają w odpowiednich sytuacjach.','The brake, warning and shield trigger in appropriate situations.'),lessonText('Przycisk ⚒ pokazuje pozostałe użycia. Niczego nie trzeba aktywować.','The ⚒ button shows remaining uses. No activation is needed.')]},
+    {id:'signals',icon:'🚦',title:lessonText('Semafory i wspólny tor','Signals and shared track'),intro:lessonText('Dwa lub trzy składy ruszają z różnych stacji. Czerwone semafory zatrzymują je na osobnych dojazdach; zielone pozwalają jechać. Pilnuj zajętości wspólnego toru.','Two or three trains depart from separate stations. Red signals hold them on their approaches; green lets them proceed. Watch the shared track.'),steps:[lessonText('A i B ruszają; czerwone sygnały zatrzymują je przed zbiegiem torów.','A and B depart; red signals hold both before the junction.'),lessonText('Ustaw rozjazd dla A, daj mu zielone. B nadal czeka.','Align for A, give it green. B keeps waiting.'),lessonText('Gdy A zwolni wspólny tor, ustaw rozjazd dla B i daj mu zielone.','Once A clears the shared track, align for B and give it green.')]},
+    {id:'workshop',icon:'⚒',title:lessonText('Automatyczne ulepszenia','Automatic upgrades'),intro:lessonText('Kupione wyposażenie samo reaguje na sytuację na trasie. Zabezpieczenia mają limity użyć, a premie działają bez klikania.','Purchased equipment responds automatically to events on the route. Protection has usage limits; bonuses need no taps.'),steps:[lessonText('Nastawniczy poprawi błędny wolny rozjazd, ale zostawi wybrane pętle i objazdy.','The signalman fixes a misaligned free switch but preserves chosen loops and detours.'),lessonText('Hamulec, sygnał i tarcza zadziałają w odpowiednich sytuacjach.','The brake, warning and shield trigger in appropriate situations.'),lessonText('Przycisk ⚒ pokazuje pozostałe użycia. Niczego nie trzeba aktywować.','The ⚒ button shows remaining uses. No activation is needed.')]},
     {id:'speed',icon:'4×',title:lessonText('Przyspieszenie jazdy','Faster travel'),intro:lessonText('Po odjeździe poza wyzwaniami online możesz przełączyć tempo na 1×, 2× lub 4×. Przy zadaniu wymagającym reakcji gra wróci do 1×.','After departure outside online challenges, choose 1×, 2× or 4× travel speed. The game returns to 1× near time-sensitive operations.'),steps:[lessonText('1× — normalna prędkość wybranej trudności.','1× — normal speed for the selected difficulty.'),lessonText('2× — szybsza jazda, jeśli tory są gotowe.','2× — faster travel when the tracks are ready.'),lessonText('4× — bardzo szybko; uważaj na rozjazdy i operacje.','4× — much faster; watch the switches and operations.')]}
 ]);
 const mechanicLessonMap=new Map(mechanicLessons.map(x=>[x.id,x]));
@@ -3025,7 +3137,7 @@ function mechanicsForRun(){
     if(!l||!fleet)return [];
     const ids=[];
     if(l.sw)ids.push('switch');if(l.bonus!==null)ids.push('bonus');if(l.optionalLoop)ids.push('loop');
-    if(fleet.length>1)ids.push('multi');if(fleet.length>2)ids.push('three');if(mountainMission())ids.push('mountain');
+    if(l.signals)ids.push('signals');else{if(fleet.length>1)ids.push('multi');if(fleet.length>2)ids.push('three');}if(mountainMission())ids.push('mountain');
     if(l.gate)ids.push('bridge');if(l.gate?.loop)ids.push('key-loop');if(portDispatchMode())ids.push('dispatch');
     if(operation){ids.push(operation.kind);if(operation.branchRequired)ids.push('cargo-branch');}
     if(Object.keys(runWorkshop.owned||{}).length)ids.push('workshop');
@@ -3112,6 +3224,12 @@ function drawMechanicDemo(canvas,id,step,u){
             if(id==='mountain'&&step===0)label(guideLang(lessonText('Skrót ✕','Shortcut ✕')),108,151,'#ff987a');
             if(id==='bonus'&&step===2)label('+150',165,151,'#ffde87');
         }
+    }else if(id==='signals'){
+        const lower=[[0,2],[1,2],[2,2],[3,2],[3,1],[4,1],[5,1],[6,1]];
+        tracks([guideDirect,lower],[step===2?lower:guideDirect]);stationMark([6,1],0);
+        point([2,1],step===1?'▶':'Ⅱ',step===1?'#168747':'#a82e30');point([2,2],step===2?'▶':'Ⅱ',step===2?'#168747':'#a82e30');
+        train(guideDirect,0,step===0?u/3:step===1?.3+u*.7:1);train(lower,1,step===0?u*.27:step===1?.27:.27+u*.73);
+        label(guideLang(step===0?lessonText('STOP A / B','STOP A / B'):step===1?lessonText('JEDŹ A','GO A'):lessonText('JEDŹ B','GO B')),100,151,'#ffde87');
     }else if(['multi','three','dispatch'].includes(id)){
         const third=id==='three',active=step===0?guideDirect:step===1?guideDown:third?guideUp:guideDown;
         tracks(third?[guideDirect,guideDown,guideUp]:[guideDirect,guideDown],[active]);stationMark([6,1],0);stationMark([6,2],1);if(third)stationMark([6,0],2);
