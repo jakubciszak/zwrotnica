@@ -928,7 +928,7 @@
             // our existing room (even if it is the target of the same invitation).
             familyActive=true;googleEntry=false;
             if(!document.getElementById('coopGame'))showCoop();
-            if(coopSession.code!==code&&!document.getElementById('coopInviteConflict')){const conflict=note(txt('Masz już aktywny pokój. Zakończ go świadomie, zanim otworzysz inne zaproszenie.','You already have an active room. End it explicitly before opening a different invitation.'),'sw-online-error');conflict.id='coopInviteConflict';body.prepend(conflict);}
+            if(coopSession.code!==code&&!document.getElementById('coopInviteConflict')){const conflict=note(txt('Masz już aktywny pokój. Zakończ go świadomie, zanim otworzysz inne zaproszenie.','You already have an active room. End it explicitly before opening a different invitation.'),'sw-online-error');conflict.id='coopInviteConflict';conflict.setAttribute('role','status');document.querySelector('#coopGame .coop-room-status')?.append(conflict);}
             return;
         }
         if(googleFlow){body.prepend(note(txt('Dokończ lub anuluj logowanie, a potem otwórz zaproszenie ponownie.','Finish or cancel sign-in, then reopen the invitation.'),'sw-online-error'));return;}

@@ -45,6 +45,6 @@ test('Invitation URL joins exactly one private seat; expiry, malformed links, fu
     await send('switchyard-coop-invite:'+fresh.code,true);await send('switchyard-coop-invite:invalid');assert.equal(joins().length,3);
     await send('switchyard-coop-invite:'+fresh.code);await mobile.locator('#coopBoard').waitFor();assert.equal(joins().length,4);
     await send('switchyard-coop-invite:'+fresh.code);assert.equal(joins().length,4);
-    await send('switchyard-coop-invite:'+other.code);await mobile.getByText('You already have an active room.',{exact:false}).waitFor();assert.equal(joins().length,4);assert.equal((await mobile.getByLabel('Co-op code').inputValue()),fresh.code);assert.equal(network.filter(x=>x.method==='DELETE').length,0);
+    await send('switchyard-coop-invite:'+other.code);await mobile.getByText('You already have an active room.',{exact:false}).waitFor();assert.equal(await mobile.locator('#coopGame .coop-room-status #coopInviteConflict').count(),1);const conflictBoard=await mobile.locator('#coopBoard').boundingBox();assert.ok(conflictBoard&&conflictBoard.width>=120&&conflictBoard.height>=120);assert.equal(joins().length,4);assert.equal((await mobile.getByLabel('Co-op code').inputValue()),fresh.code);assert.equal(network.filter(x=>x.method==='DELETE').length,0);
     assert.ok(joins().every(x=>Object.keys(x.data).join()==='code'&&!x.auth));assert.deepEqual(errors,[]);
 });

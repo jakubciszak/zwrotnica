@@ -258,3 +258,6 @@
     #coopGame .coop-desk-title{display:none}
     #coopGame .coop-room-details{gap:3px}
 }
+
+/* Keep invitation notices inside the dispatch desk, never a competing flex pane. */
+#coopGame #coopInviteConflict{margin:0;font-size:12px;line-height:1.35}
