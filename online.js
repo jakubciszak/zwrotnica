@@ -484,10 +484,16 @@
         googleFlow.returnProof=proof;
         work(googleFinish);
     }
+    function webProfileUnchanged(flow){
+        if(!flow.web)return true;
+        const actual=read(profileKey,null);
+        return read(restrictionKey,false)!==true&&(validProfile(actual)?actual.token:null)===(flow.original?.token||null);
+    }
     async function googleFinish(){
         if(!adult())return;
         const flow=googleFlow;if(!flow||!flow.opened||!dialog.open)return;
         try{
+            if(!webProfileUnchanged(flow))throw Error('local_changed');
             if(Date.now()>flow.expires)throw {status:410};
             const done=await request('/v1/auth/google/finish','POST',{pollSecret:flow.pollSecret,...(flow.native||flow.web?{proof:flow.returnProof}:{})},null);
             if(googleFlow!==flow||!dialog.open)return;
@@ -497,6 +503,7 @@
             // A distinct account never receives the prior guest's results or credential.
             if(flushing)await flushing;
             if(googleFlow!==flow||!dialog.open)return;
+            if(!webProfileUnchanged(flow))throw Error('local_changed');
             if(done.retainedGuest&&flow.original&&!flow.separate)pending=pending.map(item=>item?.token===flow.original.token?{...item,token:done.token}:item);
             const previousGuest=flow.separate&&flow.original?{token:flow.original.token,alias:flow.original.alias}:null;
             if(read(cloudKey,null)!==done.alias)cloudStop();

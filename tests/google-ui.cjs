@@ -93,6 +93,20 @@ test('Web Google sign-in redirects and completes automatically, retains guest sc
         // A pasted callback in another tab without the tab-local secret is inert.
         const pasted=await newUser.context.newPage();await pasted.goto(url+'/#google-return='+returnProof);await pasted.locator('#home:not([hidden])').waitFor();
         assert.equal(newUser.stats().requests.length,beforeReplay);await pasted.close();
+        // Full navigations with expired/mismatched/restricted pending state
+        // never initiate a GET or POST to the account API.
+        for(const [i,scenario] of ['expired','mismatch','invalid-proof','restricted'].entries()){
+            await newUser.page.evaluate(({scenario,pollSecret,tokenGoogle})=>{
+                sessionStorage.setItem('switchyard:online:google-web:1',JSON.stringify({version:1,pollSecret,expires:Date.now()+(scenario==='expired'?-1000:300000),originalToken:scenario==='mismatch'?'d'.repeat(64):tokenGoogle,separate:false,returnPath:'/'}));
+                if(scenario==='restricted')localStorage.setItem('switchyard:online:restriction:1','true');
+            },{scenario,pollSecret,tokenGoogle});
+            await newUser.page.goto(url+'/?probe='+i+'#google-return='+(scenario==='invalid-proof'?'wrong':returnProof));
+            await newUser.page.locator('#home:not([hidden])').waitFor();
+            assert.equal(newUser.stats().requests.length,beforeReplay);
+            assert.equal(new URL(newUser.page.url()).hash,'');
+            assert.equal(await newUser.page.evaluate(()=>window.SwitchyardOnline.externalAllowed()),false);
+            assert.equal(await newUser.page.evaluate(()=>sessionStorage.getItem('switchyard:online:google-web:1')),null);
+        }
         await newUser.context.close();
         const cancelled=await create({seedGuest:true,cancelled:true});
         await cancelled.btn.click();await expectDirect(cancelled,'Try again');
