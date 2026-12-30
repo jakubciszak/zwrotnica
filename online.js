@@ -7,7 +7,9 @@
     function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
     function write(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
     const restrictionKey='switchyard:online:restriction:1';
-    const familyOnlyPilot=window.SwitchyardPlayGamesPilot===true&&location.origin==='https://appassets.androidplatform.net';
+    const iosNative=window.SwitchyardIOS===true;
+    const familyOnlyPilot=iosNative||window.SwitchyardPlayGamesPilot===true&&location.origin==='https://appassets.androidplatform.net';
+    const nativeCopy=value=>iosNative?window.webkit.messageHandlers.inviteCopy.postMessage(value):navigator.clipboard.writeText(value);
     // Adult is a self-declaration for this running page only; no birth date is persisted.
     let ageMode=familyOnlyPilot||read(restrictionKey,false)===true?'restricted':'unknown',heldReturn=null;
     const adult=()=>ageMode==='adult';
@@ -129,6 +131,14 @@
         try{
             const headers={};if(token)headers.Authorization='Bearer '+token;
             if(data!==undefined)headers['Content-Type']='application/json';
+            if(iosNative){
+                // Native networking is limited to the anonymous family endpoint allowlist.
+                const result=await window.webkit.messageHandlers.familyRequest.postMessage({path,method,body:data===undefined?null:JSON.stringify(data),token:token||null});
+                if(!result||!Number.isInteger(result.status)||typeof result.body!=='string')throw Error('connection');
+                const response=JSON.parse(result.body);
+                if(result.status<200||result.status>=300)throw Object.assign(Error(response.error||'connection'),{status:result.status});
+                return response;
+            }
             const res=await fetch(API+path,{method,headers,body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
             let response;try{response=await res.json()}catch{throw new Error('connection')}
             if(!res.ok)throw Object.assign(new Error(response.error||'connection'),{status:res.status});
@@ -602,11 +612,11 @@
     function share(code,target,includeLink=true){
         const field=el('input');field.value=code;field.readOnly=true;field.setAttribute('aria-label',txt('Kod pojedynku','Duel code'));field.onclick=()=>field.select();
         const row=el('div',undefined,'sw-online-actions');row.append(field,button(txt('Kopiuj','Copy'),async()=>{
-            try{await navigator.clipboard.writeText(code);copy.textContent=txt('Skopiowano','Copied')}catch{field.focus();field.select();}
+            try{await nativeCopy(code);copy.textContent=txt('Skopiowano','Copied')}catch{field.focus();field.select();}
         }));const copy=row.lastElementChild;target.append(row);
         if(!includeLink)return;
         const link='https://jakubciszak.github.io/zwrotnica/?duel='+code;
-        const shareLink=button(txt('Kopiuj link do zaproszenia','Copy invitation link'),async()=>{try{await navigator.clipboard.writeText(link);shareLink.textContent=txt('Skopiowano link','Link copied')}catch{field.value=link;field.focus();field.select();}});target.append(shareLink);
+        const shareLink=button(txt('Kopiuj link do zaproszenia','Copy invitation link'),async()=>{try{await nativeCopy(link);shareLink.textContent=txt('Skopiowano link','Link copied')}catch{field.value=link;field.focus();field.select();}});target.append(shareLink);
     }
     function renderDuel(target,duel){
         const cfg=duel.config;if(!configOK(cfg))return;
@@ -686,6 +696,12 @@
     }
     function showLocalPrivacy(){
         header(txt('Prywatność i usunięcie danych','Privacy and deleting data'));
+        if(iosNative){
+            body.append(note(txt('Wersja iOS: kampanie, trening, kolekcja i personalizacja działają bez konta i internetu. Postępy zapisujemy lokalnie na urządzeniu; nie ma synchronizacji konta ani reklam.','iOS version: campaigns, practice, collection and customization work without an account or internet. Progress stays on this device; there is no account synchronization or advertising.')));
+            body.append(note(txt('Dopiero po wyborze gry online serwer gry obsługuje anonimową sesję. Sesje i wyniki wygasają po 2 godzinach; adres IP służy chwilowo do ograniczania nadużyć. Brak kont, czatu i publicznego rankingu. Kod udostępniaj tylko znanej osobie.','Only when you choose online play does the game server handle an anonymous session. Sessions and scores expire after 2 hours; IP addresses are used temporarily for abuse prevention. No accounts, chat or public leaderboard. Share codes only with someone you know.')));
+            body.append(note(txt('Postępy można usunąć w ustawieniach gry lub usunąć aplikację. Kontakt: j.ciszak@gmail.com.','Reset progress in the game settings or delete the app. Contact: j.ciszak@gmail.com.')));
+            body.append(button(txt('Wróć do gry','Return to game'),()=>close(),true));return;
+        }
         if(familyOnlyPilot){
             body.append(note(txt('W tej wersji z Play Games nie pytamy o datę urodzenia i nie tworzymy konta na serwerze gry. Kampanie, trening i tryb rodzinny działają bez logowania.','In this Play Games version we do not ask for your birth date or create a game-server account. Campaigns, practice and family play do not require sign-in.')));
             body.append(note(txt('Google obsługuje logowanie do Play Games i profil zarządzany przez rodzica. Usługi Google mogą uwierzytelnić istniejący profil przy uruchomieniu. Po uwierzytelnieniu postępy kampanii są automatycznie synchronizowane z profilem Play Games, chyba że je wstrzymasz. Zapis kampanii nie obejmuje imienia maszynisty, jego awatara, wieku ani tokenów gry. Google może zbierać dane o profilu gracza, analitykę i diagnostykę. Lokalny skrót identyfikatora profilu chroni przed zapisaniem postępu na innym koncie.','Google handles Play Games authentication and parent-managed profiles. Google services may authenticate an existing profile at launch. Once authenticated, campaign progress automatically syncs to your Play Games profile unless paused. The campaign payload contains no driver name, driver avatar, age or game tokens. Google may collect gamer identity, analytics and diagnostics. A local hash of the player ID guards against saving to the wrong account.')));
@@ -811,10 +827,10 @@
             const title=el('h3',txt('Wspólna dyspozytornia','Shared dispatch'));title.className='coop-desk-title';top.append(title);
             const own=el('p');own.id='coopRoles';own.className='sw-online-note';details.append(own);
             const code=el('input');code.value=room.code;code.readOnly=true;code.setAttribute('aria-label',txt('Kod kooperacji','Co-op code'));code.onclick=()=>code.select();
-            const codeRow=el('div',undefined,'sw-online-actions');codeRow.id='coopCodeRow';codeRow.append(code,button(txt('Kopiuj','Copy'),async()=>{try{await navigator.clipboard.writeText(code.value);}catch{code.select();}}));pane.append(codeRow);
+            const codeRow=el('div',undefined,'sw-online-actions');codeRow.id='coopCodeRow';codeRow.append(code,button(txt('Kopiuj','Copy'),async()=>{try{await nativeCopy(code.value);}catch{code.select();}}));pane.append(codeRow);
             const linkRow=el('div',undefined,'sw-online-actions');linkRow.id='coopLinkRow';
             const link=el('input');link.value=coopInviteURL(room.code);link.readOnly=true;link.setAttribute('aria-label',txt('Link do kooperacji','Co-op invite link'));link.onclick=()=>link.select();
-            const copyLink=button(txt('Kopiuj link','Copy link'),async()=>{try{await navigator.clipboard.writeText(link.value);copyLink.textContent=txt('Skopiowano','Copied');}catch{link.focus();link.select();}});
+            const copyLink=button(txt('Kopiuj link','Copy link'),async()=>{try{await nativeCopy(link.value);copyLink.textContent=txt('Skopiowano','Copied');}catch{link.focus();link.select();}});
             linkRow.append(link,copyLink);pane.append(linkRow);
             const status=el('p');status.id='coopState';status.setAttribute('role','status');top.append(status);
             const players=el('div',undefined,'coop-roster');players.id='coopPlayers';
@@ -1098,6 +1114,7 @@
         googleEntry=false;if(!profile)showOptIn();else work(load);
     }
     function open(preferGoogle=false){
+        if(iosNative)preferGoogle=false;
         if(preferGoogle&&adult())familyActive=false;
         googleEntry=preferGoogle===true;
         if(!dialog)makeDialog();
