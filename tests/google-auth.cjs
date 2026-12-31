@@ -335,3 +335,25 @@ test('private campaign backups are Google-session-only, revision-safe, restored 
     assert.equal((await f.req('/api/v1/me',{method:'DELETE',token:a2.token})).status,200);
     const a3=await signIn('backup-a');assert.deepEqual(await read(a3.token),{});
 });
+
+test('Old British campaign clients cannot overwrite an expanded save even with a guessed current revision',async t=>{
+    const f=await fixture(t),{fixtures}=require('./fixtures/gb-0.9.12-saves.json'),old=fixtures.at(-1).save;
+    const flow=await f.begin();await f.verifyFlow(flow,'british-catalog-test');const player=await(await f.post('/finish',{pollSecret:flow.pollSecret})).json();
+    const token=player.token,base='/api/v1/campaigns',legacy='?format=5',modern='?format=5&catalog=gb2';
+    const get=query=>f.req(base+query,{token}),put=(query,revision,save)=>f.req(base+'/gb'+query,{method:'POST',token,data:{revision,save}});
+    assert.equal((await put(legacy,0,old)).status,200);
+    assert.deepEqual(await(await get(legacy)).json(),{format:5,campaigns:{gb:{revision:1,save:old}}});
+    assert.deepEqual(await(await get(modern)).json(),{format:5,catalog:'gb2',campaigns:{gb:{revision:1,save:old}}});
+    const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+    const source=['levels.js','countries.js','international-locomotives.js','locomotives.js','campaigns.js'].map(x=>fs.readFileSync(path.join(__dirname,'..',x),'utf8')).join('\n');
+    const next=JSON.parse(vm.runInNewContext(source+'\nselectCampaignCountry("gb");const p=createCampaignProgress(input,3,3),r=campaignResume(p);if(!awardCampaign(p,r.id,r.stage,3,999))throw Error("locked");JSON.stringify(p)',{input:old}));
+    assert.notEqual(Object.keys(next.routes).length,Object.keys(old.routes).length);
+    assert.equal((await put(legacy,1,next)).status,426);
+    assert.deepEqual(await(await put(modern,1,next)).json(),{revision:2});
+    assert.equal((await get(legacy)).status,426);
+    assert.equal((await put(legacy,2,old)).status,426);
+    assert.equal((await put(modern,1,old)).status,409);
+    assert.deepEqual(await(await get(modern)).json(),{format:5,catalog:'gb2',campaigns:{gb:{revision:2,save:next}}});
+    assert.equal((await get('?format=5&catalog=unknown')).status,400);
+    assert.equal((await put('?format=5&catalog=unknown',2,old)).status,400);
+});

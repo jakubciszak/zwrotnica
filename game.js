@@ -163,6 +163,7 @@ function animateHomeTrain(){
 // entry against the Android manifest. The remote feed only carries a published
 // Play version, never code, URLs, account information or installation IDs.
 const releaseHistory=Object.freeze([
+    {code:44,version:'0.9.13',pl:['Wielka Brytania ma teraz 11 kampanii i 88 tras. Odkrywaj Kornwalię, Walię, Yorkshire, Peak District, Anglię Wschodnią, Devon, Kumbrię i szkockie Lowlands.','Nowe dworce, pocztówki i cztery lokomotywy do zdobycia. Dotychczasowe brytyjskie postępy, nagrody i układy tras pozostają.'],en:['Great Britain now has 11 campaigns and 88 routes. Discover Cornwall, Wales, Yorkshire, the Peak District, East Anglia, Devon, Cumbria and the Scottish Lowlands.','New stations, postcards and four collectible locomotives. Existing British progress, rewards and route layouts are preserved.']},
     {code:43,version:'0.9.12',pl:['Aktualizacja wydania Android; mechanika gry, wyzwania i postępy pozostają takie jak w 0.9.11.'],en:['Android release update; gameplay, challenges and progress remain unchanged from 0.9.11.']},
     {code:42,version:'0.9.11',pl:['11 rodzin wyzwań maszynisty z medalami i dwa kontrakty tygodniowe.','Przejeżdżaj trasy na 4× od startu, ruszaj przed czasem i zdobywaj medale za precyzję, objazdy i inne zadania.','Punkty mistrzostwa są zapisywane lokalnie i nie zmieniają waluty ani zakupów.'],en:['11 driver challenge families with medals and two weekly contracts.','Complete routes at 4× from departure, start early and earn medals for precision, detours and other objectives.','Mastery points are stored locally and do not change currency or purchases.']},
     {code:41,version:'0.9.10',pl:['Usprawnienia narzędzi testowych i testowania tras bez zmiany zapisanych postępów.'],en:['Improved route testing tools without modifying saved progress.']},
@@ -671,13 +672,13 @@ function startTraining(n){
     reset(n,true);
 }
 function prepareJunctionGeometry(id){
-    if(campaignList.findIndex(c=>c.id===id)<Math.floor(campaignList.length/2))return;
+    if(!junctionRegionEligible(id))return;
     if(touristMode()){
         const l=touristProgress.layout||campaignProgress;
         if(l.geometryVersion===3)return;
         const legacyJunctionCounts={};
         for(const c of campaignList){
-            const count=Math.min(c.tiers.length,(touristProgress.routes[c.id]?.length||0)+1);
+            const count=campaignExistsInEarlierSave(touristProgress,c)?Math.min(c.tiers.length,(touristProgress.routes[c.id]?.length||0)+1):0;
             if(count>0)legacyJunctionCounts[c.id]=count;
         }
         // Keep earlier Tourist layouts as they were, including v1 geometry.
@@ -779,7 +780,7 @@ function starLimit(){
 }
 // Mountains require the detour: the physical switch still determines the
 // route actually driven, while planning/hints prefer the required route.
-function mountainMission(){return (campaignId==='mountain'||['dolny-slask','bieszczady'].includes(campaignId))&&!onlineActive()&&!practice&&!!l?.detour}
+function mountainMission(){return regionalMountainMission(campaignId)&&!onlineActive()&&!practice&&!!l?.detour}
 function mountainDetourDone(){return mountainMission()&&fleet[l.detour.train].passed.has(l.detour.marker)&&(l.bonus===null||stationVisited)}
 function updateMission(){
     $('#points').textContent=points().total;
@@ -1309,7 +1310,7 @@ const letters='ABC';
 // The port is a dispatcher campaign. Ordinary/offline classic and ranked
 // runs keep the original automatic departure schedule and replay rules.
 function portDispatchMode(){
-    return !onlineActive()&&!!fleet&&fleet.length>1&&(touristMode()||(!l?.signals&&!practice&&(campaignId==='port'||campaignId==='zachodnie-pomorze')));
+    return !onlineActive()&&!!fleet&&fleet.length>1&&(touristMode()||(!l?.signals&&!practice&&(['port','zachodnie-pomorze','gb-lowlands'].includes(campaignId))));
 }
 function nextPortDispatch(){return portDispatchMode()?fleet.find(f=>!f.launched):null}
 function portDispatchStatus(f=nextPortDispatch()){
@@ -2645,26 +2646,27 @@ function pausePanel(){
 }
 function exitPicker(){if(homeVisible())dismiss();else if(mode==='won'||mode==='lost')result();else dismiss()}
 // Exact geographic anchors, with compact pins and separate accessible region cards.
+function campaignRegionDetail(id){return gameCountry==='pl'?polishRegionDetails[id]:gameCountry==='gb'?britishRegionDetails[id]:null}
 function campaignMapNode(c){
     const routes=playRoutes(c.id),place=internationalCountryMaps[gameCountry].places[campaignList.indexOf(c)];
     const available=playAvailable(c.id),complete=routes.length===c.tiers.length;
     const state=complete?'complete':available?'available':'locked';
     const prerequisite=campaignList.slice(0,campaignList.indexOf(c)).find(previous=>playRoutes(previous.id).length!==previous.tiers.length);
-    const region=gameCountry==='pl'?polishRegionDetails[c.id].region:c.name;
+    const region=campaignRegionDetail(c.id)?.region||c.name;
     const aria=tr(place.city)+' · '+tr(region)+' · '+routes.length+'/'+c.tiers.length+' '+tr('tras')+
         (!available&&prerequisite?'. '+tr('Najpierw ukończ: ')+tr(prerequisite.name):available&&!playPrerequisites(c.id)?'. '+tr('Dostępne ukończone trasy'):'. '+tr(complete?'Ukończona':'Odblokowana'));
     return '<button class="map-node map-'+c.id+' map-'+state+'" data-campaign="'+c.id+'" data-map-state="'+state+'" data-label-position="'+(place.labelPosition||'')+'" style="--map-x:'+(place.pinX??place.x)/3.6+'%;--map-y:'+(place.pinY??place.y)/3.3+'%" aria-label="'+aria+'" '+(available?'':'disabled')+'>'+
-        '<span class="map-node-pin" aria-hidden="true">'+(complete?'✓':available||gameCountry==='pl'?place.number:'<svg viewBox="0 0 20 20" width="17" height="17"><path d="M5 8V5a5 5 0 0 1 10 0v3M4 8h12v10H4z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="10" cy="12" r="1.5" fill="currentColor"/></svg>')+'</span>'+
+        '<span class="map-node-pin" aria-hidden="true">'+(complete?'✓':available||gameCountry==='pl'||gameCountry==='gb'?place.number:'<svg viewBox="0 0 20 20" width="17" height="17"><path d="M5 8V5a5 5 0 0 1 10 0v3M4 8h12v10H4z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="10" cy="12" r="1.5" fill="currentColor"/></svg>')+'</span>'+
         '<span class="map-node-label"><strong>'+tr(place.city)+'</strong><span>'+tr(region)+' · '+routes.length+'/'+c.tiers.length+'</span></span></button>';
 }
 function campaignRegionCard(c,i){
-    const detail=gameCountry==='pl'?polishRegionDetails[c.id]:null,routes=playRoutes(c.id);
+    const detail=campaignRegionDetail(c.id),routes=playRoutes(c.id);
     const available=playAvailable(c.id),complete=routes.length===c.tiers.length;
     return '<button class="region-card '+(complete?'region-complete':available?'region-open':'region-locked')+'" data-region="'+c.id+'" '+(available?'':'disabled')+'><span class="region-number" aria-hidden="true">'+(complete?'✓':i+1)+'</span><span class="region-info"><strong>'+tr(detail?.region||c.name)+'</strong><small>'+routeEscape(campaignRailwaySummary(gameCountry,c.id))+'</small></span><span class="region-count">'+routes.length+'/'+c.tiers.length+' '+(available?'':'🔒')+'</span></button>';
 }
 function campaignMap(){
     const pl=gameCountry==='pl',map=internationalCountryMaps[gameCountry];
-    const open=pl?campaignList.map(c=>playAvailable(c.id)):[playPrerequisites('mountain'),playPrerequisites('port')];
+    const open=pl||gameCountry==='gb'?campaignList.map(c=>playAvailable(c.id)):[playPrerequisites('mountain'),playPrerequisites('port')];
     const art=renderInternationalMap(gameCountry,campaignList.map(campaignMapNode).join(''),open,tr);
     const legend='<p class="map-note">'+tr(touristMode()?'Turysta: wszystkie regiony są otwarte. Trasy w każdym regionie odblokowują się po kolei.':'Ukończ 8 tras, aby odblokować kolejny region.')+'<br><span class="map-key map-key-open"></span> '+tr('Odblokowana')+' &nbsp; <span class="map-key map-key-locked"></span> '+tr('Zablokowana')+'</p>';
     if(!pl)return art+legend+'<p class="map-note">'+routeDisclaimer()+'</p><div class="region-list">'+campaignList.map(campaignRegionCard).join('')+'</div>';
@@ -2754,7 +2756,7 @@ function showRegionPostcard(id,{celebrate=false,play=()=>campaignPicker(id),back
 const routeFactsKey='zwrotnica:real-route-facts:v1';
 function seenRouteFacts(){try{const value=JSON.parse(localStorage.getItem(routeFactsKey)||'[]');return new Set(Array.isArray(value)?value.filter(k=>typeof k==='string'):[]);}catch{return new Set()}}
 function routeFactSeen(id,stage){return seenRouteFacts().has(gameCountry+':'+id+':'+stage);}
-function rememberRouteFact(id,stage){try{const seen=seenRouteFacts();seen.add(gameCountry+':'+id+':'+stage);localStorage.setItem(routeFactsKey,JSON.stringify([...seen].slice(-136)));}catch{}}
+function rememberRouteFact(id,stage){try{const seen=seenRouteFacts();seen.add(gameCountry+':'+id+':'+stage);localStorage.setItem(routeFactsKey,JSON.stringify([...seen].slice(-200)));}catch{}}
 const routeLanguage=()=>gameLanguage==='pl'?0:1;
 function routeEscape(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);}
 const routeDisclaimer=()=>tr('Prawdziwe stacje i połączenia kolejowe. Układ torów, zadania i pociągi na planszy są fikcyjne. To nie jest rozkład jazdy ani gwarancja bezpośredniego połączenia.');
@@ -2771,11 +2773,16 @@ function routeSources(info){
 function routeFact(info,{play=null,back=dismiss}={}){
     const historical=info.illustration&&typeof drawStationPortrait==='function'?drawStationPortrait(info.illustration.id):null;
     const withPortrait=historical?{art:historical,caption:info.illustration.caption[routeLanguage()]}:typeof drawStationPortrait==='function'?[...info.destinations,info.origin].map(station=>({caption:station.name+' · '+tr('Ilustracja inspirowana dworcem'),art:drawStationPortrait(station.id)})).find(x=>x.art):null;
+    const stationCards=typeof drawStationPortrait==='function'?(info.stationCards||[]).map(station=>({art:drawStationPortrait(station.id),caption:station.name+' · '+tr('Ilustracja inspirowana dworcem'),fact:station.fact[routeLanguage()]})).filter(x=>x.art):[];
+    const portraits=stationCards.length?stationCards:withPortrait?[withPortrait]:[];
+    const portraitId=i=>i?'routePortrait'+i:'routePortrait';
+    const portraitMarkup=(x,i)=>'<figure class="route-portrait"><canvas id="'+portraitId(i)+'" aria-hidden="true"></canvas><figcaption>'+routeEscape(x.caption)+'</figcaption></figure>'+(x.fact?'<p class="route-fact-text route-station-fact">'+routeEscape(x.fact)+'</p>':'');
     show(info.name,'<div class="real-route-fact"><div class="route-line">'+routeEscape(info.line[routeLanguage()])+'</div>'+
-        (withPortrait?'<figure class="route-portrait"><canvas id="routePortrait" aria-hidden="true"></canvas><figcaption>'+routeEscape(withPortrait.caption)+'</figcaption></figure>':'')+
-        routeManifest(info)+'<p class="route-fact-text">'+routeEscape(info.fact[routeLanguage()])+'</p><p class="route-disclaimer">'+routeDisclaimer()+'</p>'+routeSources(info)+'</div>'+
+        (portraits.length?portraitMarkup(portraits[0],0):'')+
+        routeManifest(info)+'<p class="route-fact-text">'+routeEscape(info.fact[routeLanguage()])+'</p>'+
+        portraits.slice(1).map((x,i)=>portraitMarkup(x,i+1)).join('')+'<p class="route-disclaimer">'+routeDisclaimer()+'</p>'+routeSources(info)+'</div>'+
         (play?choice('route-play',tr('Ruszaj na trasę')):'')+choice('route-back',tr('Wróć'),false),back);
-    if(withPortrait){const canvas=$('#routePortrait');canvas.width=withPortrait.art.width;canvas.height=withPortrait.art.height;ctx(canvas).drawImage(withPortrait.art,0,0)}
+    portraits.forEach((p,i)=>{const canvas=$('#'+portraitId(i));canvas.width=p.art.width;canvas.height=p.art.height;ctx(canvas).drawImage(p.art,0,0)});
     if(play)$('#route-play').onclick=play;
     $('#route-back').onclick=back;
 }
@@ -2826,7 +2833,7 @@ function campaignPicker(id,back=picker){
             (enabled?pad(stage+1)+(result?'<span class="stars">'+'★'.repeat(result.stars)+'</span>':''):'<canvas data-icon="lock"></canvas>')+
             '<strong class="route-card-name">'+routeEscape(info.name)+'</strong>'+(info.origins?'<span class="size">🚦 '+tr('Węzeł kolejowy')+'</span>':'')+'<span class="size">'+levels[tier].w+'×'+levels[tier].h+(info.destinations.length>1?' · '+info.destinations.length+' '+tr('pociągi'):'')+'</span>'+(result?'<span class="record">'+result.points+tr(' pkt</span>'):'')+'</button>';
     }).join('');
-    const detail=gameCountry==='pl'?polishRegionDetails[id]:null,railway=campaignRailwayHeading(gameCountry,id);
+    const detail=campaignRegionDetail(id),railway=campaignRailwayHeading(gameCountry,id);
     show(tr(campaignCity(id))+' · '+tr(detail?.region||c.name),'<div class="campaign-hero campaign-'+id+'"><span aria-hidden="true">'+c.icon+'</span><p>'+tr(c.description)+'</p></div>'+'<div class="region-fact"><strong>'+routeEscape(railway[routeLanguage()])+'</strong><p>'+routeEscape(campaignRailwaySummary(gameCountry,id))+'</p>'+(detail?'<p>'+tr(detail.fact)+'</p>':'')+'<p class="route-disclaimer">'+routeDisclaimer()+'</p></div>'+
         postcardPreview(id)+'<div id="pick" class="campaign-pick">'+buttons+'</div><p>'+tr('Ukończone trasy: ') +routes.length+'/'+c.tiers.length+'</p>'+
         '<p>'+tr(playPrerequisites(id)?'Każda plansza odblokowuje następną. Powtórz ją, żeby zdobyć więcej gwiazdek lub punktów.':'Dostępne ukończone trasy. Wróć po ukończeniu poprzednich kampanii, aby odblokować kolejne.')+'</p>'+
@@ -2916,7 +2923,7 @@ function masteryRoutes(type,tier,weekly,back){
                 if(timetable(c.tiers[stage],difficulty).limit<needed)continue;
             }
             const name=campaignRouteInfo(gameCountry,c.id,stage)?.name||c.name;
-            routes.push({id:c.id,stage,name,region:tr((gameCountry==='pl'?polishRegionDetails[c.id]?.region:null)||c.name),record});
+            routes.push({id:c.id,stage,name,region:tr(campaignRegionDetail(c.id)?.region||c.name),record});
         }
     }
     const preset=type==='fast'||type==='combo'?masteryText('Odjazd od razu w tempie 4×.','Depart at 4× straight away.'):type==='manual'?masteryText('Kupione ulepszenia pozostaną Twoje; wyłączymy je tylko na tę próbę.','Your purchased upgrades remain yours; disabled only for this run.'):type==='hard'?masteryText('Ta próba ustawi trudność Trudny.','This run sets Hard difficulty.'):'';
@@ -2973,7 +2980,7 @@ function badgeList(){
         ['stars','Dyspozytor','Zdobądź 12 gwiazdek w kampaniach',total.stars>=12],
         ['campaign','Ostatnia stacja','Ukończ wszystkie trasy dowolnej kampanii',total.campaigns>=1],
         ['all','Kolejowy globtroter','Ukończ wszystkie trzy kampanie',campaignList.slice(0,3).every(c=>campaignRoutes(campaignProgress,c.id).length===c.tiers.length)],
-        ...(gameCountry==='pl'?[['all-polish','Wszystkie regiony Polski','Ukończ wszystkie regiony Polski',campaignList.every(c=>campaignRoutes(campaignProgress,c.id).length===c.tiers.length)]]:[])
+        ...(gameCountry==='pl'?[['all-polish','Wszystkie regiony Polski','Ukończ wszystkie regiony Polski',campaignList.every(c=>campaignRoutes(campaignProgress,c.id).length===c.tiers.length)]]:gameCountry==='gb'?[['all-british','Wszystkie regiony Wielkiej Brytanii','Ukończ wszystkie regiony Wielkiej Brytanii',campaignList.every(c=>campaignRoutes(campaignProgress,c.id).length===c.tiers.length)]]:[])
     ];
 }
 function earnedCollectionKeys(){

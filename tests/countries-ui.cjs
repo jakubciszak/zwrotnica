@@ -15,15 +15,16 @@ test('country default, maps, country selector, independent unlocked rewards and 
             await page.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
             await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
             assert.equal(await page.evaluate(()=>gameCountry),expected);
-            assert.equal(await page.locator('#homeCollection').textContent(),'0/11');
+            assert.equal(await page.locator('#homeCollection').textContent(),(expected==='gb'?'0/15':'0/11'));
             await page.locator('#homeCampaigns').tap();
-            assert.equal(await page.locator('.campaign-map [data-campaign]').count(),3);
+            assert.equal(await page.locator('.campaign-map [data-campaign]').count(),expected==='gb'?11:3);
             assert.ok((await page.locator('[data-campaign=city]').innerText()).includes(first));
             assert.equal(await page.locator('[data-campaign=city]').isEnabled(),true);
             assert.equal(await page.locator('[data-campaign=mountain]').isEnabled(),false);
             assert.equal(await page.locator('[data-campaign=port]').isEnabled(),false);
             await page.locator('[data-campaign=city]').tap();
             await page.locator('[data-stage="0"]').tap();
+            if(await page.locator('#route-play').count())await page.locator('#route-play').tap();
             for(let attempts=0;attempts<30&&await page.evaluate(()=>corrections().length);attempts++){
                 const i=await page.evaluate(()=>corrections()[0][0]);await page.locator('[data-i="'+i+'"]').tap();
             }
@@ -32,17 +33,17 @@ test('country default, maps, country selector, independent unlocked rewards and 
             await page.locator('#reward-collection').waitFor();await page.locator('#reward-collection').tap();
             assert.equal(await page.locator('.collection-card.unlocked').count(),1);
             const arts=await page.evaluate(()=>locomotiveCollection.map(m=>internationalTrainSprite(m.id).toDataURL()));
-            assert.equal(new Set(arts).size,11);
+            assert.equal(new Set(arts).size,expected==='gb'?15:11);
             await page.locator('[data-model="'+model+'"]').tap();await page.locator('#equip-model').tap();
             assert.equal(await page.evaluate(()=>campaignProgress.skin),model);
             await page.reload();await page.locator('#home:not([hidden])').waitFor();
             await page.locator('#homeCountry').tap();await page.locator('[data-country=pl]').tap();
             assert.equal(await page.locator('#homeCollection').textContent(),'0/12');
             await page.locator('#homeCountry').tap();await page.locator('[data-country='+expected+']').tap();
-            assert.equal(await page.locator('#homeCollection').textContent(),'1/11');
+            assert.equal(await page.locator('#homeCollection').textContent(),(expected==='gb'?'1/15':'1/11'));
             assert.equal(await page.evaluate(()=>campaignProgress.skin),model);
             await page.goto(url+'/?lang=pl');assert.equal(await page.evaluate(()=>gameCountry),expected);
-            assert.equal(await page.locator('#homeCollection').textContent(),'1/11');
+            assert.equal(await page.locator('#homeCollection').textContent(),(expected==='gb'?'1/15':'1/11'));
             await page.locator('#homeCampaigns').tap();
             assert.equal(await page.locator('[data-campaign=city]').isEnabled(),true);
             assert.equal(await page.locator('[data-campaign=mountain]').isEnabled(),false);
@@ -54,7 +55,7 @@ test('country default, maps, country selector, independent unlocked rewards and 
             });
             await page.locator('#close').tap();
             await page.locator('#homeProfile').tap();
-            assert.equal(await page.locator('.collection-card.unlocked').count(),11);
+            assert.equal(await page.locator('.collection-card.unlocked').count(),expected==='gb'?15:11);
             await page.locator('[data-model="'+freight+'"]').tap();
             const specs=await page.locator('.technical-specs').innerText();
             assert.ok(specs.includes('120 km/h'));

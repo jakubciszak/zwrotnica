@@ -498,9 +498,9 @@ function crossingRoad(board,tile,rail){
 // on every solution for the chosen train; never place an operation on a key,
 // bridge, switch, another train's route, or close to the destination.
 function campaignOperationKind(region,stage){
-    return ['port','zachodnie-pomorze','gorny-slask'].includes(region)&&stage>=2?'cargo':
-        ['podlasie','wielkopolska','mazury'].includes(region)&&stage>=2?'crossing':
-        ['mountain','dolny-slask','bieszczady','malopolska'].includes(region)&&stage>=3?'station':null;
+    return ['port','zachodnie-pomorze','gorny-slask','gb-lowlands'].includes(region)&&stage>=2?'cargo':
+        ['podlasie','wielkopolska','mazury','gb-cornwall','gb-yorkshire','gb-east-anglia'].includes(region)&&stage>=2?'crossing':
+        ['mountain','dolny-slask','bieszczady','malopolska','gb-wales','gb-peak','gb-devon','gb-lake-district'].includes(region)&&stage>=3?'station':null;
 }
 function campaignOperation(board,region,stage) {
     const kind=campaignOperationKind(region,stage);

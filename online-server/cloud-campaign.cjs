@@ -26,4 +26,16 @@ function modernBackup(country,save,format=4){
     if(!canonical(country,save))return null;
     return backupFormat(save)>format?null:backupFormat(save)===format?save:normalize(country,save,format);
 }
-module.exports={canonical,countryOK,backupFormat,modernBackup};
+// The original British catalogue had exactly three regions and eleven models.
+// A pre-expansion client must never replace a newly expanded save, even if it
+// knows the current revision. Do not mark an ordinary old British save new.
+const originalBritishRegions=new Set(['city','mountain','port','classic']);
+const originalBritishModels=new Set(['classic','brass','midnight','shared','gb-scotsman','gb-mallard','gb-coronation','gb-9f','gb-class37','gb-class43','gb-class66','gb-class88','gb-8f','gb-class92','gb-class99']);
+function usesBritishExpansion(country,save){
+    if(country!=='gb'||!save)return false;
+    return ['routes','legacyRouteCounts','legacyGeometryCounts','legacyJunctionCounts'].some(field=>Object.keys(save[field]||{}).some(id=>!originalBritishRegions.has(id)))||
+        (!!save.last&&!originalBritishRegions.has(save.last.id))||!originalBritishModels.has(save.skin)||
+        (save.retainedLocomotives||[]).some(id=>!originalBritishModels.has(id))||(save.upgrades||[]).some(u=>!originalBritishModels.has(u.skin))||
+        Object.keys(save.equipment||{}).some(id=>!originalBritishModels.has(id));
+}
+module.exports={canonical,countryOK,backupFormat,modernBackup,usesBritishExpansion};

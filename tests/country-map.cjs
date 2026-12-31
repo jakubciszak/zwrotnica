@@ -41,15 +41,15 @@ test('real GB and lower-48 US outline coordinates fit map and contain every city
             assert.ok(Number.isFinite(x)&&x>=0&&x<=360, x);
             assert.ok(Number.isFinite(y)&&y>=0&&y<=330, y);
         }
-        assert.equal(m.places.length,3);
+        assert.equal(m.places.length,id==='gb'?11:3);
         assert.ok(m.places.every((p,i)=>p.number===i+1&&['left','right','below'].includes(p.labelPosition)));
         for(const p of m.places)assert.ok(nearLand(p,rings),p.city+' must fall within actual map boundary');
         // Tracks begin and end exactly at the corresponding geographic pin, not
         // arbitrary city coordinates.
-        for(let i=0;i<2;i++){
+        for(let i=0;i<(id==='gb'?11:2);i++){
             const numbers=m.tracks[i].match(/-?\d+(?:\.\d+)?/g).map(Number);
             assert.deepEqual(numbers.slice(0,2),[m.places[i].x,m.places[i].y]);
-            assert.deepEqual(numbers.slice(-2),[m.places[i+1].x,m.places[i+1].y]);
+            if(id==='us')assert.deepEqual(numbers.slice(-2),[m.places[i+1].x,m.places[i+1].y]);
         }
     }
     const [london,fort,liverpool]=internationalCountryMaps.gb.places;
@@ -68,7 +68,7 @@ test('renderer is country-specific, accessible, translated and honours each unlo
         assert.ok(html.includes('aria-hidden="true"'));
         assert.ok(html.includes(node));
         assert.equal((html.match(/class="map-track map-track-open"/g)||[]).length,1);
-        assert.equal((html.match(/class="map-track "/g)||[]).length,1);
+        assert.equal((html.match(/class="map-track "/g)||[]).length,id==='gb'?10:1);
         assert.equal((renderInternationalMap(id,node,[true,true],x=>x).match(/class="map-track map-track-open"/g)||[]).length,2);
         assert.ok(renderInternationalMap(id,node,[false,false],x=>x+'<script>').includes('&lt;script&gt;'));
     }
@@ -89,4 +89,14 @@ test('precise Polish coastline retains Hel and the Rysy point lies on the southe
     assert.ok(rings[0].filter(([x,y])=>Math.abs(x-hel.x)<5&&Math.abs(y-hel.y)<5).length>=5);
     assert.ok(renderInternationalMap('pl','',[true],x=>x).includes('Rysy (2499 m)'));
     assert.equal((renderInternationalMap('pl','',[true],x=>x).match(/class="map-track map-track-open"/g)||[]).length,1);
+});
+
+test('Eleven UK region pins use geographic stations with clear mobile positions and a corridor each',()=>{
+    const m=internationalCountryMaps.gb;
+    assert.equal(m.places.length,11);assert.equal(m.tracks.length,11);
+    assert.deepEqual(Array.from(m.places,p=>p.city),['Londyn','Fort William','Liverpool','Truro','Cardiff','York','Sheffield','Norwich','Exeter','Oxenholme','Edinburgh']);
+    const pins=m.places.map(p=>[p.pinX??p.x,p.pinY??p.y]);
+    for(const [x,y] of pins){assert.ok(x>=14&&x<=346&&y>=14&&y<=316);}
+    for(let i=0;i<pins.length;i++)for(let j=0;j<i;j++)assert.ok(Math.hypot(pins[i][0]-pins[j][0],pins[i][1]-pins[j][1])>=28,'pins overlap: '+i+','+j);
+    assert.equal((renderInternationalMap('gb','',Array(11).fill(true),x=>x).match(/class="map-track map-track-open"/g)||[]).length,11);
 });

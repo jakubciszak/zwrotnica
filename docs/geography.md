@@ -81,7 +81,7 @@ museum and heritage websites:
 - Seattle: [Space Needle](https://www.spaceneedle.com/about/), [Pike Place Market](https://www.pikeplacemarket.org/about-pike-place-market/).
 
 ### Expanded landmark selection
-All 17 regions now have at least three illustrated landmarks; Pomerania has six.
+All 25 regions now have at least three illustrated landmarks; Pomerania has six.
 The added illustrations use original stylized pixel art, not documentary images.
 Historical and geographic sources for the new cards:
 - Pomerania: [Westerplatte memorial, Museum of the Second World War](https://www.muzeum1939.pl/aktualnosci/obchody-83-rocznicy-wybuchu-ii-wojny-swiatowej-uroczystosci-na-westerplatte-12211), [Westerplatte station history, Museum of the Second World War](https://www.muzeum1939.pl/aktualnosci/-historiawesterplatte-budynek-zawiadowcy-stacji-12532), [Gdańsk Crane, National Maritime Museum](https://nmm.pl/zuraw/historia-zurawia/), [UNESCO Malbork](https://whc.unesco.org/en/list/847/), [Polish tourism board: moving dunes](https://www.polska.travel/poznajcie-tajemnice-polskich-parkow-narodowych/).
@@ -106,3 +106,31 @@ every unlocked region can be revisited from the map. Newly available regions
 appear on victory; revealing earned rewards does not affect campaign progress.
 The regional postcard viewer records only local presentation history; it is
 not part of the campaign save, sync or award calculation.
+
+### Great Britain expanded to 11 campaigns (88 routes)
+
+The three original British campaign identifiers and their eight-stage route order
+are unchanged. Eight new regions add the following physical railway corridors,
+not a promise of direct services between each pair. The station pools may include
+connecting main-line stations for multi-train puzzles (Lancaster connects to
+Oxenholme on the West Coast Main Line). The existing Natural Earth outline is
+unchanged; additional local schematic lines and approximate station anchors
+appear with non-overlapping markers.
+
+| Region | Railway reference | Heritage references |
+|---|---|---|
+| Cornwall | [GWR St Ives Bay](https://www.gwr.com/-/media/gwr-sc-website/files/timetables/december-26-may-27/K5-train-times-13-December-2026-to-15-May-2027.pdf#page=1) | National Trust [St Michael's Mount](https://www.nationaltrust.org.uk/visit/cornwall/st-michaels-mount), [Botallack](https://www.nationaltrust.org.uk/visit/cornwall/botallack) |
+| South Wales | [Transport for Wales Cardiff–Merthyr](https://tfw.wales/trains-cardiff-central-to-merthyr-tydfil) | Visit Wales [Cardiff Castle](https://www.visitwales.com/things-do/attractions/castles-heritage/things-to-do-in-cardiff-castle), [Taff Trail to Pontypridd](https://www.visitwales.com/things-do/adventure-and-activities/walking/walk-or-cycle-cardiff-pontypridd-and-back), [Merthyr council Cyfarthfa Castle](https://www.merthyr.gov.uk/resident/regeneration/cyfarthfa-castle/?lang=en-GB) |
+| Yorkshire | [TransPennine Express timetables](https://www.tpexpress.co.uk/travel-updates/timetables), [York–Scarborough](https://www.tpexpress.co.uk/travelling-with-us/routes/trains-from-york-to-scarborough) | Visit York [Minster](https://visityork.org/business-directory/york-minster), [National Railway Museum](https://visityork.org/business-directory/national-railway-museum/p5), English Heritage [Scarborough Castle](https://www.english-heritage.org.uk/visit/places/scarborough-castle/history/) |
+| Peak District | [Northern Hope Valley N23](https://www.northernrailway.co.uk/sites/default/files/templates/N23/2025-12-14-to-2026-05-16-1772119663.pdf#page=1), [Peak District by train](https://www.northernrailway.co.uk/destinations/the-peak-district) | [Peak District National Park Stanage](https://www.peakdistrict.gov.uk/visiting/places-to-visit/stanage-and-north-lees) |
+| East Anglia | [Greater Anglia Bittern Line](https://www.greateranglia.co.uk/bittern-line) | [Norwich Cathedral spire](https://cathedral.org.uk/cathedral-highlights/spire/), [Broads by train](https://www.greateranglia.co.uk/norfolk-broads-by-train), [North Norfolk Railway](https://nnrailway.co.uk/steam-and-heritage-diesel-trains/) |
+| Devon | [GWR Riviera D1](https://www.gwr.com/-/media/gwr-sc-website/files/timetables/december-26-may-27/D1-train-times-13-December-2026-to-15-May-2027.pdf#page=1), [Network Rail resilience study](https://www.networkrail.co.uk/wp-content/uploads/2019/05/West-of-Exeter-Route-Resilience-Study.pdf#page=9) | [Network Rail Dawlish seawall](https://www.networkrail.co.uk/our-work/our-routes/western/south-west-rail-resilience-programme/), [Exeter Cathedral](https://www.exeter-cathedral.org.uk/) |
+| Lake District | [Northern Lakes Line](https://www.northernrailway.co.uk/news/growing-number-tourists-travelling-popular-lake-district-destination-train-new-record-expected), [Kendal station and N6 timetable](https://www.northernrailway.co.uk/stations/kendal) | National Trust [Hill Top](https://www.nationaltrust.org.uk/visit/lake-district/hill-top), English Heritage [Castlerigg](https://www.english-heritage.org.uk/visit/places/castlerigg-stone-circle/history/) |
+| Scottish Lowlands | [ScotRail network map](https://www.scotrail.co.uk/media/43532/download#page=18), [Edinburgh–Glasgow timetable](https://www.scotrail.co.uk/media/3017/download?inline=#page=1) | [Edinburgh Castle](https://www.historicenvironment.scot/visit/all/edinburgh-castle/), [Falkirk Wheel](https://www.scottishcanals.co.uk/visit/canals/visit-the-forth-clyde-canal/attractions/the-falkirk-wheel), [Kelvingrove historic listing](https://portal.historicenvironment.scot/apex/f?p=1505%3A300%3A%3A%3A%3AVIEWTYPE%2CVIEWREF%3Adesignation%2CGDL00235) |
+
+The 24 new regional postcards are original code-drawn illustrations at 240×135
+logical pixels, exported as nearest-neighbour 480×270 WebP. No downloaded photos,
+OS map tiles, copied tourist art or other proprietary imagery are used. The
+reproducible Pillow generator is `docs/draw-british-postcards.py` (run from the
+repository root). The illustrations and author-written bilingual educational
+text form part of the game; source sites are references for facts only.

@@ -62,10 +62,34 @@ gb_polys=[p for p in countries['United Kingdom'] if min(v[0] for v in p[0])>-8.9
 us_polys=[p for p in countries['United States of America'] if min(v[0] for v in p[0])>-125 and max(v[1] for v in p[0])<50 and min(v[1] for v in p[0])>24]
 london=(-.1276,51.5072);fort=(-5.11,56.82);liv=(-2.99,53.4084)
 chicago=(-87.6298,41.8781);denver=(-104.9903,39.7392);seattle=(-122.3321,47.6062)
-GB=region(gb_polys,gb_projection,[('Londyn',*london,'right'),('Fort William',*fort,'left'),('Liverpool',*liv,'left')],[
- [london,(-.24,52.57),(-1.08,53.96),(-1.61,54.97),(-3.19,55.95),(-4.26,55.86),(-4.62,56.39),fort],
- [fort,(-4.62,56.39),(-4.26,55.86),(-3.69,55.69),(-2.94,54.89),(-2.8,54.05),(-2.7,53.75),(-2.63,53.54),liv]],
+# UK regions follow the same educational corridor approach as Poland.
+# Anchor coordinates approximate the named station/city; original three
+# geographic anchors are intentionally retained. The puzzles are fictional.
+truro=(-5.064,50.263);cardiff=(-3.179,51.476);york=(-1.093,53.958);sheffield=(-1.463,53.378)
+norwich=(1.307,52.627);exeter=(-3.543,50.729);oxenholme=(-2.721,54.305);edinburgh=(-3.190,55.952)
+GB=region(gb_polys,gb_projection,[('Londyn',*london,'right'),('Fort William',*fort,'left'),('Liverpool',*liv,'left'),
+    ('Truro',*truro,'left'),('Cardiff',*cardiff,'left'),('York',*york,'right'),('Sheffield',*sheffield,'right'),('Norwich',*norwich,'right'),
+    ('Exeter',*exeter,'below'),('Oxenholme',*oxenholme,'left'),('Edinburgh',*edinburgh,'right')],[
+ [london,(0.009,51.546),(0.320,51.443),(0.876,51.143),(1.171,51.082),(1.305,51.126)],
+ [fort,(-5.448,56.872),(-5.843,56.912),(-5.829,57.006)],
+ [liv,(-3.015,53.402),(-3.021,53.372),(-2.977,53.296),(-2.893,53.197)],
+ [truro,(-5.226,50.233),(-5.303,50.214),(-5.445,50.171),(-5.453,50.186),(-5.463,50.197),(-5.478,50.209)],
+ [cardiff,(-3.170,51.481),(-3.284,51.541),(-3.327,51.599),(-3.326,51.646),(-3.378,51.745)],
+ [york,(-0.796,54.135),(-0.417,54.240),(-0.405,54.279)],
+ [sheffield,(-1.516,53.328),(-1.627,53.306),(-1.652,53.330),(-1.690,53.339),(-1.730,53.347),(-1.817,53.364)],
+ [norwich,(1.392,52.676),(1.408,52.715),(1.386,52.816),(1.382,52.920),(1.299,52.931)],
+ [exeter,(-3.486,50.628),(-3.447,50.598),(-3.467,50.580),(-3.496,50.548),(-3.600,50.530)],
+ [oxenholme,(-2.741,54.332),(-2.733,54.354),(-2.818,54.375),(-2.902,54.379)],
+ [edinburgh,(-3.219,55.946),(-3.605,55.977),(-3.714,55.984),(-3.793,55.991),(-4.035,55.955),(-4.251,55.863)]],
  [('Morze Północne',3.3,56.1,'water'),('Ocean Atlantycki',-8.5,58.4,'water'),('Szkocja',-3.0,57.4,'land'),('Walia',-3.55,52.38,'land'),('Anglia',-.9,52.96,'land')],22)
+# Southern and northern English clusters use numbered offset pins with leaders;
+# geographic anchors remain unchanged and all campaign cards are accessible.
+for place in GB['places']:
+    if place['city'] in {'Londyn','Fort William','Liverpool'}:continue
+    shifts={'Truro':(-25,7),'Cardiff':(-38,-5),'York':(29,-18),'Sheffield':(38,11),
+            'Norwich':(30,-5),'Exeter':(4,26),'Oxenholme':(-36,-10),'Edinburgh':(32,-10)}
+    dx,dy=shifts[place['city']]
+    place.update(pinX=round(place['x']+dx,2),pinY=round(place['y']+dy,2))
 US=region(us_polys,us_projection,[('Chicago',*chicago,'right'),('Denver',*denver,'below'),('Seattle',*seattle,'right')],[
  [chicago,(-90.37,40.94),(-91.1,40.81),(-95.94,41.26),(-96.68,40.81),(-100.62,40.20),denver],
  [denver,(-104.82,41.14),(-111.97,41.22),(-112.45,42.87),(-116.20,43.62),(-118.79,45.67),(-119.10,46.24),(-120.51,46.60),seattle]],
@@ -93,7 +117,7 @@ PL=region(countries['Poland'],pl_projection,[
  [szcz,(14.83,53.56),(14.858,53.842),(14.275,53.911)],
  [krak,(19.976,50.032),(20.061,49.986)]],
  [('Morze Bałtyckie',16.6,55.1,'water')],17,.16,True)
-GB.update(name='Wielka Brytania',mapLabel='Mapa kolejowa Wielkiej Brytanii',countryLabel='WIELKA BRYTANIA',countryPosition=[180,312])
+GB.update(name='Wielka Brytania',mapLabel='Mapa kolejowa Wielkiej Brytanii',countryLabel='WIELKA BRYTANIA',countryPosition=[78,228])
 US.update(name='USA',mapLabel='Mapa kolejowa USA (48 stanów kontynentalnych)',countryLabel='USA · 48 STANÓW',countryPosition=[180,302])
 PL.update(name='Polska',mapLabel='Mapa kolejowa Polski',countryLabel='POLSKA',countryPosition=[147,166])
 for p in PL['places']:

@@ -157,6 +157,7 @@ function landscape(){
     const g=ctx(c),w=width,r=rng(307);
     const theme=document.body.dataset.theme;
     if(theme==='city'||theme==='port'||theme==='industry'){urbanLandscape(g,w,height,theme==='industry'?'city':theme);return}
+    if(theme==='coast'){coastLandscape(g,w,height);return}
     if(['lake','forest','fields','hills'].includes(theme)){regionalLandscape(g,w,height,theme);return}
     function gradient(y,end,colors){
         let gr=g.createLinearGradient(0,y,0,end);
@@ -326,4 +327,20 @@ function regionalLandscape(g,w,h,theme){
         }
         if(theme==='hills'){for(let i=0;i<130;i++)box(g,i%2?'#b7b76b':'#89a873',r(w),210+r(180),1+r(3),1);}
     }
+}
+
+// Cornwall and the English Riviera have rocky, tidal coast rather than a
+// generic industrial port. Render this landscape offline using native art.
+function coastLandscape(g,w,h){
+    const r=rng(981),sky=g.createLinearGradient(0,0,0,h*.5);
+    sky.addColorStop(0,'#367aa5');sky.addColorStop(.7,'#aad4dd');sky.addColorStop(1,'#eed5a6');
+    box(g,sky,0,0,w,h);oval(g,'#ffe9b0',w*.74,49,21);
+    for(let i=0;i<8;i++){const x=r(w),y=20+r(40);box(g,'#d7e8e1',x,y,20+r(19),3);box(g,'#e8eddd',x+5,y-3,14,4)}
+    box(g,'#3b8399',0,176,w,h-176);
+    for(let i=0;i<260;i++)box(g,i%3?'#529cac':'#a2d8d1',r(w),180+r(h-180),3+r(17),1);
+    for(let x=-15;x<w*.49;x+=16){const y=152+r(18);oval(g,'#778b70',x,y,24,17);box(g,'#9b795e',x-11,y+10,25,40);for(let z=0;z<4;z++)box(g,'#b89b74',x-10+r(16),y+15+r(27),3,9)}
+    poly(g,'#657c59',0,208,w*.32,222,w*.49,275,w*.37,321,0,365);
+    poly(g,'#bd9869',0,259,w*.26,250,w*.38,289,w*.23,338,0,353);
+    for(let k=0;k<65;k++){const x=r(w*.32),y=244+r(96);box(g,k%2?'#867750':'#d6bc8b',x,y,4+r(6),2)}
+    for(let j=0;j<4;j++){const x=w*.55+r(w*.38),y=250+r(70);poly(g,'#ecd4a0',x-10,y,x+12,y,x+5,y+5,x-8,y+5);box(g,'#715744',x,y-24,1,25);poly(g,'#fff2d6',x+1,y-22,x+1,y-2,x+10,y-2)}
 }

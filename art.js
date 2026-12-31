@@ -97,7 +97,7 @@ function track(t,glow=false){
     return c;
 }
 function scenery(g,x,y,n,i,theme){
-    if(['mountain','hills','fields','lake','forest'].includes(theme)){turf(g,x,y,n,i);return}
+    if(['mountain','hills','fields','lake','forest','coast'].includes(theme)){turf(g,x,y,n,i);return}
     const r=rng(6219+n*500+i*27);
     if(theme==='city'||theme==='industry'){
         box(g,'#7d9e7a',x,y,S,S);
@@ -448,6 +448,10 @@ const stationArchitecture=Object.freeze({
     'pl-warszawa-centralna':'centralna','pl-warszawa-wschodnia':'wschodnia','pl-gdynia-glowna':'gdynia',
     'pl-wroclaw-glowny':'wroclaw','pl-zakopane':'zakopane','pl-wolsztyn':'wolsztyn','pl-leszno':'leszno','pl-leszno-historic':'leszno-historic','gb-london-st-pancras':'pancras',
     'gb-glasgow-queen-street':'glasgow','gb-liverpool-lime-street':'liverpool',
+    'gb-st-erth':'st-erth','gb-cardiff-central':'cardiff','gb-pontypridd':'pontypridd',
+    'gb-york':'york','gb-scarborough':'scarborough','gb-sheffield':'sheffield','gb-norwich':'norwich',
+    'gb-dawlish':'dawlish','gb-windermere':'windermere','gb-edinburgh-waverley':'waverley',
+    'gb-corrour':'corrour','gb-glenfinnan':'glenfinnan',
     'us-chicago-union':'chicago','us-denver-union':'denver','us-seattle-king-street':'seattle','us-portland-union':'portland'
 });
 const stationFacadeCache=new Map(),stationBoardCache=new Map(),stationPortraitCache=new Map();
@@ -464,6 +468,37 @@ function stationFacade(id){
     function clock(x,y,r){oval(g,edge,x,y,r+2);oval(g,stoneLo,x,y,r+1);oval(g,'#fff0c1',x,y,r);B(edge,x,y-r+2,1,r-1);B(edge,x,y,r-2,1);B(edge,x-1,y+r-2,2,1);}
     function pitched(x,y,w,h,col=roof){const m=x+Math.floor(w/2);P(edge,x,y+h,m,y,x+w,y+h);P(col,x+4,y+h-2,m,y+3,x+w-4,y+h-2);P('#647280',x+4,y+h-2,m,y+3,m+1,y+7,x+11,y+h-2);B(edge,x-2,y+h,w+5,3);}
     function pilaster(x,y,h,w=5){B(edge,x,y,w,h);B(stoneHi,x+1,y+2,Math.max(1,w-2),h-4);B(stoneLo,x+w-2,y+2,1,h-4);B(stone,x-1,y,w+2,3);B(stoneLo,x-1,y+h-3,w+2,3);}
+    // Sparse masonry and slate marks, kept inside walls rather than painting
+    // windows. These new UK sprites use the same local indexed pixel palette.
+    function texture(x,y,w,h,light,shade,step=5){
+        for(let yy=y+2;yy<y+h-2;yy+=step){
+            const offset=((yy-y)/step|0)%2?3:0;
+            for(let xx=x+2+offset;xx<x+w-4;xx+=7){B(shade,xx,yy,4,1);B(light,xx+1,yy+1,3,1);}
+        }
+    }
+    function hip(x,y,w,h,col=roof){
+        const inset=Math.floor(w*.18);P(edge,x,y+h,x+inset,y,x+w-inset,y,x+w,y+h);
+        P(col,x+3,y+h-2,x+inset+1,y+2,x+w-inset-1,y+2,x+w-3,y+h-2);
+        P('#647783',x+3,y+h-2,x+inset+1,y+2,x+inset+4,y+2,x+inset,y+h-2);
+        for(let yy=y+4;yy<y+h-1;yy+=4){const d=Math.floor(inset*(1-(yy-y)/h));B('#394653',x+d+3,yy,w-2*d-6,1);}
+        B(edge,x-1,y+h,w+2,3);B('#9ca6a6',x,y+h,w,1);
+    }
+    function fascia(x,y,w,trim='#d9dbc6',iron='#334751'){
+        B(edge,x,y,w,5);B(trim,x+1,y+1,w-2,2);
+        for(let xx=x+2;xx<x+w-1;xx+=4){B(trim,xx,y+3,2,2);B(iron,xx+2,y+2,1,1);}
+    }
+    function canopyPosts(x,y,w,height,trim='#c7d0c4'){
+        for(let xx=x+3;xx<x+w-1;xx+=20){B(edge,xx,y,3,height);B(trim,xx+1,y+1,1,height-2);B(ironColor,xx-2,y+height-2,7,2);P(edge,xx,y+2,xx+5,y+2,xx+2,y+7);}
+    }
+    const ironColor='#4b4a47';
+    function roofDome(x,y,w,h){
+        const m=x+w/2;
+        for(let yy=0;yy<h;yy++){
+            const t=(yy+1)/h,dx=Math.floor((w/2)*Math.sqrt(1-(1-t)*(1-t)));
+            B(edge,Math.floor(m-dx),y+yy,dx*2,1);if(dx>2)B('#657582',Math.floor(m-dx)+1,y+yy,dx*2-2,1);
+            if(dx>4)B('#9da8aa',Math.floor(m-dx)+3,y+yy,2,1);
+        }B(edge,x-1,y+h,w+2,3);B('#9aa1a0',x,y+h,w,1);
+    }
     // Plinth below every building; neutral trim instead of repainting historic masonry.
     B(edge,5,101,130,7);B('#756e70',7,102,126,4);B('#b8ab94',8,102,124,1);
     switch(kind){
@@ -579,6 +614,148 @@ function stationFacade(id){
             pitched(15,16,35,23,'#3f505c');pitched(55,23,32,19,'#3f505c');pitched(5,35,15,15);pitched(44,34,16,14);
             for(let x of [11,25,36,49,64,74]){window(x,52,8,16);arch(x,76,8,23,stoneHi);}band(6,69,80);clock(34,40,5);break;
         }
+        case 'st-erth': { // Granite station of c.1852, hipped Delabole slate, ornate canopies.
+            const granite='#96978e',hi='#c4c0aa',lo='#6c746f';
+            wall(13,62,107,42,granite,hi,lo);texture(15,64,103,37,'#a8a99a','#777e76');
+            wall(93,52,32,51,granite,hi,lo);texture(96,54,27,45,'#a8a99a','#767e76');
+            hip(9,43,86,20);hip(88,34,40,19);
+            for(let x of [25,75,103]){wall(x,37,8,15,granite,hi,lo);B(edge,x-1,35,10,3);B('#b8b2a1',x,35,8,1);}
+            for(let x of [19,47,63,100])arch(x,72,13,22,hi);
+            for(let x of [34,78]){arch(x,67,13,36,hi);B('#576558',x+4,81,5,20);B('#b7cfc2',x+4,72,5,5);}
+            P(edge,7,69,123,69,132,78,132,85,7,85);P('#647883',9,71,122,71,129,78,9,78);fascia(6,79,128,'#d7dbc5');
+            canopyPosts(7,84,126,18);B('#8eAAA2',15,99,108,2);B(edge,58,87,27,5);B('#e4dabe',60,88,23,2);
+            break;
+        }
+        case 'cardiff': { // Portland stone classical 1930s frontage, two pedimented end pavilions.
+            const pale='#ded3b6',h='#faeacd',l='#a9a69a';
+            wall(8,51,124,53,pale,h,l);texture(11,54,118,45,'#e8dcc0','#c9bea6',7);
+            hip(21,36,98,19,'#58646e');
+            for(let x of [7,98]){wall(x,35,35,69,pale,h,l);pitched(x-1,25,37,16,'#c6bda8');band(x-1,42,37,h);
+                for(let j=0;j<3;j++){arch(x+5+j*9,48,8,19,'#eee5cd');pilaster(x+2+j*10,44,31,3);}
+                B('#536675',x+4,78,27,19);for(let xx=x+5;xx<x+31;xx+=8)B(h,xx,77,2,22);}
+            wall(44,55,52,48,pale,h,l);clock(70,34,6);B(edge,54,48,32,5);B('#877963',56,49,28,2);
+            for(let x of [46,58,70,82])arch(x,57,10,24,h);
+            P(edge,41,75,99,75,104,80,104,84,37,84);P('#68818a',41,77,99,77,102,81,39,81);fascia(37,80,67,'#d0d5c7');
+            for(let x=45;x<95;x+=10)window(x,87,9,15,h);
+            B('#6f7473',8,99,124,3);B('#aaa9a1',8,99,124,1);break;
+        }
+        case 'pontypridd': { // Edwardian curved island platform, brick and terracotta buildings beneath canopy.
+            const terracotta='#bb7a57',tHi='#e3ad7a',tLo='#804f46',dark='#4d5361';
+            wall(15,56,110,48,terracotta,tHi,tLo);texture(17,58,105,43,'#c98e69','#9b644f');
+            for(let x=16;x<126;x+=18){B(edge,x,55,3,3);B(tHi,x,56,3,2);B(edge,x,60,3,37);B(tHi,x+1,61,1,35);}
+            band(14,62,112,tHi);
+            for(let x of [23,45,87,109]){window(x,72,11,15,tHi);P(tHi,x-1,72,x+5,67,x+12,72);B(tLo,x,94,11,2);}
+            for(let x of [62,76]){window(x,71,10,30,tHi);B('#884c43',x+2,87,6,13);}
+            // Long segmental pierced canopy, exposed trusses and curved edge.
+            P(edge,5,57,16,42,48,34,89,34,123,42,135,57,135,65,5,65);
+            P(dark,9,56,18,44,49,37,89,37,121,44,131,56);P('#819097',19,43,49,36,89,36,121,43,120,47,89,41,49,41,20,47);
+            fascia(4,58,132,'#d4c6a9');canopyPosts(8,64,125,39,'#9b9d91');for(let x of [25,65,105]){B(edge,x,94,13,2);B('#857f6d',x+1,92,11,2);}
+            B(edge,40,79,25,6);B('#ede4cc',42,80,21,3);B('#7e807b',6,100,128,3);break;
+        }
+        case 'york': { // Yellow Scarborough brick arcaded portico backed by glazed train shed.
+            const yellow='#c9ac75',hi='#ebd19a',lo='#99805f';
+            P(edge,5,57,11,38,25,21,44,14,70,11,96,14,115,21,129,38,135,57,135,85,5,85);
+            P('#7a919a',8,56,14,40,27,24,45,17,70,14,95,17,113,24,126,40,132,56,132,83,8,83);
+            for(let x=15;x<126;x+=10){const dy=Math.abs(x-70);const y=17+Math.floor(dy*dy/105);B('#425966',x,y,2,58-y);B('#c3d6cf',x+2,y+3,4,Math.max(3,41-y));}
+            P('#41535e',7,54,17,37,32,23,48,16,70,13,92,16,108,23,123,37,133,54,129,56,119,40,105,27,90,20,70,17,50,20,35,27,21,40,11,56);
+            wall(5,62,130,42,yellow,hi,lo);texture(8,65,124,36,'#dbbe85','#b39566');band(5,65,130,hi);
+            for(let x=11;x<131;x+=14){arch(x,73,11,27,hi);B(hi,x+5,81,1,20);B('#ddc285',x+4,72,3,2);pilaster(x-2,70,32,3);}
+            for(let x=8;x<134;x+=8){B(edge,x,57,4,6);B(hi,x+1,58,2,4);}band(5,61,130,hi);
+            P(edge,7,75,133,75,137,80,3,80);P('#759197',8,76,132,76,134,78,6,78);
+            clock(42,72,4);B(edge,58,85,24,18);B(glassLo,60,87,20,15);B(hi,69,87,2,16);break;
+        }
+        case 'scarborough': { // Three classical pavilions; 1882 Baroque clock tower with lead dome.
+            const sandstone='#c7b18b',hi='#eddbb6',lo='#9b8973';
+            wall(7,62,126,42,sandstone,hi,lo);texture(10,65,119,36,'#d1bf9c','#ad9b7d');
+            for(let x of [8,99]){wall(x,48,31,56,sandstone,hi,lo);pitched(x-2,38,35,14,'#8a9495');band(x-1,54,33,hi);for(let xx=x+6;xx<x+27;xx+=13)arch(xx,68,11,31,hi);}
+            for(let x of [42,53,84,95])window(x,74,7,19,hi);
+            wall(56,44,28,60,sandstone,hi,lo);band(54,48,32,hi);arch(61,74,18,29,hi);
+            wall(60,18,20,33,sandstone,hi,lo);band(57,18,26,hi);band(57,45,26,hi);clock(70,32,7);
+            roofDome(57,3,26,15);B(edge,68,0,4,4);B('#a3abaf',69,0,2,3);
+            for(let x of [58,79])pilaster(x,22,24,4);
+            P(edge,38,68,58,68,58,75,38,75);P('#71909b',40,69,57,69,57,72,40,72);
+            P(edge,82,68,103,68,103,75,82,75);P('#71909b',83,69,101,69,101,72,83,72);break;
+        }
+        case 'sheffield': { // Edwardian gritstone porte-cochère, repeated elliptical glazing and coped gables.
+            const grit='#baa884',hi='#e4cfaa',lo='#8d7b68';
+            wall(7,51,126,53,grit,hi,lo);texture(9,54,121,45,'#c9b797','#a6937c');
+            for(let x=10;x<130;x+=20){
+                P(edge,x-2,53,x+8,37,x+18,53);P(grit,x,51,x+8,40,x+16,51);P(hi,x,50,x+8,40,x+9,43,x+3,50);
+                oval(g,lo,x+8,48,3);B(hi,x+7,47,1,2);
+                arch(x+1,62,17,36,hi);B(grit,x+8,70,2,29);B('#7f9497',x+4,71,4,11);B('#8f9b9d',x+11,71,3,9);
+            }
+            for(let x of [8,29,49,69,89,109,130]){pilaster(x-1,57,44,4);oval(g,lo,x+1,50,3);B(hi,x,48,2,2);}
+            band(7,56,126,hi);clock(18,46,5);B(edge,61,47,18,7);B(hi,64,48,12,4);
+            P(edge,8,95,132,95,137,101,3,101);P('#9e978d',9,97,131,97,134,99,6,99);B('#ddd3bb',5,100,130,2);break;
+        }
+        case 'norwich': { // 1886 red brick and stucco, central dome lantern and clocked pediment.
+            const red='#aa5848',hi='#d58c64',lo='#793c3e';
+            wall(6,42,128,62,red,hi,lo);texture(8,46,124,55,'#c27756','#944b43');
+            wall(45,28,50,76,red,hi,lo);roofDome(47,4,46,25);wall(65,0,10,9,'#888f94','#c4c9bd','#505e68');
+            for(let x of [7,33,95,121])pilaster(x,42,59,5);
+            for(let x of [15,25,38,100,113]){window(x,51,8,16,stoneHi);P(stoneHi,x-1,50,x+4,46,x+9,50);arch(x,76,9,25,stoneHi);}
+            for(let x of [48,61,75,88]){pilaster(x-1,39,40,3);window(x+3,48,9,22,stoneHi);}
+            band(6,69,128,stoneHi);band(44,31,52,stoneHi);
+            P(edge,58,38,70,22,82,38);P(stoneHi,60,36,70,24,80,36);clock(70,32,4);
+            wall(39,77,62,27,stone,stoneHi,stoneLo);for(let x of [43,62,81])arch(x,82,16,20,stoneHi);
+            band(38,77,64,stoneHi);for(let x=41;x<101;x+=6){B(edge,x,71,3,6);B(stoneHi,x+1,72,1,4);}
+            for(let x of [10,33,105,126]){B(edge,x,30,7,13);B(red,x+1,31,5,10);B(stoneHi,x,30,7,2);}break;
+        }
+        case 'dawlish': { // Italianate two-storey stucco and granite, platform and seawall motif.
+            const cream='#e8ddc1',hi='#fff1ce',lo='#aeb0a4',slate='#566675';
+            wall(10,46,77,57,cream,hi,lo);texture(13,48,70,50,'#efe5cd','#c6bda5',7);hip(6,29,85,18,slate);
+            for(let x of [16,49,68]){B(edge,x,23,7,18);B(cream,x+1,25,5,14);B('#a96858',x+1,23,5,3);}
+            for(let x of [18,36,54,72]){window(x,56,11,15,hi);B(hi,x-1,54,13,2);arch(x,77,11,23,hi);}
+            band(9,73,79,hi);wall(90,66,42,38,cream,hi,lo);pitched(88,48,46,19,slate);for(let x of [95,110,123])window(x,75,8,25,hi);
+            P(edge,6,76,89,76,98,82,98,87,6,87);P('#6f858c',8,78,87,78,95,82,8,82);fascia(5,83,95,'#d8d1b4');canopyPosts(8,87,88,15);
+            // Sloped battered stone base is exaggerated as the signature coastal edge.
+            P('#4d5f67',5,98,135,98,138,103,2,108);P('#a6aaa2',7,99,133,99,136,102,4,106);
+            for(let x=7;x<134;x+=8)B('#777f80',x,102,3,1);break;
+        }
+        case 'windermere': { // Current modest local-stone shelter at the modern branch terminus.
+            const slateStone='#92978a',hi='#bfc0aa',lo='#637368';
+            wall(17,62,92,41,slateStone,hi,lo);texture(20,65,86,35,'#a7af9b','#747f71');
+            pitched(12,40,101,23,'#4e626b');wall(25,70,35,33,slateStone,hi,lo);
+            B(edge,31,76,23,26);B('#536a73',33,78,19,22);B('#91b1af',35,80,6,13);B('#c5d0c0',43,78,2,22);
+            B(edge,62,73,36,19);B(glass,64,75,32,15);B('#b9cbc2',65,75,30,3);for(let x=72;x<95;x+=10)B(hi,x,74,1,17);
+            P(edge,104,78,132,78,138,85,138,89,104,89);P('#839aa3',106,80,131,80,135,84,106,84);canopyPosts(103,89,34,13);B('#d5c8ae',110,95,20,2);
+            B(edge,68,56,30,6);B('#d8e1cf',70,57,26,3);
+            B('#514f4a',6,100,128,4);B('#d8caa9',7,100,126,1);break;
+        }
+        case 'waverley': { // Low glazed trainshed roofs between Edinburgh's city levels, with stone booking hall.
+            const pale='#c6b28d',hi='#ead8b0',lo='#96886f';
+            // Wide slate/iron roof valleys, pitched end-light gables, low silhouette.
+            wall(7,66,126,37,pale,hi,lo);texture(10,70,119,30,'#d9c4a0','#ac987e',6);
+            for(let x of [6,38,70,102]){
+                P(edge,x,65,x+16,44,x+32,65);P('#71949c',x+3,64,x+16,47,x+29,64);P('#bdcfca',x+4,63,x+16,48,x+18,51,x+10,63);B('#344f61',x+15,49,2,16);B('#536e79',x+4,60,24,1);
+                for(let xx=x+3;xx<x+30;xx+=6)B('#9bafa9',xx,64,1,4);
+            }
+            band(6,65,128,lo);for(let x of [12,26,40,56,74,90,104,118])arch(x,76,10,23,hi);
+            wall(42,56,56,47,pale,hi,lo);band(42,60,56,hi);for(let x of [48,64,80])arch(x,68,13,32,hi);
+            for(let x of [44,61,78,94])pilaster(x,64,38,4);clock(70,58,4);B('#6e7879',7,99,126,3);break;
+        }
+        case 'corrour': { // Estate-style 1894 waiting room and tall square Type 6b tower, rendered/striped brick.
+            const pale='#ddc8a9',h='#f2e4c4',low='#a48673',red='#aa5e49';
+            wall(11,63,78,40,pale,h,low);texture(13,66,73,35,'#e7d2b1','#c4b197',6);pitched(7,42,87,22,'#647681');
+            for(let x of [17,76]){wall(x,35,8,25,pale,h,low);B(red,x-1,34,10,3);B('#653c37',x+1,30,2,5);B('#653c37',x+5,30,2,5);}
+            for(let y of [65,90])B(red,13,y,74,2);
+            arch(40,71,20,32,red);B('#596d5b',44,85,12,17);window(19,77,14,15,h);window(68,77,13,15,h);
+            wall(88,60,16,43,pale,h,low);wall(100,31,28,72,pale,h,low);hip(95,13,38,19,'#61737e');band(98,33,32,red);
+            for(let x=103;x<126;x+=7)window(x,39,6,20,h);B(edge,99,64,30,3);B(red,100,64,28,1);
+            window(106,74,16,20,h);B(red,101,91,26,2);B(h,10,100,119,2);break;
+        }
+        case 'glenfinnan': { // 1901 Swiss-chalet waiting room and timber signal box, deep Scottish eaves.
+            const wood='#a46e47',h='#d5a77b',low='#775544';
+            wall(9,60,83,44,wood,h,low);
+            for(let x=13;x<89;x+=5)B(low,x,63,1,38);
+            pitched(3,35,94,27,'#415b67');P('#7e8d8a',9,61,50,39,89,61,84,61,50,45,15,61);
+            for(let x of [17,36,69])window(x,72,13,24,'#e7d8b8');B(edge,51,69,16,34);B('#648171',53,71,12,31);B('#d4c5a5',55,73,8,12);
+            P(edge,5,76,96,76,100,81,4,81);P('#647b80',8,77,93,77,96,80,7,80);fascia(4,80,96,'#ddd8c0');canopyPosts(5,85,94,18,'#d0c0a3');
+            wall(101,39,28,65,'#88765a','#c6ac80','#635442');for(let y=42;y<102;y+=4)B('#6c5e4d',103,y,24,1);hip(95,19,40,20,'#4c6570');
+            B(edge,101,45,28,25);for(let x=104;x<126;x+=7)window(x,47,6,20,'#e5d7b8');
+            // Side access stair and rail to the signal cabin.
+            P(edge,91,100,101,79,105,78,97,100);for(let y=81;y<99;y+=4){const x=101-Math.floor((y-81)/2);B(h,x-3,y,9,2);}B(edge,92,101,16,2);break;
+        }
         case 'chicago': { // Canal Street headhouse: flat Beaux-Arts entablature, massive colonnade.
             wall(6,34,128,70,stone,stoneHi,stoneLo);wall(17,28,106,11,'#bfb49e','#eee1c4','#9d8b73');
             band(4,36,132,stoneHi);B(edge,14,43,112,11);B('#c0b59b',16,44,108,9);B(stoneHi,17,44,105,1);
@@ -635,6 +812,18 @@ function drawStationPortrait(stationId){
         pancras:['#7e94a9','#b1b8c0','#e3c9ad','#9e8d86','#868291','#645867','brick'],
         glasgow:['#7c95ac','#abbcc6','#ced5ce','#939997','#77878a','#626b76','sandstone'],
         liverpool:['#dcaa84','#e8c6a5','#f3d9ae','#b5a28a','#958d88','#776d70','coast'],
+        'st-erth':['#8fbcca','#bed4d0','#e3e1c4','#acb4a7','#71948d','#54776e','cornish'],
+        cardiff:['#869faf','#c5c6bf','#e3d3b5','#acaaa1','#8c918f','#676c73','old-town'],
+        pontypridd:['#7faaa8','#b2c9b8','#dcdcb5','#aeb29d','#78948a','#5d796c','valley'],
+        york:['#aba4a5','#d0bfb1','#e9d8b2','#b3ac9b','#9c9886','#706d66','old-town'],
+        scarborough:['#86abbc','#b9d1c9','#e9dfbc','#b5b4a6','#76939a','#5c7881','seaside'],
+        sheffield:['#8e9da9','#bfc4bd','#dfd8c2','#ada7a0','#899395','#667177','brick'],
+        norwich:['#d4b28e','#e6cead','#f1e0b9','#b1ae9b','#a69580','#776f65','old-town'],
+        dawlish:['#89bed0','#bbdbcf','#f3e5ba','#b1b8aa','#b68e70','#698b87','devon-coast'],
+        windermere:['#7fadb7','#c0d8c8','#e3e5bd','#a6b1a2','#77988a','#536f62','lakes'],
+        waverley:['#8c99aa','#bfc2bd','#d9d3ba','#aeb0a5','#99988a','#6c7274','old-town'],
+        corrour:['#7d9bac','#bbcec0','#dfdcba','#a2aa92','#8f9e88','#5c7669','moor'],
+        glenfinnan:['#88aab7','#b8d0ca','#e0e0c3','#a3ac99','#839c90','#59796e','highland'],
         chicago:['#84aabf','#bdcfd5','#e2dece','#b8aca0','#899aa3','#677788','city'],
         denver:['#dca179','#f0c39b','#f4dfbc','#b8a594','#ac8c91','#876d7d','rockies'],
         seattle:['#7a92a8','#a7bec9','#d1d9d4','#9ea7a5','#819ca4','#5b7d88','sound'],
@@ -654,6 +843,23 @@ function drawStationPortrait(stationId){
         if(mountain){for(let x=3;x<220;x+=13){const h=10+x%11;P('#47685d',x-6,108,x,108-h,x+6,108);B('#866e59',x,106,2,5);}}
         else if(setting==='sound'){B('#6e98aa',0,92,220,17);B('#c3d8d1',0,96,220,1);}
         else B('#c5a58b',0,98,220,12);
+    }else if(['moor','highland','lakes','valley','cornish','seaside','devon-coast'].includes(setting)){
+        if(setting==='moor'||setting==='highland'||setting==='lakes'){
+            P(back,0,107,0,76,17,62,45,52,64,72,85,43,103,62,133,53,164,29,191,51,220,72,220,111,0,111);
+            P(front,0,111,0,90,24,74,52,95,70,88,103,71,140,96,168,77,199,89,220,78,220,111);
+            if(setting==='lakes'||setting==='highland'){B('#9ab7b4',0,94,220,12);for(let x=4;x<220;x+=22)B('#c7d9c7',x,100,10,1);}
+            if(setting==='highland'){for(let x of [7,20,191,208]){P('#315951',x-6,110,x,83+x%4,x+7,110);B('#69705b',x,106,2,5);}}
+            if(setting==='moor')for(let x=2;x<220;x+=8){B('#8e8d63',x,102+x%4,3,2);B('#b8af79',x+2,106+x%3,3,1);}
+        }else if(setting==='valley'){
+            P(back,0,111,0,49,19,43,39,63,61,81,85,88,114,97,166,43,188,58,220,37,220,111);
+            P(front,0,111,0,77,23,74,49,93,82,105,145,86,172,78,220,64,220,111);
+            for(let x of [3,20,174,197]){B('#a39b85',x,89,19,22);P('#695e59',x-1,89,x+9,80,x+20,89);for(let xx=x+4;xx<x+17;xx+=9)B('#617c80',xx,94,4,6);}
+        }else{
+            P(back,0,111,0,68,26,58,51,75,79,67,113,78,166,55,192,50,220,66,220,111);
+            if(setting==='devon-coast'){P('#b17b62',0,106,0,51,25,62,38,82,49,103,50,111);for(let y=65;y<105;y+=7)B('#d09b79',0,y,Math.min(38,y-51),2);}
+            B('#779fa9',0,89,220,22);B('#c9ded1',0,94,220,2);for(let x=2;x<220;x+=19)B('#b1c9c5',x,102,8,1);
+            if(setting==='cornish'||setting==='seaside'){for(let x of [6,24,180,201]){B('#d5c2aa',x,70+x%11,15,25);P('#68777d',x-1,70+x%11,x+7,62+x%11,x+16,70+x%11);B('#6d929a',x+4,78+x%11,4,6);}}
+        }
     }else if(setting==='coast'||setting==='river'){
         P(back,0,93,0,71,26,63,51,79,77,66,111,87,151,66,189,49,220,66,220,111,0,111);
         B('#79a4ac',0,91,220,22);B('#bdd0c7',0,95,220,2);for(let x=0;x<220;x+=23)B('#a1bfc1',x,103,12,1);

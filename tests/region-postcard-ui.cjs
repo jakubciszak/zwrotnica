@@ -12,7 +12,7 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
         const context=await browser.newContext({locale,viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:'reduce'});const page=await context.newPage();await experiencedMechanics(page);page.on('pageerror',err=>errors.push(String(err)));
         await page.route('**/*',route=>{if(!route.request().url().startsWith(url)){external.push(route.request().url());return route.abort()}return route.continue()});
         await page.goto(url);await page.locator('#home:not([hidden])').waitFor();
-        assert.equal(await page.evaluate(()=>Object.values(regionPostcards).reduce((sum,country)=>sum+Object.keys(country).length,0)),17);
+        assert.equal(await page.evaluate(()=>Object.values(regionPostcards).reduce((sum,country)=>sum+Object.keys(country).length,0)),25);
         assert.ok(await page.evaluate(()=>Object.values(regionPostcards).every(country=>Object.values(country).every(region=>region.places.length>=3&&region.places.every(place=>place.length===5&&place.every(Boolean))))));
         await page.route('**/postcard-bison.webp',route=>route.abort());
         assert.deepEqual(await page.evaluate(async()=>{const c=document.createElement('canvas');return [await postcardArt(c,'bison'),c.dataset.postcardArt,c.width,c.height]}),[false,'fallback',160,92]);
@@ -23,7 +23,7 @@ test('Offline regional postcards: mobile victory, revisit and reload in Polish a
             const c=document.createElement('canvas'),success=await postcardArt(c,scene);
             return {scene,success,size:[c.width,c.height],data:c.toDataURL()};
         })));
-        assert.equal(art.length,54);assert.equal(new Set(art.map(a=>a.data)).size,54);
+        assert.equal(art.length,await page.evaluate(()=>postcardScenes.size));assert.ok(art.length>=78);assert.equal(new Set(art.map(a=>a.data)).size,art.length);
         assert.ok(art.every(a=>a.success&&a.size[0]>=320&&a.size[0]/a.size[1]===16/9),JSON.stringify(art.map(({scene,success,size})=>({scene,success,size}))));
         // See this region as a Tourist before earning it in the regular campaign.
         await page.locator('#homeTourist').tap();

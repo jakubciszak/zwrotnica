@@ -3,7 +3,7 @@
 // Integer drawing preserves the pixel grid; visual model choice never affects gameplay.
 function internationalTrainSprite(modelId,wheels=0,id=0){
     const ids=['gb-scotsman','gb-mallard','gb-coronation','gb-9f','gb-class37','gb-class43','gb-class66','gb-class88',
-        'us-jupiter','us-bigboy','us-gg1','us-gs4','us-f7','us-sd40','us-es44','us-charger','gb-8f','gb-class92','gb-class99','us-up428','us-it1565','us-et44'];
+        'us-jupiter','us-bigboy','us-gg1','us-gs4','us-f7','us-sd40','us-es44','us-charger','gb-8f','gb-class92','gb-class99','gb-castle','gb-terrier','gb-class08','gb-class91','us-up428','us-it1565','us-et44'];
     if(!ids.includes(modelId))return null;
     const c=document.createElement('canvas');c.width=60;c.height=40;
     const g=c.getContext('2d');g.imageSmoothingEnabled=false;
@@ -273,7 +273,61 @@ function internationalTrainSprite(modelId,wheels=0,id=0){
         B(ink,36,0,6);B(ink,20,0,5);
         frame('#4e493c');bogies([[12,21],[39,48]]);light(55,23);marker(28,24);
     }
+    function castle(){
+        // GWR Brunswick green and copper chimney, 4-6-0.
+        const col='#3d644d',hi='#7e9b64',gold='#d4a84e';
+        steamCab(7,4,col,hi);steamBoiler(21,10,col,hi,49,32);
+        B('#9b613d',46,2,7,2);B('#d8aa68',47,2,5);
+        B(gold,31,6,4,3);B('#edd198',32,6,2);
+        B('#efe0b3',3,22,5);B(gold,9,23,11);B(gold,24,15,23);
+        B(ink,21,24,31,2);B(gold,22,24,29);
+        B(ink,20,19,11,4);B('#6e4733',21,20,9,2);B(gold,23,20,6);
+        frame('#713c32');const xs=[15,29,43];
+        for(const x of xs)wheel(x,6,'#37483a',true);rods(xs,6);
+        wheel(53,3);wheel(57,2);marker(8,24);light(55,23);
+    }
+    function terrier(){
+        // Golden ochre side tanks, tall chimney, no separate tender; three driving axles.
+        const gold='#bb883f',hi='#e5c27a',dark='#785242';
+        B(ink,6,5,16,23);B(ink,4,4,20,3);B('#58615c',6,4,16);
+        B(gold,7,8,14,18);window(10,9,9,8);B(dark,7,19,14,7);
+        B(ink,21,11,30,16);B('#665c45',23,10,25,4);B(hi,23,11,25,2);
+        B(ink,27,6,6,5);B(gold,28,5,4,5);B(hi,29,5,2);
+        B(ink,47,3,7,17);B('#5d6260',48,6,4,13);B(ink,45,2,11,3);B('#b8a082',46,2,8);
+        B(ink,20,15,29,12);B(gold,21,16,27,10);B(hi,22,17,25,1);
+        B(dark,23,19,23,5);B(gold,25,20,19,3);B('#f2d89b',28,21,13);
+        B(ink,49,12,5,14);B('#535659',50,13,3,10);
+        frame('#923e35');const xs=[16,30,44];for(const x of xs)wheel(x,6,'#a04538',true);rods(xs,6);
+        marker(9,24);light(55,23);
+    }
+    function shunter08(){
+        // Tall rear cab, narrow long hood, exposed side walkway and three coupled axles.
+        const green='#385f50',hi='#72977b';
+        B(ink,6,5,17,23);B(ink,4,4,20,4);B('#747b76',6,5,16,1);
+        B(green,7,8,15,19);B(hi,7,8,1,16);window(10,9,10,9);
+        B(ink,23,12,30,15);B(green,24,13,28,13);B(hi,25,13,27,2);
+        B(ink,24,11,29,2);B('#555e5d',27,11,22);
+        grille(43,15,9,9);for(const x of [25,31,37]){B(ink,x,16,1,8);B(hi,x+2,18,3,1)}
+        B(ink,52,15,6,12);B('#e4bd4c',53,16,4,9);
+        for(let y=16;y<25;y+=3){B(ink,53,y,2);B(ink,55,y+1,2)}
+        B('#969a8c',23,25,29);B('#788983',24,23,1,3);
+        frame('#5b544b');const xs=[16,30,44];for(const x of xs)wheel(x,6,'#5d615b',true);rods(xs,6);
+        marker(13,24);light(55,23);
+    }
+    function electra91(){
+        // InterCity swallow-era colours, contrasting flat rear and swept driving nose.
+        B(ink,2,7,47,21);B(ink,49,9,3,19);B(ink,52,13,3,15);B(ink,55,18,4,10);
+        B('#c5c6b7',3,10,45,16);B('#424754',3,8,45,7);B('#717981',4,8,42,1);
+        B('#c5c6b7',48,12,3,14);B('#c5c6b7',51,15,3,11);
+        B('#e4c04b',52,17,3,9);B('#e4c04b',55,20,3,6);
+        window(42,10,9,7);window(5,11,6,5);grille(15,9,15,6,true);grille(33,9,7,6,true);
+        B('#a83f37',3,18,48,2);B('#414b51',3,21,49,3);
+        B('#d7d4be',19,21,12);B('#ece4cc',16,20,3);B('#ece4cc',18,22,2);
+        pan(15);frame('#414750');bogies([[10,19],[41,50]]);light(55,23);marker(34,24);
+    }
     switch(modelId){
+        case 'gb-castle':castle();break;case 'gb-terrier':terrier();break;
+        case 'gb-class08':shunter08();break;case 'gb-class91':electra91();break;
         case 'gb-scotsman':case 'gb-9f':classicSteam(modelId);break;
         case 'gb-8f':case 'us-up428':freightSteam(modelId);break;
         case 'gb-class92':case 'gb-class99':modernFreight(modelId);break;

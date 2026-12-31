@@ -25,7 +25,7 @@ const locomotiveById=id=>locomotiveCollection.find(m=>m.id===id);
 // New rewards are deterministic, route-based milestones and never depend on stars.
 const locomotiveMilestones=Object.freeze({
     pl:Object.freeze(['pt47','ty2','ol49','sm42','eu07','et22','ty51','su45','et21','st44','dragon','eu160']),
-    gb:Object.freeze(['gb-scotsman','gb-mallard','gb-9f','gb-coronation','gb-class43','gb-8f','gb-class37','gb-class66','gb-class92','gb-class99','gb-class88']),
+    gb:Object.freeze(['gb-scotsman','gb-mallard','gb-9f','gb-coronation','gb-class43','gb-8f','gb-class37','gb-class66','gb-class92','gb-class99','gb-class88','gb-castle','gb-terrier','gb-class08','gb-class91']),
     us:Object.freeze(['us-jupiter','us-bigboy','us-gs4','us-gg1','us-sd40','us-up428','us-f7','us-es44','us-it1565','us-et44','us-charger'])
 });
 function legacyLocomotiveUnlocked(model,data){
@@ -33,9 +33,9 @@ function legacyLocomotiveUnlocked(model,data){
 }
 function locomotiveProgress(model,data){
     const totals=campaignTotals(data),order=locomotiveMilestones[gameCountry],i=order.indexOf(model.id);
-    // UK and US have shorter itineraries. These staggered milestones also
-    // ensure migration never makes a previously locked model instantly earned.
-    const target=gameCountry==='pl'?1+Math.round(i*(totals.total-1)/(order.length-1)):[1,3,6,8,10,12,16,17,19,22,24][i];
+    // Preserve all 11 original UK and US milestones exactly. The new UK models
+    // are earned only in the extended itinerary, so old saves never relock.
+    const target=gameCountry==='pl'?1+Math.round(i*(totals.total-1)/(order.length-1)):[1,3,6,8,10,12,16,17,19,22,24,32,48,64,88][i];
     const retained=data.retainedLocomotives?.includes(model.id);
     return {value:retained?target:Math.min(totals.completed,target),target,unlocked:!!retained||totals.completed>=target};
 }
@@ -61,6 +61,10 @@ const locomotiveSpecs=Object.freeze({
     'gb-class43':{speed:201,speedType:'Maksymalna eksploatacyjna',effort:80,effortType:'Maksymalna (człon napędowy)',sources:['https://www.romicgroup.com/wp-content/uploads/2025/03/High-Speed-Diesel-Electric-Trainsets-For-Sale.pdf.pdf#page=5','https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-399/FRA_Pubs/Safety_of_High_Speed_Ground_Transportation_Systems_Technical_Descriptions_of_Advanced_Braking_Concepts_for_High_Speed_Ground_Transportation_Sys.pdf#page=96']},
     'gb-class66':{speed:121,effort:409,effortType:'Rozruchowa',sources:['https://www.akiem.com/wp-content/uploads/2018/07/Fiche_Class-66-EN-new.pdf#page=2']},
     'gb-class88':{speed:160,effort:317,effortType:'Rozruchowa',sources:['https://www.stadlerrail.com/api/docs/x/765637c7b3/class88_es.pdf#page=2']},
+    'gb-castle':{effort:140.7,effortType:'Nominalna klasy',sources:['https://didcotrailwaycentre.org.uk/article.php/67/4079-pendennis-castle','https://didcotrailwaycentre.org.uk/article.php/508/going-loco-april-2022']},
+    'gb-terrier':{effort:47.6,effortType:'Nominalna klasy',sources:['https://www.bluebell-railway.com/wp-content/uploads/2024/04/Issue-9.pdf#page=9']},
+    'gb-class08':{speed:24,speedType:'Maksymalna eksploatacyjna',effort:155.7,effortType:'Nominalna klasy',sources:['https://www.swanagerailway.co.uk/locomotives-stock/br-0-6-0-class-08-no-d3591']},
+    'gb-class91':{speed:201,speedType:'Maksymalna eksploatacyjna',haul:{pl:'520 t (dzień); 750 t (noc), założenia projektowe',en:'520 t (day); 750 t (night), design loading'},sources:['https://www.apt-p.com/DocGECClass91b.pdf#page=2','https://news.lner.co.uk/news/a-world-in-miniature-lner-train-driver-swaps-the-east-coast-main-line-for-a-ride-around-the-park','https://eversholtrail.co.uk/news/class-91-locomotive-donated-for-preservation/']},
     'us-jupiter':{sources:['https://irma.nps.gov/DataStore/FileSource/Get/2196915?filename=Appleman_1966_UnionPacificLocomotive119andCentralPacificLocomotive60.pdf#page=52']},
     'us-bigboy':{speed:129,speedType:'Projektowa',effort:602.2,effortType:'Maksymalna',haul:{pl:'ok. 3 447 t przy 64 km/h (klasa, Warunki Wasatch)',en:'approx. 3,447 t at 40 mph (class, Wasatch conditions)'},sources:['https://www.up.com/about-us/history/steam/big-boy-4014','https://www.trains.com/wp-content/uploads/2023/09/Big-Boy-On-the-Road-to-Restoration.pdf#page=67','https://www.nps.gov/stea/learn/historyculture/history-of-the-union-pacific-big-boy-no-4012.htm']},
     'us-gg1':{speed:161,effort:323.8,effortType:'Maksymalna klasy (od 1937)',sources:['https://www.asme.org/wwwasmeorg/media/resourcefiles/aboutasme/who%20we%20are/engineering%20history/landmarks/83-penn-rr-gg1-electric-locomotive-4800-1943.pdf','https://www.multimodalways.org/docs/railroads/companies/PRR/PRR%20Modern%20Locos%20%26%20Cars%201939.pdf#page=14']},

@@ -51,3 +51,25 @@ Ty51's design train mass is not a universal maximum. The Class 92 speed is
 the operator's published 90 mph rounded to 145 km/h; the UP 428 tractive effort
 of 39,450 lbf converts to approximately 175.5 kN. The ET44AC manufacturer
 specification gives 120 km/h and 890 kN starting effort.
+
+## Britain extended campaign
+
+Four real engines augment the 11 original British models. Their unique IDs are
+additive and the original completion gates at 1, 3, 6, 8, 10, 12, 16, 17, 19, 22
+and 24 routes remain exactly unchanged. The new rewards require 32, 48, 64 and
+88 completed UK routes respectively, and therefore cannot be earned by replay.
+The collection now contains 15 GB, 12 PL and 11 US models.
+
+| Model | Routes | Historical / technical source |
+| --- | ---: | --- |
+| GWR 4079 Pendennis Castle | 32 | [Didcot Railway Centre](https://didcotrailwaycentre.org.uk/article.php/67/4079-pendennis-castle): 1924, 4-6-0, 31,625 lbf = 140.7 kN rated. |
+| LBSCR 72 Fenchurch | 48 | [Bluebell Railway](https://www.bluebell-railway.com/heritage-locomotives/lbscr-terrier-no-72-fenchurch/), [Bluebell Times p.9](https://www.bluebell-railway.com/wp-content/uploads/2024/04/Issue-9.pdf#page=9): A1X, built 1872, 10,693 lbf = 47.6 kN. The drawing represents the restored ochre A1-style appearance, while the specification records the A1X machine. |
+| BR Class 08 | 64 | [Swanage Railway](https://www.swanagerailway.co.uk/locomotives-stock/br-0-6-0-class-08-no-d3591): 1952–1962, 996 examples, 15 mph operating limit = 24 km/h, 35,000 lbf = 155.7 kN. |
+| BR Class 91 | 88 | [Science Museum Group](https://collection.sciencemuseumgroup.org.uk/objects/co8784107/vhs-videotape-of-class-91-and-mallard-film), [Eversholt Rail](https://eversholtrail.co.uk/news/class-91-locomotive-donated-for-preservation/), [GEC original technical sheet p.2](https://www.apt-p.com/DocGECClass91b.pdf#page=2) and [LNER](https://news.lner.co.uk/news/a-world-in-miniature-lner-train-driver-swaps-the-east-coast-main-line-for-a-ride-around-the-park): first locomotive shown 1988, last built 1991; 125 mph service = 201 km/h; design loading 520 tonnes daytime and 750 tonnes nighttime, not universal maximum. |
+
+No unverifiable maximum speeds for Castle or Fenchurch, nor acceleration
+figures, have been inferred from historic anecdotes. No maximum train mass was
+inferred from tractive effort. The four original 60×40 pixel silhouettes have
+distinct frames, livery, axle arrangements and roof/cab details; model choice
+is cosmetic and does not change train physics. Only steam-powered models emit
+steam. No external images are shipped.
