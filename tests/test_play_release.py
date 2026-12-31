@@ -98,6 +98,33 @@ class PlayReleaseTest(unittest.TestCase):
         self.assertEqual(1,sum(":commit" in x[1] for x in fake.calls))
         self.assertFalse(any(x[0]=="DELETE" for x in fake.calls))
 
+    def test_only_exact_unsent_43_may_be_replaced_by_44(self):
+        pending = "RELEASE_LIFECYCLE_STATE_NOT_SENT_FOR_REVIEW"
+        for summaries in ([summary(43, pending)], [summary(41), summary(43, pending)]):
+            fake=FakePlay();fake.summaries=summaries
+            fake.track["releases"][0].update(name="0.9.12", versionCodes=["43"])
+            fake.uploaded={"versionCode":44,"sha256":DIGEST}
+            fake.lifecycle=lambda: [summary(44,pending)] if fake.committed else summaries
+            self.assertEqual(pending,publish(fake,"0.9.13",44,NOTES,DATA))
+            self.assertEqual(1,sum(":commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW&changesNotSentForReview=true" in p for _,p,_,_ in fake.calls))
+            self.assertEqual(["44"],fake.calls[4][2]["releases"][0]["versionCodes"])
+        cases=[([summary(43,IN_REVIEW)],"0.9.13",44),
+               ([summary(43,"RELEASE_LIFECYCLE_STATE_DRAFT")],"0.9.13",44),
+               ([summary(43,"RELEASE_LIFECYCLE_STATE_NOT_APPROVED")],"0.9.13",44),
+               ([summary(43,pending)],"0.9.14",45),
+               ([summary(42,pending)],"0.9.13",44),
+               ([summary(41),summary(43,pending),summary(42)],"0.9.13",44),
+               ([summary(43,pending),summary(43,pending)],"0.9.13",44)]
+        for summaries,version,code in cases:
+            fake=FakePlay();fake.summaries=summaries
+            with self.assertRaises(ReleaseError):publish(fake,version,code,NOTES,DATA)
+            self.assertEqual([],fake.calls)
+        for name,codes in [("different",["43"]),("0.9.12",["41"]),("0.9.12",["41","43"])]:
+            fake=FakePlay();fake.summaries=[summary(43,pending)]
+            fake.track["releases"][0].update(name=name,versionCodes=codes)
+            with self.assertRaises(ReleaseError):publish(fake,"0.9.13",44,NOTES,DATA)
+            self.assertEqual("DELETE",fake.calls[-1][0]);self.assertFalse(any(":commit" in x[1] for x in fake.calls))
+
     def test_workflow_tag_only_signing_env_and_no_public_bundle(self):
         root=pathlib.Path(__file__).resolve().parents[1]
         release=(root/".github/workflows/android-release.yml").read_text()

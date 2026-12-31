@@ -105,6 +105,20 @@ def validate_preflight(releases, code):
         raise ReleaseError("Refusing to downgrade or overwrite an existing version")
     return prior
 
+def approved_pending_supersession(releases, version, code):
+    # One-time owner approval: 0.9.13 may replace ONLY the unsent 0.9.12 Alpha.
+    # No general permission to replace drafts, rejected releases or active review.
+    if (version, code) != ("0.9.13", 44):
+        return False
+    pairs = []
+    for r in releases:
+        codes = codes_summary(r)
+        if r.get("track") != TRACK or len(codes) != 1:
+            return False
+        pairs.append((codes[0], r.get("releaseLifecycleState")))
+    unsent = (43, "RELEASE_LIFECYCLE_STATE_NOT_SENT_FOR_REVIEW")
+    return pairs == [unsent] or (len(pairs) == 2 and set(pairs) == {(41, PUBLISHED), unsent})
+
 def publish(api, version, code, notes, aab: bytes):
     if code < 42 or not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ReleaseError("Unexpected release version")
@@ -114,7 +128,8 @@ def publish(api, version, code, notes, aab: bytes):
     if existing in (PUBLISHED, IN_REVIEW):
         # No writes on retry. Only a separate published status can establish availability.
         return existing
-    prior = validate_preflight(summaries, code)
+    superseding = approved_pending_supersession(summaries, version, code)
+    prior = 43 if superseding else validate_preflight(summaries, code)
     edit = api.request("POST", APP + "/edits", payload={}).get("id", "")
     if not re.fullmatch(r"[A-Za-z0-9_-]+", edit):
         raise ReleaseError("Missing or malformed edit ID")
@@ -126,7 +141,8 @@ def publish(api, version, code, notes, aab: bytes):
         if track.get("track") != TRACK or len(releases) != 1 or (
             releases[0].get("status") != "completed" or
             releases[0].get("versionCodes") != [str(prior)] or
-            releases[0].get("countryTargeting") or releases[0].get("userFraction")
+            releases[0].get("countryTargeting") or releases[0].get("userFraction") or
+            (superseding and releases[0].get("name") != "0.9.12")
         ):
             raise ReleaseError("Alpha changed, or has staged/country-targeted rollout; stop")
         bundles = api.request("GET", f"{ep}/bundles").get("bundles", [])
@@ -148,7 +164,13 @@ def publish(api, version, code, notes, aab: bytes):
         api.request("POST", ep + ":validate", payload={})
         # Never cancel another review. The API defaults to cancellation if this explicit option is omitted.
         commit_started = True
-        api.request("POST", ep + ":commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW", payload={})
+        # Staging an expressly approved unsent replacement must not send any
+        # other pending Console changes for review. Owner can inspect the new
+        # exact Alpha version in Publishing overview. Never cancel an active review.
+        commit_query = ":commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW"
+        if superseding:
+            commit_query += "&changesNotSentForReview=true"
+        api.request("POST", ep + commit_query, payload={})
         return state_for(api.lifecycle(), code) or "SUBMITTED_PENDING_STATUS"
     finally:
         # A failed/ambiguous commit may have succeeded. Do not retry or discard it.
